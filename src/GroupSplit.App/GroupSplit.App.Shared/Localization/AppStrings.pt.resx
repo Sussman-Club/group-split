@@ -3606,8 +3606,8 @@
   <data name="We can no longer read the access your bank granted for this connection, so signing in again cannot repair it. Remove it and link the bank again." xml:space="preserve">
     <value>Já não conseguimos ler o acesso concedido pelo banco. Iniciar sessão novamente não resolverá. Remova a ligação e associe o banco novamente.</value>
   </data>
-  <data name="We could not read that receipt just now. Please try again in a few minutes." xml:space="preserve">
-    <value>Não foi possível ler esse recibo agora. Tente novamente dentro de alguns minutos.</value>
+  <data name="We could not read that receipt just now. Please try again in a few minutes, or enter the details yourself." xml:space="preserve">
+    <value>Não conseguimos ler esse recibo agora. Tente novamente em alguns minutos ou digite os dados você mesmo.</value>
   </data>
   <data name="You are not allowed to do that." xml:space="preserve">
     <value>Não tem permissão para fazer isso.</value>
@@ -5987,5 +5987,20 @@
   </data>
   <data name="It may have been deleted, or it is not yours to review." xml:space="preserve">
     <value>Ele pode ter sido excluído, ou não cabe a você revisá-lo.</value>
+  </data>
+  <data name="Could not read the receipt." xml:space="preserve">
+    <value>Não foi possível ler o recibo.</value>
+  </data>
+  <data name="This receipt has not been read yet. Read it to fill in the merchant, date and items, or enter them yourself." xml:space="preserve">
+    <value>Este recibo ainda não foi lido. Leia-o para preencher o estabelecimento, a data e os itens, ou digite-os você mesmo.</value>
+  </data>
+  <data name="Not read yet" xml:space="preserve">
+    <value>Não lido</value>
+  </data>
+  <data name="{0} could not be read. They are marked Not read yet: open one to read it again or enter its details." xml:space="preserve">
+    <value>{0} não puderam ser lidos. Estão marcados como Não lido: abra um para lê-lo novamente ou digitar os dados.</value>
+  </data>
+  <data name="That receipt is no longer in your inbox. It may have been deleted." xml:space="preserve">
+    <value>Esse recibo não está mais na sua caixa de entrada. Ele pode ter sido excluído.</value>
   </data>
 </root>

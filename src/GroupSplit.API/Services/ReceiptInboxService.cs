@@ -15,7 +15,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
     private IQueryable<Receipt> Owned() => db.Set<Receipt>().Where(r => r.OwnerUserId == user.User.Id);
     private async Task<Receipt> Find(Guid id, CancellationToken ct) =>
         await Owned().Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant).Include(r => r.Expense).FirstOrDefaultAsync(r => r.Id == id, ct)
-        ?? throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+        ?? throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
     private static void Unfiled(Receipt r)
     {
         if (r.ExpenseId != null)
@@ -223,7 +223,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         {
             if (await db.Set<Receipt>().AnyAsync(r => r.Id == id, ct))
             {
-                throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+                throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
             }
 
             r = new Receipt { Id = id, OwnerUserId = user.User.Id, Subtotal = 0, Total = 0 };

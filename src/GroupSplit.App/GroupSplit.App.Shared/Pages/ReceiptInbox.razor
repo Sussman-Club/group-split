@@ -120,7 +120,7 @@ else if (_rows is not null)
             <div class="gs-receipt-inbox-thumb">
                 <MerchantMark MerchantName="@(row.MerchantDisplayName ?? row.Receipt.MerchantName)" MerchantLogoUrl="@ReceiptLogo(row)" />
             </div>
-            <div class="gs-receipt-inbox-copy"><strong>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["New receipt"].Value)</strong><span>@(row.Receipt.PurchaseDate?.ToString("MMM d, yyyy") ?? Loc["Add purchase date"].Value) · @(source is null ? Loc["Manual entry"].Value : source.ContentType == "application/pdf" ? "PDF" : Loc["Photo"].Value)</span>@if (_filter == ReceiptFilter.Added && row.ExpenseName is not null) { <span>@Loc["Added to: {0}", row.ExpenseName]</span> }@if (row.PossibleDuplicates.Count > 0) { <span class="gs-receipt-duplicate">@Loc["Possible duplicate receipt"]</span> }</div>
+            <div class="gs-receipt-inbox-copy"><strong>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["New receipt"].Value)</strong><span>@(row.Receipt.PurchaseDate?.ToString("MMM d, yyyy") ?? Loc["Add purchase date"].Value) · @(source is null ? Loc["Manual entry"].Value : source.ContentType == "application/pdf" ? "PDF" : Loc["Photo"].Value)</span>@if (_filter == ReceiptFilter.Added && row.ExpenseName is not null) { <span>@Loc["Added to: {0}", row.ExpenseName]</span> }@if (row.PossibleDuplicates.Count > 0) { <span class="gs-receipt-duplicate">@Loc["Possible duplicate receipt"]</span> }@if (row.ExpenseId is null && ReceiptInboxReview.IsUnread(row)) { <span class="gs-receipt-unread-label">@Loc["Not read yet"]</span> }</div>
             <div class="gs-receipt-inbox-end"><Money Value="@row.Receipt.Total" Currency="@row.Currency" /></div>
         </a>
         @if (_selectMode) { }
@@ -617,6 +617,7 @@ else if (_rows is not null)
             var completed = 0;
             var failed = 0;
             var alreadyImported = 0;
+            var unread = 0;
             Guid? singleReceiptId = null;
             foreach (var file in files)
             {
@@ -634,7 +635,7 @@ else if (_rows is not null)
                     {
                         _uploadProgress = Loc["Reading receipt…"].Value;
                         await InvokeAsync(StateHasChanged);
-                        await Errors.TryAsync(async () =>
+                        var read = await Errors.TryAsync(async () =>
                         {
                             var draft = await Client.TranscribeInboxReceiptAsync(singleReceiptId.Value, uploaded.Id);
                             try
@@ -649,6 +650,7 @@ else if (_rows is not null)
                                 singleReceiptId = duplicate.Extension<Guid?>("receiptId");
                             }
                         }, Loc["Could not read the receipt. You can review it and enter the details manually."].Value);
+                        if (!read) unread++;
                     }
                 }, Loc["Could not upload receipt: {0}", file.Name].Value);
                 if (!succeeded) failed++;
@@ -661,6 +663,7 @@ else if (_rows is not null)
                 return;
             }
             _uploadProgress = Loc["Finished: {0} uploaded, {1} already in your inbox, {2} failed.", completed, alreadyImported, failed].Value;
+            if (unread > 0) _uploadProgress += " " + Loc["{0} could not be read. They are marked Not read yet: open one to read it again or enter its details.", unread].Value;
             _filter = ReceiptFilter.Waiting;
             await Load();
         }

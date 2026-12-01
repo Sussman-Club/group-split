@@ -40,7 +40,7 @@ public class ReceiptInboxReviewTest : ComponentTest
         var id = Guid.NewGuid();
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.GetReceiptInboxAsync(id, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(Errors.Refusals.Of(404, GroupSplit.Shared.Errors.ErrorCodes.ReceiptNotFound));
+            .ThrowsAsync(Errors.Refusals.Of(404, GroupSplit.Shared.Errors.ErrorCodes.InboxReceiptNotFound));
         Services.AddSingleton(client.Object);
 
         var page = Render<ReceiptInboxReview>(parameters => parameters.Add(p => p.Id, id));
@@ -228,5 +228,28 @@ public class ReceiptInboxReviewTest : ComponentTest
         Assert.DoesNotContain("Edit receipt details", page.Markup);
         Assert.Contains($"/api/transactions/{expense}/receipt-attachments/{attachment.Id}?inline=true", page.Markup);
         client.Verify(x => x.MatchReceiptInboxAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public void An_unread_receipt_offers_to_read_it_and_a_failed_reading_says_what_failed()
+    {
+        var id = Guid.NewGuid();
+        var attachment = new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, id, "receipt.pdf", "application/pdf", 10, DateTimeOffset.UtcNow);
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.GetReceiptInboxAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptInboxResponse(id, null, "USD", new SaveReceiptRequest(), [attachment]));
+        client.Setup(x => x.MatchReceiptInboxAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(x => x.TranscribeInboxReceiptAsync(id, attachment.Id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(Errors.Refusals.Of(502, GroupSplit.Shared.Errors.ErrorCodes.ReceiptTranscriptionProviderUnavailable));
+        Services.AddSingleton(client.Object);
+
+        var page = Render<ReceiptInboxReview>(parameters => parameters.Add(p => p.Id, id));
+
+        page.WaitForAssertion(() => Assert.Contains("has not been read yet", page.Markup));
+        page.Find(".gs-receipt-unread button").Click();
+        page.WaitForAssertion(() => Snackbar.Verify(x => x.Add(
+            It.Is<string>(message => message.StartsWith("Could not read the receipt.") && message.Contains("enter the details yourself")),
+            Severity.Error, It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Once));
+        Assert.Contains("has not been read yet", page.Markup);
     }
 }

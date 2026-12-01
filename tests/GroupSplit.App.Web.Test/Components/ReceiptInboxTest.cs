@@ -143,6 +143,23 @@ public class ReceiptInboxTest : ComponentTest
         Assert.EndsWith($"/inbox/receipts/{original}", Services.GetRequiredService<NavigationManager>().Uri);
     }
 
+    [Fact]
+    public void A_receipt_whose_file_was_never_read_is_marked_in_the_list()
+    {
+        var unread = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest(),
+            [new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, null, "a.pdf", "application/pdf", 1, DateTimeOffset.UtcNow)]);
+        var read = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Market", Total = 5 },
+            [new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, null, "b.pdf", "application/pdf", 1, DateTimeOffset.UtcNow)]);
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([unread, read]);
+        Services.AddSingleton(client.Object);
+
+        var page = Render<ReceiptInbox>();
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll(".gs-receipt-unread-label")));
+        Assert.Contains("Market", page.Markup);
+    }
+
     [Theory]
     [InlineData("Costco")]
     [InlineData("Costco Wholesale")]

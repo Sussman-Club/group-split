@@ -131,7 +131,7 @@ public sealed class ReceiptAttachmentService(
         }
         else if (receipt.OwnerUserId != currentUser.User.Id || receipt.ExpenseId != null)
         {
-            throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+            throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
         }
         // The new draft and attachment are saved together only after storage succeeds.
         var attachment = NewAttachment(file, null, receiptId);
@@ -167,7 +167,7 @@ public sealed class ReceiptAttachmentService(
     {
         if (!await db.Set<Receipt>().AnyAsync(r => r.Id == id && r.OwnerUserId == currentUser.User.Id && r.ExpenseId == null, ct))
         {
-            throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+            throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
         }
     }
     private ReceiptAttachment NewAttachment(IFormFile file, Guid? expenseId, Guid ownerId)

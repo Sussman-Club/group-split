@@ -83,7 +83,8 @@ routing, authentication, model binding, an unhandled exception.
 | `BANK_CONNECTION_NOT_FOUND` | The linked bank does not exist, or belongs to somebody else. Bank data is a person's, so another account's connection is never merely forbidden. |
 | `BANK_TRANSACTION_NOT_FOUND` | The imported row does not exist, belongs to somebody else, or has been superseded by the posted row that settled it. |
 | `MERCHANT_NOT_FOUND` | The merchant does not exist, or is not one of the caller's: they have no expense they can read and no imported bank row at it. Which places other people have spent at is not theirs to learn, so the two answer alike. |
-| `RECEIPT_NOT_FOUND` | The expense, or the imported row, has no itemised bill on it. Also raised, as a 422, when dividing an expense whose category names an itemised rule and which nobody has attached a bill to: the division says so by name instead of falling back to an even split. |
+| `RECEIPT_NOT_FOUND` | The expense has no itemised bill on it. Also raised, as a 422, when dividing an expense whose category names an itemised rule and which nobody has attached a bill to: the division says so by name instead of falling back to an even split. |
+| `INBOX_RECEIPT_NOT_FOUND` | No receipt of the caller's answers to that id in the receipt inbox: it was deleted, removed as a copy of one already imported, or belongs to somebody else. A page opened from a list loaded earlier can name one that has since gone. |
 | `RECEIPT_ATTACHMENT_NOT_FOUND` | The source file does not exist on this expense, or is not visible to the caller. |
 | `TRANSACTION_NOT_FOUND` (on a receipt route) | The id names a repayment rather than an expense. A transfer is one member paying another back and has no items to divide, so the receipt routes read it as no expense of that id, with no code of its own. |
 | `RECEIPT_ITEM_NOT_FOUND` | The line named is not on this receipt. |
