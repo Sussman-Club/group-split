@@ -333,6 +333,21 @@ test('keeps a successfully uploaded file when saving extracted details fails', a
   assert.equal(result.detail, 'Receipt was edited.');
 });
 
+test('a receipt that could not be read says where to read it again', async () => {
+  const context = page('');
+  context.location.origin = 'https://groupsplit.example';
+  context.location.pathname = '/inbox/receipts';
+  Object.assign(context, { atob, Uint8Array, FormData, Blob });
+  context.crypto = { randomUUID: () => '11111111-1111-4111-8111-111111111111' };
+  context.fetch = async url => url.endsWith('/files')
+    ? { ok: true, json: async () => ({ receiptId: '11111111-1111-4111-8111-111111111111', id: '22222222-2222-4222-8222-222222222222' }) }
+    : { ok: false, status: 502, json: async () => ({ detail: 'The reader is busy.' }) };
+  const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin);
+  assert.equal(result.ok, true);
+  assert.equal(result.detailsSaved, false);
+  assert.match(result.detail, /^Uploaded, but it could not be read: The reader is busy\. Open it in your GroupSplit receipt inbox/);
+});
+
 test('finds Amazon invoice dates and verifies the invoice host', () => {
   const context = page('');
   context.location.href = 'https://www.amazon.com/your-orders/orders';

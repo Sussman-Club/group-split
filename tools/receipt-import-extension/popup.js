@@ -322,6 +322,8 @@ function validAppOrigin(value) {
 // Executes only in the explicitly connected GroupSplit tab. The browser sends the
 // existing session cookie; no credentials or access tokens enter the extension.
 async function uploadToInbox(base64, fileName, expectedOrigin, receipt = null, importFingerprint = null) {
+  // Injected into the GroupSplit tab, so it cannot see anything declared outside it.
+  const READ_IT_IN_THE_INBOX = 'Open it in your GroupSplit receipt inbox, where it is marked Not read yet, to read it again or enter the details.';
   if (location.origin !== expectedOrigin || location.pathname !== '/inbox/receipts')
     throw new Error('The GroupSplit tab navigated away.');
   const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
@@ -361,7 +363,7 @@ async function uploadToInbox(base64, fileName, expectedOrigin, receipt = null, i
         receipt = draft.receipt;
       } catch (error) {
         return { ok: true, alreadyImported: false, detailsSaved: false,
-          detail: 'Uploaded, but automatic reading failed. ' + error.message };
+          detail: 'Uploaded, but it could not be read: ' + error.message + ' ' + READ_IT_IN_THE_INBOX };
       }
     }
     try {
@@ -378,11 +380,13 @@ async function uploadToInbox(base64, fileName, expectedOrigin, receipt = null, i
             return { ok: true, alreadyImported: true, detailsSaved: false };
           detail = problem.detail || problem.title || '';
         } catch { }
-        return { ok: true, alreadyImported: false, detailsSaved: false, detail: detail || `Saving details failed (${saved.status}).` };
+        return { ok: true, alreadyImported: false, detailsSaved: false, detail: (detail || `Saving details failed (${saved.status}).`) +
+          // A 409 means the receipt already has details; it is not waiting to be read.
+          (saved.status === 409 ? '' : ' ' + READ_IT_IN_THE_INBOX) };
       }
       return { ok: true, alreadyImported: false, detailsSaved: true };
     } catch {
-      return { ok: true, alreadyImported: false, detailsSaved: false, detail: 'Could not save receipt details. The source file is in your inbox.' };
+      return { ok: true, alreadyImported: false, detailsSaved: false, detail: 'Uploaded, but its details could not be saved. ' + READ_IT_IN_THE_INBOX };
     }
   }
   return { ok: true, alreadyImported, detailsSaved: false };
