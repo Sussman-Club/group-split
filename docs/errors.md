@@ -187,7 +187,7 @@ succeeds once the wait is over. The `Retry-After` header carries the same number
 
 | Code | When | Extra members |
 | --- | --- | --- |
-| `RATE_LIMITED` | Too many requests of one kind in the window. The kinds, and their defaults per hour: **transcription** (30): `POST /receipts/transcribe` and both attachment `/transcribe` routes; **bank** (30): `POST /bank-connections/link-token`, `POST /bank-connections`, and a connection's `/refresh` and `/sync`; **invitations** (60): adding guests, issuing a guest's link, `POST /groups/{id}/invitations`, `POST /groups/{id}/join-links`, and claiming, declining or accepting one. Each is configurable under `RateLimits:<Kind>:PermitLimit` and `RateLimits:<Kind>:Window`. | `retryAfter`: whole seconds to wait. |
+| `RATE_LIMITED` | Too many requests of one kind in the window. The kinds, and their defaults per hour: **transcription** (30): `POST /receipts/transcribe`, both attachment `/transcribe` routes and `POST /receipts/inbox/import`; **bank** (30): `POST /bank-connections/link-token`, `POST /bank-connections`, and a connection's `/refresh` and `/sync`; **invitations** (60): adding guests, issuing a guest's link, `POST /groups/{id}/invitations`, `POST /groups/{id}/join-links`, and claiming, declining or accepting one. Each is configurable under `RateLimits:<Kind>:PermitLimit` and `RateLimits:<Kind>:Window`. | `retryAfter`: whole seconds to wait. |
 
 ### Bad gateway (502)
 

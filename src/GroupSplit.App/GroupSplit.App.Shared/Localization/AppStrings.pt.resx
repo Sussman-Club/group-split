@@ -6003,4 +6003,7 @@
   <data name="That receipt is no longer in your inbox. It may have been deleted." xml:space="preserve">
     <value>Esse recibo não está mais na sua caixa de entrada. Ele pode ter sido excluído.</value>
   </data>
+  <data name="Nothing usable could be read from it. Enter the details yourself." xml:space="preserve">
+    <value>Não foi possível ler nada útil. Digite os dados você mesmo.</value>
+  </data>
 </root>

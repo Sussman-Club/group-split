@@ -330,8 +330,11 @@ async function uploadToInbox(base64, fileName, expectedOrigin, receipt = null, i
   const body = new FormData();
   body.append('file', new Blob([bytes], { type: 'application/pdf' }), fileName);
   if (importFingerprint) body.append('importFingerprint', importFingerprint);
-  const receiptId = crypto.randomUUID();
-  const response = await fetch(`/api/receipts/inbox/${receiptId}/files`, {
+  // A receipt read from an online order page goes with the file, so GroupSplit does not read it again.
+  if (receipt) body.append('receipt', JSON.stringify(receipt));
+  // One request: GroupSplit checks for a copy, reads the file, and only then adds a receipt,
+  // so a duplicate never shows up in the inbox, not even for a moment.
+  const response = await fetch('/api/receipts/inbox/import', {
     method: 'POST', body, credentials: 'same-origin', redirect: 'error'
   });
   if (!response.ok) {
@@ -339,57 +342,19 @@ async function uploadToInbox(base64, fileName, expectedOrigin, receipt = null, i
     try { const problem = await response.json(); detail = problem.detail || problem.title || ''; } catch { }
     return { ok: false, status: response.status, detail };
   }
-  const attachment = await response.json();
-  if (typeof attachment.receiptId !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attachment.receiptId))
-    return { ok: false, status: response.status, detail: 'Unexpected response from the receipt inbox.' };
-  const alreadyImported = attachment.receiptId.toLowerCase() !== receiptId.toLowerCase();
-  if (!alreadyImported) {
-    if (!receipt) {
-      try {
-        if (typeof attachment.id !== 'string' ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attachment.id))
-          throw new Error('The inbox did not return an attachment ID.');
-        const transcription = await fetch(`/api/receipts/inbox/${receiptId}/files/${attachment.id}/transcribe`, {
-          method: 'POST', credentials: 'same-origin', redirect: 'error'
-        });
-        if (!transcription.ok) {
-          const problem = await transcription.json().catch(() => ({}));
-          throw new Error(problem.detail || problem.title || `Reading receipt failed (${transcription.status}).`);
-        }
-        const draft = await transcription.json();
-        if (!draft.receipt || !Array.isArray(draft.receipt.items))
-          throw new Error('GroupSplit did not return readable receipt details.');
-        receipt = draft.receipt;
-      } catch (error) {
-        return { ok: true, alreadyImported: false, detailsSaved: false,
-          detail: 'Uploaded, but it could not be read: ' + error.message + ' ' + READ_IT_IN_THE_INBOX };
-      }
-    }
-    try {
-      const saved = await fetch(`/api/receipts/inbox/${receiptId}/extracted`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(receipt), credentials: 'same-origin', redirect: 'error'
-      });
-      if (!saved.ok) {
-        let detail = '';
-        try {
-          const problem = await saved.json();
-          // The receipt's content named an order already imported; GroupSplit removed this copy.
-          if (saved.status === 409 && problem.code === 'RECEIPT_SOURCE_ALREADY_IMPORTED')
-            return { ok: true, alreadyImported: true, detailsSaved: false };
-          detail = problem.detail || problem.title || '';
-        } catch { }
-        return { ok: true, alreadyImported: false, detailsSaved: false, detail: (detail || `Saving details failed (${saved.status}).`) +
-          // A 409 means the receipt already has details; it is not waiting to be read.
-          (saved.status === 409 ? '' : ' ' + READ_IT_IN_THE_INBOX) };
-      }
+  const result = await response.json();
+  switch (result.outcome) {
+    case 'Added':
       return { ok: true, alreadyImported: false, detailsSaved: true };
-    } catch {
-      return { ok: true, alreadyImported: false, detailsSaved: false, detail: 'Uploaded, but its details could not be saved. ' + READ_IT_IN_THE_INBOX };
-    }
+    case 'AddedUnread':
+      return { ok: true, alreadyImported: false, detailsSaved: false,
+        detail: 'Uploaded, but it could not be read: ' + (result.readFailure || 'no reason given.') + ' ' + READ_IT_IN_THE_INBOX };
+    case 'AlreadyInInbox':
+    case 'AlreadyInExpense':
+      return { ok: true, alreadyImported: true, detailsSaved: false };
+    default:
+      return { ok: false, status: response.status, detail: 'Unexpected response from the receipt inbox.' };
   }
-  return { ok: true, alreadyImported, detailsSaved: false };
 }
 
 // Read only the signed-in user's inbox; use the filenames created by the importer.

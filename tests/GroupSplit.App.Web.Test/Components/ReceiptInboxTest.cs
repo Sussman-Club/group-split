@@ -63,84 +63,114 @@ public class ReceiptInboxTest : ComponentTest
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
     }
 
+    private static Task Choose(IRenderedComponent<MudDialogProvider> dialogs, string name = "receipt.jpg", string type = "image/jpeg") =>
+        dialogs.InvokeAsync(() => dialogs.FindComponent<ReceiptFilePicker>().Instance.FileChanged.InvokeAsync(
+            new Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs(
+                [new BufferedBrowserFile(name, type, DateTimeOffset.UtcNow, [1])])));
+
     [Fact]
     public async Task Upload_shows_only_the_dialog_loading_indicator()
     {
-        var pending = new TaskCompletionSource<ReceiptAttachmentResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = new TaskCompletionSource<ReceiptImportResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        client.Setup(x => x.UploadInboxReceiptFileAsync(It.IsAny<Guid>(), It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
-            .Returns(pending.Task);
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>())).Returns(pending.Task);
         Services.AddSingleton(client.Object);
         var dialogs = Render<MudDialogProvider>();
         var page = Render<ReceiptInbox>();
         await page.Find(".gs-fab").ClickAsync(new MouseEventArgs());
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
 
-        var upload = dialogs.InvokeAsync(() => dialogs.FindComponent<ReceiptFilePicker>().Instance.FileChanged.InvokeAsync(
-            new Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs(
-                [new BufferedBrowserFile("receipt.jpg", "image/jpeg", DateTimeOffset.UtcNow, [1])])));
+        var upload = Choose(dialogs);
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindAll(".gs-file-picker-status[role='status']")));
         Assert.Empty(page.FindAll(".mud-progress-linear"));
         Assert.DoesNotContain("Importing receipt", page.Markup);
 
-        pending.SetResult(new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, Guid.NewGuid(), "receipt.jpg", "image/jpeg", 1, DateTimeOffset.UtcNow));
+        pending.SetResult(new ReceiptImportResponse(ReceiptImportOutcome.Added, Guid.NewGuid(), null));
         await upload;
     }
 
     [Fact]
-    public async Task Upload_reads_new_receipts_before_opening_the_review_page()
+    public async Task Upload_imports_a_receipt_in_one_call_and_opens_it()
     {
-        var attachmentId = Guid.NewGuid();
-        var details = new SaveReceiptRequest { MerchantName = "Store", Total = 10m };
+        var receiptId = Guid.NewGuid();
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        client.Setup(x => x.UploadInboxReceiptFileAsync(It.IsAny<Guid>(), It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid id, FileParameter _, CancellationToken _) => new ReceiptAttachmentResponse(attachmentId, null, null, id, "receipt.jpg", "image/jpeg", 1, DateTimeOffset.UtcNow));
-        client.Setup(x => x.TranscribeInboxReceiptAsync(It.IsAny<Guid>(), attachmentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReceiptDraftResponse("test", details));
-        client.Setup(x => x.SaveExtractedInboxReceiptAsync(It.IsAny<Guid>(), details, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid id, SaveReceiptRequest _, CancellationToken _) => new ReceiptInboxResponse(id, null, "USD", details, []));
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.Added, receiptId, null));
         Services.AddSingleton(client.Object);
         var dialogs = Render<MudDialogProvider>();
         var page = Render<ReceiptInbox>();
 
         await page.Find(".gs-fab").ClickAsync(new MouseEventArgs());
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
-        await dialogs.InvokeAsync(() => dialogs.FindComponent<ReceiptFilePicker>().Instance.FileChanged.InvokeAsync(
-            new Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs(
-                [new BufferedBrowserFile("receipt.jpg", "image/jpeg", DateTimeOffset.UtcNow, [1])])));
+        await Choose(dialogs);
 
-        client.Verify(x => x.TranscribeInboxReceiptAsync(It.IsAny<Guid>(), attachmentId, It.IsAny<CancellationToken>()), Times.Once);
-        client.Verify(x => x.SaveExtractedInboxReceiptAsync(It.IsAny<Guid>(), details, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Contains("/inbox/receipts/", Services.GetRequiredService<NavigationManager>().Uri);
+        client.Verify(x => x.UploadInboxReceiptFileAsync(It.IsAny<Guid>(), It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.EndsWith($"/inbox/receipts/{receiptId}", Services.GetRequiredService<NavigationManager>().Uri);
+        Snackbar.Verify(x => x.Add(It.IsAny<string>(), It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
-    public async Task Uploading_a_receipt_read_as_one_already_imported_opens_the_original()
+    public async Task Uploading_a_receipt_already_in_the_inbox_opens_the_original()
     {
-        var attachmentId = Guid.NewGuid();
         var original = Guid.NewGuid();
-        var details = new SaveReceiptRequest { MerchantName = "Amazon", Total = 19.34m };
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        client.Setup(x => x.UploadInboxReceiptFileAsync(It.IsAny<Guid>(), It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid id, FileParameter _, CancellationToken _) => new ReceiptAttachmentResponse(attachmentId, null, null, id, "receipt.pdf", "application/pdf", 1, DateTimeOffset.UtcNow));
-        client.Setup(x => x.TranscribeInboxReceiptAsync(It.IsAny<Guid>(), attachmentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReceiptDraftResponse("test", details));
-        client.Setup(x => x.SaveExtractedInboxReceiptAsync(It.IsAny<Guid>(), details, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(Refusals.Of(409, ErrorCodes.ReceiptSourceAlreadyImported, new Dictionary<string, object?> { ["receiptId"] = original }));
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.AlreadyInInbox, original, null));
         Services.AddSingleton(client.Object);
         var dialogs = Render<MudDialogProvider>();
         var page = Render<ReceiptInbox>();
 
         await page.Find(".gs-fab").ClickAsync(new MouseEventArgs());
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
-        await dialogs.InvokeAsync(() => dialogs.FindComponent<ReceiptFilePicker>().Instance.FileChanged.InvokeAsync(
-            new Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs(
-                [new BufferedBrowserFile("receipt.pdf", "application/pdf", DateTimeOffset.UtcNow, [1])])));
+        await Choose(dialogs, "receipt.pdf", "application/pdf");
 
         Assert.EndsWith($"/inbox/receipts/{original}", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public async Task A_receipt_that_could_not_be_read_says_why_and_still_opens()
+    {
+        var receiptId = Guid.NewGuid();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.AddedUnread, receiptId, null)
+            {
+                ReadFailureCode = ErrorCodes.ReceiptTranscriptionProviderUnavailable,
+                ReadFailure = "The reader is busy."
+            });
+        Services.AddSingleton(client.Object);
+        var dialogs = Render<MudDialogProvider>();
+        var page = Render<ReceiptInbox>();
+
+        await page.Find(".gs-fab").ClickAsync(new MouseEventArgs());
+        dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
+        await Choose(dialogs);
+
+        Snackbar.Verify(x => x.Add(
+            It.Is<string>(message => message.StartsWith("Could not read the receipt.") && message.Contains("enter the details yourself")),
+            Severity.Error, It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Once);
+        Assert.EndsWith($"/inbox/receipts/{receiptId}", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public async Task The_list_reloads_when_receipts_change_elsewhere()
+    {
+        var gone = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Deleted elsewhere" }, []);
+        var client = new Mock<IReceiptsClient>();
+        client.SetupSequence(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([gone])
+            .ReturnsAsync([]);
+        Services.AddSingleton(client.Object);
+        var page = Render<ReceiptInbox>();
+        page.WaitForAssertion(() => Assert.Contains("Deleted elsewhere", page.Markup));
+
+        await Services.GetRequiredService<GroupSplit.App.Shared.Services.DataChangeNotifier>().NotifyReceiptsChangedAsync();
+
+        page.WaitForAssertion(() => Assert.DoesNotContain("Deleted elsewhere", page.Markup));
     }
 
     [Fact]
