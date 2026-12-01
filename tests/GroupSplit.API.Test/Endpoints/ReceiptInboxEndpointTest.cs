@@ -456,7 +456,7 @@ public class ReceiptInboxEndpointTest
         await using var host = await ApiEndpointHost.StartAsync();
         var id = Guid.NewGuid();
         var missing = await host.Client.GetAsync($"/receipts/inbox/{id}");
-        await AssertProblem(missing, HttpStatusCode.NotFound, "RECEIPT_NOT_FOUND");
+        await AssertProblem(missing, HttpStatusCode.NotFound, "INBOX_RECEIPT_NOT_FOUND");
         var invalid = await host.Client.PutAsJsonAsync($"/receipts/inbox/{id}", new
         {
             currency = (string?)null
