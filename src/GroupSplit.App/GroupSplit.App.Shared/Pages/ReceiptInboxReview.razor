@@ -14,8 +14,16 @@
 
 <PageTitle>@Loc["Review receipt - Group Split"]</PageTitle>
 <div class="gs-receipt-review-back"><MudButton Href="@($"/inbox/receipts{new Uri(Nav.Uri).Query}")">@Loc["Back to receipts"]</MudButton></div>
-<LoadView Loading="@(_loading && _row is null)" Failed="@(!_loading && _row is null)" Retry="Load">
-@if (_row is { } row)
+<LoadView Loading="@(_loading && _row is null)" Failed="@(!_loading && _row is null && !_missing)" Retry="Load">
+@if (_missing)
+{
+    <div class="gs-card gs-empty" style="padding: 64px 24px">
+        <MudIcon Icon="@Icons.Material.Rounded.SearchOff" />
+        <h3>@Loc["That receipt is no longer here"]</h3>
+        <span>@Loc["It may have been deleted, or it is not yours to review."]</span>
+    </div>
+}
+else if (_row is { } row)
 {
     <header class="gs-receipt-review-heading">
         <h1>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["Review receipt"].Value)</h1>
@@ -140,6 +148,7 @@
     private string _currency = "USD";
     private bool _busy;
     private bool _loading = true;
+    private bool _missing;
     private Guid? _loadedId;
     private int _loadVersion;
     protected override Task OnParametersSetAsync()
@@ -154,16 +163,27 @@
         var id = Id;
         var version = ++_loadVersion;
         _loading = true;
+        _missing = false;
         _suggestion = null;
         ReceiptInboxResponse? loaded = null;
         IReadOnlyList<ReceiptExpenseCandidate> matches = [];
         try
         {
-            var ok = await Errors.TryAsync(async () => {
+            var error = await Errors.CaptureAsync(async () => {
                 loaded = await Client.GetReceiptInboxAsync(id);
                 matches = loaded.ExpenseId is null ? (await Client.MatchReceiptInboxAsync(id)).ToList() : [];
-            }, Loc["Could not load receipt."].Value);
-            if (version != _loadVersion || !ok || loaded is null) return;
+            });
+            if (version != _loadVersion) return;
+            // A receipt that is gone, or never was this person's, is not a load failure:
+            // retrying cannot bring it back, and the code's usual message is about expenses.
+            if (error is { Code: GroupSplit.Shared.Errors.ErrorCodes.ReceiptNotFound })
+            {
+                _row = null;
+                _missing = true;
+                return;
+            }
+            if (error is not null) await Errors.ShowAsync(error, Loc["Could not load receipt."].Value);
+            if (error is not null || loaded is null) return;
             _row = loaded;
             _bill = BillOf(loaded);
             _currency = loaded.Currency;

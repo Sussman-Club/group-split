@@ -35,6 +35,23 @@ public class ReceiptInboxReviewTest : ComponentTest
     }
 
     [Fact]
+    public void A_receipt_that_is_not_there_says_so_instead_of_offering_a_retry()
+    {
+        var id = Guid.NewGuid();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.GetReceiptInboxAsync(id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(Errors.Refusals.Of(404, GroupSplit.Shared.Errors.ErrorCodes.ReceiptNotFound));
+        Services.AddSingleton(client.Object);
+
+        var page = Render<ReceiptInboxReview>(parameters => parameters.Add(p => p.Id, id));
+
+        page.WaitForAssertion(() => Assert.Contains("That receipt is no longer here", page.Markup));
+        Assert.Empty(page.FindAll("[role='alert']"));
+        Assert.DoesNotContain(page.FindAll("button"), button => button.TextContent.Trim() == "Try again");
+        Snackbar.Verify(x => x.Add(It.IsAny<string>(), It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
     public void A_previous_receipt_read_cannot_replace_the_current_route()
     {
         var first = Guid.NewGuid();
