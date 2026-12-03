@@ -120,7 +120,6 @@ Reference:
 - [errors.md](docs/errors.md): the problem-details contract and the error code catalogue
 - [design-system.md](docs/design-system.md): the shared palette and type, and every file
   that carries a copy
-- [plugin/README.md](plugin/README.md): MCP-oriented assistant skills
 
 Operating it:
 
