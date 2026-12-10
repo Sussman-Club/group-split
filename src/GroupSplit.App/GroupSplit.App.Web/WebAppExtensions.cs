@@ -41,6 +41,13 @@ public static class WebAppExtensions
     /// </summary>
     private const string NativeApiPrefix = "/native/api";
 
+    /// <summary>
+    /// How long a proxied API call may go without a byte before the forwarder gives up.
+    /// YARP's default is 100 seconds, which a receipt reading -- two minutes at most, and one
+    /// retry of a fast failure -- can outlast while the API is still working on it.
+    /// </summary>
+    internal static readonly ForwarderRequestConfig ApiForwarding = new() { ActivityTimeout = TimeSpan.FromMinutes(3) };
+
     extension(IEndpointRouteBuilder app)
     {
         /// <summary>
@@ -60,7 +67,7 @@ public static class WebAppExtensions
             group.RequireAuthorization();
             group.RefuseCrossSiteWrites();
 
-            group.MapForwarder("{*path}", "https+http://api", new ForwarderRequestConfig(), b =>
+            group.MapForwarder("{*path}", "https+http://api", ApiForwarding, b =>
             {
                 b.AddRequestTransform(async requestTransformContext =>
                 {
@@ -135,7 +142,7 @@ public static class WebAppExtensions
         {
             var group = app.MapGroup(NativeApiPrefix);
 
-            group.MapForwarder("{*path}", "https+http://api", new ForwarderRequestConfig(), builder =>
+            group.MapForwarder("{*path}", "https+http://api", ApiForwarding, builder =>
             {
                 builder.AddRequestTransform(context =>
                 {

@@ -3606,8 +3606,8 @@
   <data name="We can no longer read the access your bank granted for this connection, so signing in again cannot repair it. Remove it and link the bank again." xml:space="preserve">
     <value>We can no longer read the access your bank granted for this connection, so signing in again cannot repair it. Remove it and link the bank again.</value>
   </data>
-  <data name="We could not read that receipt just now. Please try again in a few minutes." xml:space="preserve">
-    <value>We could not read that receipt just now. Please try again in a few minutes.</value>
+  <data name="We could not read that receipt just now. Please try again in a few minutes, or enter the details yourself." xml:space="preserve">
+    <value>We could not read that receipt just now. Please try again in a few minutes, or enter the details yourself.</value>
   </data>
   <data name="You are not allowed to do that." xml:space="preserve">
     <value>You are not allowed to do that.</value>
@@ -5993,5 +5993,29 @@
   </data>
   <data name="Entered by you" xml:space="preserve">
     <value>Entered by you</value>
+  </data>
+  <data name="That receipt is no longer here" xml:space="preserve">
+    <value>That receipt is no longer here</value>
+  </data>
+  <data name="It may have been deleted, or it is not yours to review." xml:space="preserve">
+    <value>It may have been deleted, or it is not yours to review.</value>
+  </data>
+  <data name="Could not read the receipt." xml:space="preserve">
+    <value>Could not read the receipt.</value>
+  </data>
+  <data name="This receipt has not been read yet. Read it to fill in the merchant, date and items, or enter them yourself." xml:space="preserve">
+    <value>This receipt has not been read yet. Read it to fill in the merchant, date and items, or enter them yourself.</value>
+  </data>
+  <data name="Not read yet" xml:space="preserve">
+    <value>Not read yet</value>
+  </data>
+  <data name="{0} could not be read. They are marked Not read yet: open one to read it again or enter its details." xml:space="preserve">
+    <value>{0} could not be read. They are marked Not read yet: open one to read it again or enter its details.</value>
+  </data>
+  <data name="That receipt is no longer in your inbox. It may have been deleted." xml:space="preserve">
+    <value>That receipt is no longer in your inbox. It may have been deleted.</value>
+  </data>
+  <data name="Nothing usable could be read from it. Enter the details yourself." xml:space="preserve">
+    <value>Nothing usable could be read from it. Enter the details yourself.</value>
   </data>
 </root>

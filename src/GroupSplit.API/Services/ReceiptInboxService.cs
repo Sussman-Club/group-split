@@ -15,7 +15,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
     private IQueryable<Receipt> Owned() => db.Set<Receipt>().Where(r => r.OwnerUserId == user.User.Id);
     private async Task<Receipt> Find(Guid id, CancellationToken ct) =>
         await Owned().Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant).Include(r => r.Expense).FirstOrDefaultAsync(r => r.Id == id, ct)
-        ?? throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+        ?? throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
     private static void Unfiled(Receipt r)
     {
         if (r.ExpenseId != null)
@@ -163,6 +163,30 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         await using var lease = await guard.Acquire(user.User.Id, ct: ct);
         return await SaveCore(id, request, ct);
     }
+    /// <summary>
+    /// The receipt that a reading's content identity (an order number, a warehouse visit)
+    /// already names, preferring one on an expense.
+    /// </summary>
+    /// <returns>Null when there is no identity or nothing carries it.</returns>
+    public async Task<ReceiptImportResponse?> FindImported(string? observedFingerprint, CancellationToken ct)
+    {
+        if (observedFingerprint is not { Length: 64 } observed || !observed.All(Uri.IsHexDigit))
+        {
+            return null;
+        }
+
+        observed = observed.ToUpperInvariant();
+        var original = await Owned()
+            .Where(r => r.ImportFingerprint == observed || r.ObservedFingerprint == observed)
+            .OrderBy(r => r.ExpenseId == null).ThenBy(r => r.Id)
+            .Select(r => new { r.Id, r.ExpenseId }).FirstOrDefaultAsync(ct);
+        return original switch
+        {
+            null => null,
+            { ExpenseId: null } => new ReceiptImportResponse(ReceiptImportOutcome.AlreadyInInbox, original.Id, null),
+            _ => new ReceiptImportResponse(ReceiptImportOutcome.AlreadyInExpense, null, original.ExpenseId)
+        };
+    }
     public async Task<ReceiptInboxResponse> SaveExtractedIfEmpty(Guid id, SaveReceiptRequest details, CancellationToken ct)
     {
         await using var lease = await guard.Acquire(user.User.Id, ct: ct);
@@ -223,7 +247,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         {
             if (await db.Set<Receipt>().AnyAsync(r => r.Id == id, ct))
             {
-                throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+                throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
             }
 
             r = new Receipt { Id = id, OwnerUserId = user.User.Id, Subtotal = 0, Total = 0 };
