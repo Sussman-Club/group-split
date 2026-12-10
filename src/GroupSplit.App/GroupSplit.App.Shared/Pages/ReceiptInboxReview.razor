@@ -14,8 +14,16 @@
 
 <PageTitle>@Loc["Review receipt - Group Split"]</PageTitle>
 <div class="gs-receipt-review-back"><MudButton Href="@($"/inbox/receipts{new Uri(Nav.Uri).Query}")">@Loc["Back to receipts"]</MudButton></div>
-<LoadView Loading="@(_loading && _row is null)" Failed="@(!_loading && _row is null)" Retry="Load">
-@if (_row is { } row)
+<LoadView Loading="@(_loading && _row is null)" Failed="@(!_loading && _row is null && !_missing)" Retry="Load">
+@if (_missing)
+{
+    <div class="gs-card gs-empty" style="padding: 64px 24px">
+        <MudIcon Icon="@Icons.Material.Rounded.SearchOff" />
+        <h3>@Loc["That receipt is no longer here"]</h3>
+        <span>@Loc["It may have been deleted, or it is not yours to review."]</span>
+    </div>
+}
+else if (_row is { } row)
 {
     <header class="gs-receipt-review-heading">
         <h1>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["Review receipt"].Value)</h1>
@@ -63,6 +71,13 @@
         <div class="gs-stack gs-receipt-review-details">
             <section class="gs-card gs-card-pad gs-receipt-review-section">
             <h2>@Loc["Receipt details"]</h2>
+            @if (IsUnread(row) && row.Attachments.FirstOrDefault() is { } unreadFile)
+            {
+                <MudAlert Severity="Severity.Info" Class="gs-receipt-unread">
+                    <p>@Loc["This receipt has not been read yet. Read it to fill in the merchant, date and items, or enter them yourself."]</p>
+                    <MudButton OnClick="@(() => Read(unreadFile.Id))" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">@Loc["Read receipt"]</MudButton>
+                </MudAlert>
+            }
             <MerchantPicker Label="@Loc["Merchant"].Value" Value="row.MerchantId" ValueChanged="SetMerchant" />
             <div class="gs-receipt-currency-row"><MudTextField @bind-Value="_currency" Label="@Loc["Currency"]" MaxLength="3" Variant="Variant.Outlined" Margin="Margin.Dense" />
             <MudButton OnClick="SaveCurrency" Disabled="_busy" Variant="Variant.Outlined">@Loc["Save currency"]</MudButton></div>
@@ -140,6 +155,7 @@
     private string _currency = "USD";
     private bool _busy;
     private bool _loading = true;
+    private bool _missing;
     private Guid? _loadedId;
     private int _loadVersion;
     protected override Task OnParametersSetAsync()
@@ -154,16 +170,27 @@
         var id = Id;
         var version = ++_loadVersion;
         _loading = true;
+        _missing = false;
         _suggestion = null;
         ReceiptInboxResponse? loaded = null;
         IReadOnlyList<ReceiptExpenseCandidate> matches = [];
         try
         {
-            var ok = await Errors.TryAsync(async () => {
+            var error = await Errors.CaptureAsync(async () => {
                 loaded = await Client.GetReceiptInboxAsync(id);
                 matches = loaded.ExpenseId is null ? (await Client.MatchReceiptInboxAsync(id)).ToList() : [];
-            }, Loc["Could not load receipt."].Value);
-            if (version != _loadVersion || !ok || loaded is null) return;
+            });
+            if (version != _loadVersion) return;
+            // A receipt that is gone, or never was this person's, is not a load failure:
+            // retrying cannot bring it back. A list loaded earlier can still link to one.
+            if (error is { Code: GroupSplit.Shared.Errors.ErrorCodes.InboxReceiptNotFound })
+            {
+                _row = null;
+                _missing = true;
+                return;
+            }
+            if (error is not null) await Errors.ShowAsync(error, Loc["Could not load receipt."].Value);
+            if (error is not null || loaded is null) return;
             _row = loaded;
             _bill = BillOf(loaded);
             _currency = loaded.Currency;
@@ -210,11 +237,17 @@
     private string Source(Guid a) => _row?.ExpenseId is { } expenseId
         ? Nav.BaseUri + $"api/transactions/{expenseId}/receipt-attachments/{a}?inline=true"
         : Nav.BaseUri + $"api/receipts/inbox/{Id}/files/{a}";
-    private async Task Run(Func<Task> action)
+    /// <summary>
+    /// A file whose reading failed or never ran: nothing on the receipt but the file itself.
+    /// </summary>
+    internal static bool IsUnread(ReceiptInboxResponse row) =>
+        row.Attachments.Count > 0 && row.Receipt is { Items.Count: 0, PurchaseDate: null, Total: 0, Subtotal: 0 }
+        && string.IsNullOrWhiteSpace(row.Receipt.MerchantName);
+    private async Task Run(Func<Task> action, string? context = null)
     {
         if (_busy) return;
         _busy = true;
-        try { await Errors.TryAsync(action, Loc["Could not update receipt."].Value); }
+        try { await Errors.TryAsync(action, context ?? Loc["Could not update receipt."].Value); }
         finally { _busy = false; }
     }
     private Task SetMerchant(Guid? merchantId) => Run(async () =>
@@ -227,7 +260,7 @@
     private async Task Read(Guid attachmentId)
     {
         ReceiptDraftResponse? draft = null;
-        await Run(async () => draft = await Client.TranscribeInboxReceiptAsync(Id, attachmentId));
+        await Run(async () => draft = await Client.TranscribeInboxReceiptAsync(Id, attachmentId), Loc["Could not read the receipt."].Value);
         if (draft == null) return;
         var dialog = await Dialogs.ShowAsync<ReceiptDraftDialog>(Loc["Review extracted details"].Value, new DialogParameters<ReceiptDraftDialog>
         { { x => x.Currency, _currency }, { x => x.Transcription, new ReceiptTranscriptionResponse(attachmentId, draft.Provider, draft.Receipt) } });

@@ -8,7 +8,7 @@ namespace GroupSplit.App.Web.Test;
 public class ReceiptHttpClientTest
 {
     [Fact]
-    public async Task Receipt_client_has_thirty_seconds_and_does_not_retry_failed_stream_uploads()
+    public async Task Receipt_client_has_the_whole_reading_budget_and_does_not_retry_failed_stream_uploads()
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -17,7 +17,7 @@ public class ReceiptHttpClientTest
         var registration = services.ConfigureReceiptHttpClient().ConfigurePrimaryHttpMessageHandler(() => handler);
         using var provider = services.BuildServiceProvider();
         using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(registration.Name);
-        Assert.Equal(TimeSpan.FromSeconds(30), client.Timeout);
+        Assert.Equal(TimeSpan.FromMinutes(3), client.Timeout);
         using var content = new StreamContent(new MemoryStream([1, 2, 3]));
         using var response = await client.PostAsync("https://api/receipts/transcribe", content, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);

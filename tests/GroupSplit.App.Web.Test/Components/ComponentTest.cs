@@ -47,6 +47,10 @@ public abstract class ComponentTest : BunitContext
         receiptInbox.Setup(client => client.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<ReceiptInboxResponse>());
         Services.AddSingleton(receiptInbox.Object);
         Services.AddSingleton<InboxOverview>();
+        // The inbox header opens the change stream; here it stays open and says nothing.
+        Services.AddSingleton<ReceiptInboxChangesClient>(new SilentReceiptInboxChanges());
+        Services.AddSingleton(provider => new ReceiptInboxLiveUpdates(provider.GetRequiredService<ReceiptInboxChangesClient>(),
+            provider.GetRequiredService<DataChangeNotifier>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ReceiptInboxLiveUpdates>.Instance));
         Services.AddSingleton<ReceiptSuggestionCache>();
         Services.AddSingleton<LoadGuard>();
 
@@ -153,5 +157,15 @@ public abstract class ComponentTest : BunitContext
         Services.AddSingleton(clock);
 
         return clock;
+    }
+
+    /// <summary>A change stream that connects and then never reports anything.</summary>
+    private sealed class SilentReceiptInboxChanges() : ReceiptInboxChangesClient(new HttpClient())
+    {
+        public override async IAsyncEnumerable<string> Listen([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            yield break;
+        }
     }
 }
