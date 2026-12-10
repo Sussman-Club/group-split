@@ -2,6 +2,7 @@ using GroupSplit.API.Endpoints;
 using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Middleware;
+using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking;
 using GroupSplit.Data.PostgreSQL;
 using GroupSplit.Keycloak;
@@ -46,6 +47,7 @@ builder.Services.AddAuthorizationBuilder();
 builder.AddKeycloakAdminClient();
 
 builder.AddPostgreSqlAppDbContext("db");
+builder.Services.AddReceiptInboxEvents<PostgreSqlAppDbContext>();
 // Suggestions live longer than a browser session. HybridCache keeps their L1 quick and its
 // distributed tier in the stack's Redis, so a deployment or a second API instance reuses them.
 builder.AddRedisDistributedCache("cache");

@@ -376,6 +376,9 @@ html.gs-receipt-import-open { overflow: hidden; }
 }
 
 .gs-receipt-inbox-copy > .gs-receipt-duplicate { color: var(--mud-palette-warning-darken); font-weight: 600; }
+.gs-receipt-inbox-copy > .gs-receipt-unread-label { color: var(--mud-palette-info-darken); font-weight: 600; }
+.gs-receipt-unread .mud-alert-message { display: grid; gap: 8px; justify-items: start; }
+.gs-receipt-unread p { margin: 0; }
 
 /* Inbox overview */
 .gs-inbox-home-heading h2 { font-size: 1.1rem; margin: 0 0 18px; }

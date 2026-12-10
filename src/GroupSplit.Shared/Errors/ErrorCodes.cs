@@ -59,6 +59,12 @@ public static class ErrorCodes
     /// </summary>
     public const string ReceiptNotFound = "RECEIPT_NOT_FOUND";
 
+    /// <summary>
+    /// No receipt of the caller's answers to that id in the receipt inbox: it was deleted,
+    /// removed as a copy of one already imported, or belongs to somebody else.
+    /// </summary>
+    public const string InboxReceiptNotFound = "INBOX_RECEIPT_NOT_FOUND";
+
     public const string ReceiptItemNotFound = "RECEIPT_ITEM_NOT_FOUND";
     public const string ReceiptAttachmentNotFound = "RECEIPT_ATTACHMENT_NOT_FOUND";
 

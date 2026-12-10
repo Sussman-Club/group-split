@@ -3606,8 +3606,8 @@
   <data name="We can no longer read the access your bank granted for this connection, so signing in again cannot repair it. Remove it and link the bank again." xml:space="preserve">
     <value>Ya no podemos leer el acceso concedido por tu banco. Iniciar sesión otra vez no lo reparará. Elimina la conexión y vincula el banco de nuevo.</value>
   </data>
-  <data name="We could not read that receipt just now. Please try again in a few minutes." xml:space="preserve">
-    <value>No pudimos leer ese recibo ahora. Vuelve a intentarlo en unos minutos.</value>
+  <data name="We could not read that receipt just now. Please try again in a few minutes, or enter the details yourself." xml:space="preserve">
+    <value>No pudimos leer ese recibo ahora. Vuelve a intentarlo en unos minutos o escribe los datos tú.</value>
   </data>
   <data name="You are not allowed to do that." xml:space="preserve">
     <value>No tienes permiso para hacerlo.</value>
@@ -5982,4 +5982,28 @@
   <data name="Selected receipt actions" xml:space="preserve"><value>Acciones para los recibos seleccionados</value></data>
   <data name="Selected transaction actions" xml:space="preserve"><value>Acciones para las transacciones seleccionadas</value></data>
   <data name="See original" xml:space="preserve"><value>Ver original</value></data>
+  <data name="That receipt is no longer here" xml:space="preserve">
+    <value>Ese recibo ya no está aquí</value>
+  </data>
+  <data name="It may have been deleted, or it is not yours to review." xml:space="preserve">
+    <value>Puede que se haya eliminado o que no te toque revisarlo a ti.</value>
+  </data>
+  <data name="Could not read the receipt." xml:space="preserve">
+    <value>No se pudo leer el recibo.</value>
+  </data>
+  <data name="This receipt has not been read yet. Read it to fill in the merchant, date and items, or enter them yourself." xml:space="preserve">
+    <value>Este recibo aún no se ha leído. Léelo para rellenar el comercio, la fecha y los artículos, o escríbelos tú.</value>
+  </data>
+  <data name="Not read yet" xml:space="preserve">
+    <value>Sin leer</value>
+  </data>
+  <data name="{0} could not be read. They are marked Not read yet: open one to read it again or enter its details." xml:space="preserve">
+    <value>{0} no se pudieron leer. Están marcados como Sin leer: abre uno para volver a leerlo o escribir sus datos.</value>
+  </data>
+  <data name="That receipt is no longer in your inbox. It may have been deleted." xml:space="preserve">
+    <value>Ese recibo ya no está en tu bandeja de entrada. Puede que se haya eliminado.</value>
+  </data>
+  <data name="Nothing usable could be read from it. Enter the details yourself." xml:space="preserve">
+    <value>No se pudo leer nada útil. Escribe los datos tú.</value>
+  </data>
 </root>

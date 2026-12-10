@@ -232,69 +232,43 @@ test('refuses to upload after the GroupSplit tab changes origin', async () => {
   await assert.rejects(context.uploadToInbox('', 'receipt.pdf', 'https://groupsplit.example'), /navigated away/);
 });
 
-test('uploads a PDF through the existing inbox endpoint and detects a retry', async () => {
-  const context = page('Warehouse 9/5/2026 $266.39 View Receipt');
+function inboxTab(respond) {
+  const context = page('');
   context.location.origin = 'https://groupsplit.example';
   context.location.pathname = '/inbox/receipts';
-  context.atob = atob;
-  context.Uint8Array = Uint8Array;
-  context.FormData = FormData;
-  context.Blob = Blob;
-  context.crypto = { randomUUID: () => '11111111-1111-4111-8111-111111111111' };
+  Object.assign(context, { atob, Uint8Array, FormData, Blob });
+  context.requests = [];
   context.fetch = async (url, options) => {
-    assert.equal(url, '/api/receipts/inbox/11111111-1111-4111-8111-111111111111/files');
-    assert.equal(options.credentials, 'same-origin');
-    assert.equal(options.body.get('file').name, 'receipt.pdf');
-    assert.equal(options.body.get('importFingerprint'), 'a'.repeat(64));
-    return { ok: true, json: async () => ({ receiptId: '22222222-2222-4222-8222-222222222222' }) };
+    context.requests.push({ url, options });
+    return respond(url, options);
   };
+  return context;
+}
+
+const imported = outcome => async () => ({ ok: true, json: async () => outcome });
+
+test('imports a PDF in one request and counts a copy GroupSplit already has', async () => {
+  const context = inboxTab(imported({ outcome: 'AlreadyInInbox', receiptId: '22222222-2222-4222-8222-222222222222' }));
   const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin, null, 'a'.repeat(64));
   assert.equal(result.ok, true);
   assert.equal(result.alreadyImported, true);
+  assert.equal(context.requests.length, 1);
+  const [{ url, options }] = context.requests;
+  assert.equal(url, '/api/receipts/inbox/import');
+  assert.equal(options.method, 'POST');
+  assert.equal(options.credentials, 'same-origin');
+  assert.equal(options.body.get('file').name, 'receipt.pdf');
+  assert.equal(options.body.get('importFingerprint'), 'a'.repeat(64));
+  assert.equal(options.body.get('receipt'), null);
 });
 
-test('automatically reads a newly uploaded Costco PDF and saves the returned details', async () => {
-  const context = page('');
-  context.location.origin = 'https://groupsplit.example';
-  context.location.pathname = '/inbox/receipts';
-  Object.assign(context, { atob, Uint8Array, FormData, Blob });
-  const receiptId = '11111111-1111-4111-8111-111111111111';
-  const attachmentId = '22222222-2222-4222-8222-222222222222';
-  const receipt = { merchantName: 'Costco', total: 38.35, items: [] };
-  context.crypto = { randomUUID: () => receiptId };
-  const requests = [];
-  context.fetch = async (url, options) => {
-    requests.push({ url, options });
-    if (url.endsWith('/files')) return { ok: true, json: async () => ({ id: attachmentId, receiptId }) };
-    if (url.endsWith('/transcribe')) return { ok: true, json: async () => ({ receipt }) };
-    return { ok: true };
-  };
-  const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin);
-  assert.equal(result.detailsSaved, true);
-  assert.equal(requests[1].url, '/api/receipts/inbox/' + receiptId + '/files/' + attachmentId + '/transcribe');
-  assert.equal(requests[1].options.method, 'POST');
-  assert.match(requests[2].url, /\/extracted$/);
-  assert.deepEqual(JSON.parse(requests[2].options.body), receipt);
-});
-
-test('saves extracted details only for a newly uploaded receipt', async () => {
-  const context = page('');
-  context.location.origin = 'https://groupsplit.example';
-  context.location.pathname = '/inbox/receipts';
-  Object.assign(context, { atob, Uint8Array, FormData, Blob });
-  context.crypto = { randomUUID: () => '11111111-1111-4111-8111-111111111111' };
-  const requests = [];
-  context.fetch = async (url, options) => {
-    requests.push({ url, options });
-    return url.endsWith('/files')
-      ? { ok: true, json: async () => ({ receiptId: '11111111-1111-4111-8111-111111111111' }) }
-      : { ok: true };
-  };
-  const receipt = { merchantName: 'Amazon', total: 19.34 };
+test('sends an order page reading with the file so it is not read again', async () => {
+  const receipt = { merchantName: 'Amazon', total: 19.34, items: [] };
+  const context = inboxTab(imported({ outcome: 'Added', receiptId: '11111111-1111-4111-8111-111111111111' }));
   const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin, receipt);
   assert.equal(result.detailsSaved, true);
-  assert.match(requests[1].url, /\/extracted$/);
-  assert.deepEqual(JSON.parse(requests[1].options.body), receipt);
+  assert.equal(result.alreadyImported, false);
+  assert.deepEqual(JSON.parse(context.requests[0].options.body.get('receipt')), receipt);
 });
 
 test('summarises an import with only the counts that happened', () => {
@@ -304,33 +278,26 @@ test('summarises an import with only the counts that happened', () => {
     '2 added to your inbox. 1 already in your inbox, skipped. 1 needs attention: Order 3: Could not read it.');
 });
 
-test('counts a receipt GroupSplit recognises from its content as already imported', async () => {
-  const context = page('');
-  context.location.origin = 'https://groupsplit.example';
-  context.location.pathname = '/inbox/receipts';
-  Object.assign(context, { atob, Uint8Array, FormData, Blob });
-  context.crypto = { randomUUID: () => '11111111-1111-4111-8111-111111111111' };
-  context.fetch = async url => url.endsWith('/files')
-    ? { ok: true, json: async () => ({ receiptId: '11111111-1111-4111-8111-111111111111' }) }
-    : { ok: false, status: 409, json: async () => ({ code: 'RECEIPT_SOURCE_ALREADY_IMPORTED', detail: 'Already imported.' }) };
-  const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin, { merchantName: 'Amazon' });
+test('counts a receipt already on an expense as already imported', async () => {
+  const context = inboxTab(imported({ outcome: 'AlreadyInExpense', expenseId: '33333333-3333-4333-8333-333333333333' }));
+  const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin);
   assert.equal(result.ok, true);
   assert.equal(result.alreadyImported, true);
 });
 
-test('keeps a successfully uploaded file when saving extracted details fails', async () => {
-  const context = page('');
-  context.location.origin = 'https://groupsplit.example';
-  context.location.pathname = '/inbox/receipts';
-  Object.assign(context, { atob, Uint8Array, FormData, Blob });
-  context.crypto = { randomUUID: () => '11111111-1111-4111-8111-111111111111' };
-  context.fetch = async url => url.endsWith('/files')
-    ? { ok: true, json: async () => ({ receiptId: '11111111-1111-4111-8111-111111111111' }) }
-    : { ok: false, status: 409, json: async () => ({ detail: 'Receipt was edited.' }) };
-  const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin, { merchantName: 'Amazon' });
+test('a receipt that could not be read says why and where to read it again', async () => {
+  const context = inboxTab(imported({ outcome: 'AddedUnread', receiptId: '11111111-1111-4111-8111-111111111111', readFailure: 'The reader is busy.' }));
+  const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin);
   assert.equal(result.ok, true);
   assert.equal(result.detailsSaved, false);
-  assert.equal(result.detail, 'Receipt was edited.');
+  assert.match(result.detail, /^Uploaded, but it could not be read: The reader is busy\. Open it in your GroupSplit receipt inbox/);
+});
+
+test('reports a refused import with the reason GroupSplit gave', async () => {
+  const context = inboxTab(async () => ({ ok: false, status: 400, json: async () => ({ detail: 'Choose a PDF.' }) }));
+  const result = await context.uploadToInbox('JVBERg==', 'receipt.pdf', context.location.origin);
+  assert.equal(result.ok, false);
+  assert.equal(result.detail, 'Choose a PDF.');
 });
 
 test('finds Amazon invoice dates and verifies the invoice host', () => {
@@ -632,7 +599,7 @@ test('refuses invoice URLs with credentials or a nonstandard port', async () => 
     await assert.rejects(context.prepareAmazonInvoice({ url }, {}), /not a supported Amazon address/);
 });
 
-test('rejects malformed receipt identifiers from the upload response', async () => {
+test('rejects an import answer it does not recognise', async () => {
   const context = page('');
   context.location.origin = 'https://groupsplit.example';
   context.location.pathname = '/inbox/receipts';

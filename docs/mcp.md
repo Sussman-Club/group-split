@@ -108,8 +108,8 @@ This is experimental. `python tests/mcp_keycloak_exchange.py` tests Keycloak
 identity, API audience, staff role, and invalid-exchange rejection. Authenticated
 tool calls have also been tested with locally signed tokens and a simulated API.
 The production OAuth flow has also been validated for an existing deployment. Confirm
-the scopes, permissions and connection flow for each client and deployment; the new
-plugin and reconciliation workflows still need their own end-to-end validation.
+the scopes, permissions and connection flow for each client and deployment; the skills
+and reconciliation workflows still need their own end-to-end validation.
 
 ## Guided read-only reviews
 
@@ -150,4 +150,26 @@ permission; recheck stale candidates and respect API duplicate refusals. Never s
 an override merely to bypass a refusal. The write scope and API authorization
 remain mandatory, and clients must not rely on prompt instructions as enforcement.
 
-The [repository plugin](../plugin/README.md) provides MCP-based `groupsplit` and `groupsplit-inbox` skills, plus focused household summary and read-only inbox review skills. Bank-and-receipt reconciliation requires a user decision and multiple separate writes; it is not atomic.
+Bank-and-receipt reconciliation requires a user decision and multiple separate writes; it is not atomic.
+
+## Skills
+
+The server publishes its skills through the
+[Skills over MCP extension](https://modelcontextprotocol.io/extensions/skills/overview)
+(`io.modelcontextprotocol/skills`), so there is no plugin to install. The current skills are
+`groupsplit` and `groupsplit-inbox`, plus focused `household-summary` and read-only
+`inbox-review` skills. Each subfolder of [src/GroupSplit.Mcp/Skills](../src/GroupSplit.Mcp/Skills)
+with a `SKILL.md` is served at `skill://<name>/SKILL.md`, and the folder name must match the
+`name` in its frontmatter. An edit ships with the next MCP deploy. `tests/check-skills.py`
+checks that every tool a skill names exists with the right scope.
+
+Clients see skills only when they connect on protocol revision `2026-07-28` or later; the
+stateless server already accepts it. Older clients still get every tool. Claude Code v2.1.331
+or later names each skill `<server>:<skill>`; with the server added as `groupsplit`, type
+`/groupsplit:household-summary` or ask for a household summary. Team and Enterprise
+organizations have to turn MCP skills on first. Skills only guide the assistant: scopes and
+API authorization still decide what a call may do.
+
+These skills used to ship as a `groupsplit` plugin. Anyone who installed it should run
+`claude plugin uninstall groupsplit`; with the server also named `groupsplit`, both would
+offer the same `groupsplit:<skill>` names.

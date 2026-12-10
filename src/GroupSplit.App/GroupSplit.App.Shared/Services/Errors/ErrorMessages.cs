@@ -88,11 +88,12 @@ public static class ErrorMessages
         // A bill is the exception rather than the rule, so this reads as a statement about
         // the expense rather than as something having gone missing.
         [ErrorCodes.ReceiptNotFound] = "That expense has no itemised bill on it.",
+        [ErrorCodes.InboxReceiptNotFound] = "That receipt is no longer in your inbox. It may have been deleted.",
         [ErrorCodes.ReceiptItemNotFound] = "That line is no longer on the bill.",
         [ErrorCodes.ReceiptAttachmentNotFound] = "That receipt file is no longer attached to this expense.",
         [ErrorCodes.ReceiptAttachmentInvalid] = "Choose a JPG, PNG, WebP, or PDF file no larger than 10 MB.",
         [ErrorCodes.ReceiptTranscriptionUnavailable] = "Receipt transcription is not switched on for this app yet.",
-        [ErrorCodes.ReceiptTranscriptionProviderUnavailable] = "We could not read that receipt just now. Please try again in a few minutes.",
+        [ErrorCodes.ReceiptTranscriptionProviderUnavailable] = "We could not read that receipt just now. Please try again in a few minutes, or enter the details yourself.",
         [ErrorCodes.ReceiptAlreadyFiled] = "This receipt has already been filed. Refresh your inbox.",
         [ErrorCodes.ReceiptAlreadyAttached] = "That expense already has an itemized receipt. Choose another expense.",
         [ErrorCodes.ReceiptSourceAlreadyImported] = "This file has already been imported. Check your receipts and expenses.",
