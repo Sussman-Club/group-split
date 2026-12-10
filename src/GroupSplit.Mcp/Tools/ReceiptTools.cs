@@ -11,9 +11,13 @@ public sealed class ReceiptTools
     public static Task<ReceiptResponse> GetReceipt(ReceiptsClient client, Guid expenseId, CancellationToken ct = default) =>
         client.GetReceiptAsync(expenseId, ct);
 
-    [McpServerTool(Name = "list_receipt_inbox", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your pending receipt inbox items.")]
-    public static Task<ICollection<ReceiptInboxResponse>> ListReceiptInbox(ReceiptsClient client, CancellationToken ct = default) =>
-        client.ListReceiptInboxAsync(ct);
+    [McpServerTool(Name = "list_receipt_inbox", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your pending receipt inbox items, newest first, 25 per page. search matches the merchant, expense or a line name; from and to bound the purchase date.")]
+    public static async Task<ReceiptInboxPage> ListReceiptInbox(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
+        ReceiptInboxPage.Of(await client.ListReceiptInboxAsync(ct), search, from, to, page);
+
+    [McpServerTool(Name = "search_receipt_lines", ReadOnly = true, Destructive = false, Idempotent = true), Description("Find receipt lines by product name across the itemized receipts on expenses you can open and in your receipt inbox, newest first, 100 per page. Each match has its quantity, unit price, total, date, merchant and expense; totals per currency cover every match. Use it for what something cost, how the price changed, where it is cheaper and how often it is bought.")]
+    public static Task<ReceiptLineSearchResponse> SearchReceiptLines(ReceiptsClient client, string search, Guid? groupId = null, Guid? merchantId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, int page = 1, CancellationToken ct = default) =>
+        client.SearchReceiptLinesAsync(search, groupId, merchantId, from, to, Math.Max(1, page), 100, ct);
 
     [McpServerTool(Name = "get_receipt_inbox_item", ReadOnly = true, Destructive = false, Idempotent = true), Description("Inspect one of your receipt inbox items.")]
     public static Task<ReceiptInboxResponse> GetReceiptInboxItem(ReceiptsClient client, Guid receiptId, CancellationToken ct = default) =>
@@ -165,11 +169,13 @@ public sealed class ReceiptTools
     [McpServerTool(Name = "delete_receipt_attachment", ReadOnly = false, Destructive = true, Idempotent = false), Description("Permanently delete an expense's receipt file after user confirmation.")]
     public static Task DeleteReceiptAttachment(ReceiptsClient client, Guid expenseId, Guid attachmentId, CancellationToken ct = default) => client.DeleteReceiptAttachmentAsync(expenseId, attachmentId, ct);
 
-    [McpServerTool(Name = "list_added_receipts", ReadOnly = true, Destructive = false, Idempotent = true), Description("List receipt inbox items already added to expenses.")]
-    public static Task<ICollection<ReceiptInboxResponse>> ListAddedReceipts(ReceiptsClient client, CancellationToken ct = default) => client.ListAddedReceiptInboxAsync(ct);
+    [McpServerTool(Name = "list_added_receipts", ReadOnly = true, Destructive = false, Idempotent = true), Description("List receipts already added to expenses, newest first, 25 per page. search matches the merchant, expense or a line name; from and to bound the purchase date.")]
+    public static async Task<ReceiptInboxPage> ListAddedReceipts(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
+        ReceiptInboxPage.Of(await client.ListAddedReceiptInboxAsync(ct), search, from, to, page);
 
-    [McpServerTool(Name = "list_ignored_receipts", ReadOnly = true, Destructive = false, Idempotent = true), Description("List ignored receipt inbox items.")]
-    public static Task<ICollection<ReceiptInboxResponse>> ListIgnoredReceipts(ReceiptsClient client, CancellationToken ct = default) => client.ListIgnoredReceiptInboxAsync(ct);
+    [McpServerTool(Name = "list_ignored_receipts", ReadOnly = true, Destructive = false, Idempotent = true), Description("List ignored receipt inbox items, newest first, 25 per page. search matches the merchant, expense or a line name; from and to bound the purchase date.")]
+    public static async Task<ReceiptInboxPage> ListIgnoredReceipts(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
+        ReceiptInboxPage.Of(await client.ListIgnoredReceiptInboxAsync(ct), search, from, to, page);
 
     [Authorize(Policy = "mcp:write")]
     [McpServerTool(Name = "set_receipt_inbox_ignored", ReadOnly = false, Destructive = false, Idempotent = true), Description("Ignore or restore one of your receipt inbox items.")]
@@ -258,4 +264,30 @@ public sealed record ReceiptItemEdit
     public bool ClearIsTaxable { get; init; }
     public Guid? SplitRuleVersionId { get; init; }
     public bool ClearSplitRule { get; init; }
+}
+
+/// <summary>
+/// One page of a receipt inbox list, narrowed here rather than in the API: the app reads the
+/// whole list, and an assistant only needs the receipts a question is about, not every line
+/// of every receipt ever filed in its context.
+/// </summary>
+public sealed record ReceiptInboxPage(IReadOnlyList<ReceiptInboxResponse> Items, int Page, int PageSize, int TotalCount)
+{
+    private const int Size = 25;
+
+    public static ReceiptInboxPage Of(IEnumerable<ReceiptInboxResponse> receipts, string? search, DateOnly? from, DateOnly? to, int page)
+    {
+        var needle = search?.Trim();
+        var matches = receipts
+            .Where(r => string.IsNullOrEmpty(needle) ||
+                Contains(r.Receipt.MerchantName) || Contains(r.MerchantDisplayName) || Contains(r.ExpenseName) ||
+                r.Receipt.Items.Any(item => Contains(item.Name)))
+            .Where(r => from is null || r.Receipt.PurchaseDate >= from)
+            .Where(r => to is null || r.Receipt.PurchaseDate <= to)
+            .ToList();
+        page = Math.Max(1, page);
+        return new ReceiptInboxPage([.. matches.Skip((page - 1) * Size).Take(Size)], page, Size, matches.Count);
+
+        bool Contains(string? text) => text?.Contains(needle!, StringComparison.OrdinalIgnoreCase) == true;
+    }
 }

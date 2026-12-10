@@ -3,8 +3,12 @@ using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.ReceiptTranscription;
 using GroupSplit.API.Services.Banking.Suggestions;
+using GroupSplit.Data;
+using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
+using GroupSplit.Shared.Errors;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 
 namespace GroupSplit.API.Endpoints;
@@ -38,6 +42,88 @@ public static class ReceiptsApi
                 .WithTags("Receipts");
 
             group.MapReceiptInbox();
+
+            // Lines rather than receipts, because the question is about a product: what it
+            // cost each time, where, and how often. Scoped like every expense listing --
+            // receipts on expenses the caller can open -- plus the caller's own inbox.
+            group.MapGet("/items", async (
+                    string search,
+                    Guid? groupId,
+                    Guid? merchantId,
+                    DateTimeOffset? from,
+                    DateTimeOffset? to,
+                    [AsParameters] PageRequest page,
+                    ITransactionService transactions,
+                    ICurrentUser currentUser,
+                    AppDbContext db,
+                    CancellationToken ct) =>
+                {
+                    var needle = search?.Trim().ToLowerInvariant();
+                    if (string.IsNullOrEmpty(needle))
+                    {
+                        throw new ValidationException(ErrorCodes.ValidationFailed, "Give part of a product name to search for.");
+                    }
+
+                    var visible = await transactions.List(ct);
+                    var me = currentUser.User.Id;
+                    var after = from?.ToUniversalTime();
+                    var before = to?.ToUniversalTime();
+                    DateOnly? firstDay = after is { } a ? DateOnly.FromDateTime(a.UtcDateTime) : null;
+                    DateOnly? lastDay = before is { } b ? DateOnly.FromDateTime(b.UtcDateTime) : null;
+
+                    var matches = db.Set<ReceiptItem>().AsNoTracking()
+                        .Where(item => item.NormalizedName.Contains(needle) || item.Name.ToLower().Contains(needle))
+                        .Where(item => item.Receipt.ExpenseId != null
+                            ? visible.Any(expense => expense.Id == item.Receipt.ExpenseId)
+                            : item.Receipt.OwnerUserId == me && !item.Receipt.IsIgnored)
+                        .Where(item => groupId == null || (item.Receipt.Expense != null && item.Receipt.Expense.GroupId == groupId))
+                        .Where(item => merchantId == null || item.Receipt.MerchantId == merchantId ||
+                            (item.Receipt.Expense != null && item.Receipt.Expense.MerchantId == merchantId))
+                        .Where(item => after == null || (item.Receipt.Expense != null
+                            ? item.Receipt.Expense.DateTime >= after
+                            : item.Receipt.PurchaseDate >= firstDay))
+                        .Where(item => before == null || (item.Receipt.Expense != null
+                            ? item.Receipt.Expense.DateTime <= before
+                            : item.Receipt.PurchaseDate <= lastDay));
+
+                    var totals = await matches
+                        .GroupBy(item => item.Receipt.Currency)
+                        .Select(currency => new ReceiptLineTotal(currency.Key, currency.Count(),
+                            currency.Sum(item => item.Quantity), currency.Sum(item => item.TotalPrice)))
+                        .ToListAsync(ct);
+
+                    var lines = await matches
+                        .OrderByDescending(item => item.Receipt.Expense != null ? item.Receipt.Expense.DateTime : (DateTimeOffset?)null)
+                        .ThenByDescending(item => item.Receipt.PurchaseDate)
+                        .ThenBy(item => item.ReceiptId).ThenBy(item => item.Position)
+                        .Select(item => new ReceiptLineMatch(
+                            item.ReceiptId,
+                            item.Receipt.ExpenseId,
+                            item.Receipt.Expense != null ? item.Receipt.Expense.Name : null,
+                            item.Receipt.Expense != null ? item.Receipt.Expense.GroupId : null,
+                            item.Receipt.Expense != null && item.Receipt.Expense.Group != null ? item.Receipt.Expense.Group.Name : null,
+                            item.Receipt.Expense != null ? item.Receipt.Expense.DateTime : (DateTimeOffset?)null,
+                            item.Receipt.Merchant != null ? item.Receipt.Merchant.Name
+                                : item.Receipt.MerchantName ?? (item.Receipt.Expense != null && item.Receipt.Expense.Merchant != null ? item.Receipt.Expense.Merchant.Name : null),
+                            item.Name, item.Quantity, item.UnitPrice, item.TotalPrice, item.Receipt.Currency))
+                        .ToPageAsync(page, ct);
+
+                    // An inbox receipt has no expense date; its purchase date stands in, at midnight UTC.
+                    var purchaseDays = await db.Set<Receipt>().AsNoTracking()
+                        .Where(receipt => receipt.ExpenseId == null && lines.Items.Select(line => line.ReceiptId).Contains(receipt.Id))
+                        .Select(receipt => new { receipt.Id, receipt.PurchaseDate })
+                        .ToDictionaryAsync(receipt => receipt.Id, receipt => receipt.PurchaseDate, ct);
+
+                    return Results.Ok(new ReceiptLineSearchResponse(
+                        [.. lines.Items.Select(line => line.Date is null && purchaseDays.GetValueOrDefault(line.ReceiptId) is { } day
+                            ? line with { Date = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) }
+                            : line)],
+                        lines.Page, lines.PageSize, lines.TotalCount,
+                        [.. totals.OrderBy(total => total.Currency, StringComparer.Ordinal)]));
+                })
+                .WithName("SearchReceiptLines")
+                .Produces<ReceiptLineSearchResponse>()
+                .ProducesProblem(StatusCodes.Status400BadRequest);
 
             group.MapPost("/suggest-filing", async (SuggestReceiptFilingRequest request,
                     IFilingSuggester suggester, CancellationToken ct) =>
