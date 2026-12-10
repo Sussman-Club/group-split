@@ -690,4 +690,4 @@ charges for review. There is no automatic filing or merchant-wide destination ru
 
 ## MCP and agents
 
-The [MCP server](mcp.md) exposes bank inbox, candidate matching and filing tools. The [inbox review skill](../plugin/skills/inbox-review/SKILL.md) keeps review read-only and explains duplicate handling.
+The [MCP server](mcp.md) exposes bank inbox, candidate matching and filing tools. The [inbox review skill](../src/GroupSplit.Mcp/Skills/inbox-review/SKILL.md) keeps review read-only and explains duplicate handling.
