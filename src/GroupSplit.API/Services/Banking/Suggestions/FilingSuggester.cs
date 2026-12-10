@@ -19,11 +19,11 @@ public interface IFilingSuggester
     Task<FilingDestinationSuggestion?> SuggestReceipt(SuggestReceiptFilingRequest request, CancellationToken ct = default);
 
     /// <summary>
-    /// A guess from a merchant's name alone, for an expense typed in at a place the caller
-    /// has never filed anything at.
+    /// The same question for an expense typed by hand, from its name and note: what was
+    /// written is the only evidence there is.
     /// </summary>
-    Task<FilingDestinationSuggestion?> SuggestMerchant(string merchantName, decimal amount, string currency,
-        CancellationToken ct = default);
+    Task<FilingDestinationSuggestion?> SuggestExpense(SuggestExpenseFilingRequest request, CancellationToken ct = default);
+
     /// <summary>
     /// A suggestion for each row that gets one. Rows the model abstains on, or is not
     /// confident enough about, are simply not in the answer.
@@ -162,22 +162,29 @@ public sealed class FilingSuggester(
         return await SuggestOne(row, receipt, destinations, [], settings, ct);
     }
 
-    public async Task<FilingDestinationSuggestion?> SuggestMerchant(string merchantName, decimal amount,
-        string currency, CancellationToken ct = default)
+    public async Task<FilingDestinationSuggestion?> SuggestExpense(SuggestExpenseFilingRequest request, CancellationToken ct = default)
     {
         var settings = options.Value;
-        if (!settings.IsConfigured)
+        if (!settings.IsConfigured || string.IsNullOrWhiteSpace(request.Name))
         {
             return null;
         }
 
         var destinations = await DestinationsAsync(ct);
+        if (request.GroupId is { } groupId)
+        {
+            destinations = destinations.Where(destination => destination.GroupId == groupId).ToList();
+        }
+
         if (destinations.Count == 0)
         {
             return null;
         }
 
-        var row = new FilingInput(Guid.Empty, null, amount, currency, merchantName, merchantName);
+        // The name stands where a bank row has its description, and the note beside it.
+        // There is no receipt, date or merchant history to add.
+        var row = new FilingInput(Guid.Empty, null, request.Amount, request.Currency, request.Name.Trim(),
+            Note: string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim());
         return await SuggestOne(row, null, destinations, [], settings, ct);
     }
 
@@ -363,6 +370,7 @@ public sealed class FilingSuggester(
         account = row.AccountName,
         paymentChannel = row.PaymentChannel,
         city = row.City,
+        note = row.Note,
         earlierFilingsOfThisMerchant = earlier.Count == 0
             ? null
             : earlier

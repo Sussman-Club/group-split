@@ -373,6 +373,69 @@ public class CreateTransactionDialogTest : ComponentTest
         Assert.Null(answer.Request.CategoryId);
     }
 
+    [Fact]
+    public async Task What_was_typed_is_classified_and_the_answer_is_only_offered_until_it_is_used()
+    {
+        var groceries = Guid.NewGuid();
+        _categories.Setup(client => client.GetCategoriesAsync(GroupId, It.IsAny<bool?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CategoryResponse(groceries, GroupId, "Groceries", null, null)]);
+        _commands.Setup(service => service.SuggestFilingAsync(It.IsAny<SuggestExpenseFilingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new FilingDestinationSuggestion(GroupId, "Trip", false, groceries, "Groceries", .9));
+        var provider = Render<MudDialogProvider>();
+        await provider.InvokeAsync(async () => await Services.GetRequiredService<IDialogService>()
+            .ShowAsync<CreateTransactionDialog>("Add expense", new DialogParameters<CreateTransactionDialog>
+            {
+                { component => component.SelectedGroupId, GroupId }
+            }));
+        provider.WaitForAssertion(() => Assert.Contains("What was it?", provider.Markup));
+
+        var name = provider.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "What was it?");
+        var note = provider.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "Note");
+        await provider.InvokeAsync(() => name.Instance.ValueChanged.InvokeAsync("Weekly shop"));
+        await provider.InvokeAsync(() => note.Instance.ValueChanged.InvokeAsync("milk and eggs"));
+
+        provider.WaitForAssertion(() => Assert.Contains("Use suggested Trip · Groceries", provider.Markup), TimeSpan.FromSeconds(5));
+        // One question for the pause after the note, not one per change.
+        _commands.Verify(service => service.SuggestFilingAsync(It.Is<SuggestExpenseFilingRequest>(request =>
+                request.Name == "Weekly shop" && request.Description == "milk and eggs" && request.GroupId == GroupId),
+            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.DoesNotContain("Groceries", CategoryChip(provider));
+
+        await provider.FindAll("button").Single(button => button.TextContent.Contains("Use suggested")).ClickAsync(new MouseEventArgs());
+
+        provider.WaitForAssertion(() => Assert.Contains("Groceries", CategoryChip(provider)));
+        Assert.DoesNotContain("Use suggested", provider.Markup);
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_once_a_category_is_chosen()
+    {
+        var groceries = Guid.NewGuid();
+        _categories.Setup(client => client.GetCategoriesAsync(GroupId, It.IsAny<bool?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CategoryResponse(groceries, GroupId, "Groceries", null, null)]);
+        var provider = Render<MudDialogProvider>();
+        await provider.InvokeAsync(async () => await Services.GetRequiredService<IDialogService>()
+            .ShowAsync<CreateTransactionDialog>("Add expense", new DialogParameters<CreateTransactionDialog>
+            {
+                { component => component.SelectedGroupId, GroupId }
+            }));
+        provider.WaitForAssertion(() => Assert.Contains("What was it?", provider.Markup));
+
+        var decisions = provider.FindComponent<ExpenseDecisions>();
+        await provider.InvokeAsync(() => decisions.Instance.CategoryIdChanged.InvokeAsync(groceries));
+        var name = provider.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "What was it?");
+        await provider.InvokeAsync(() => name.Instance.ValueChanged.InvokeAsync("Weekly shop"));
+        // Well past the pause the dialog waits for before asking.
+        await Task.Delay(TimeSpan.FromMilliseconds(1500), Xunit.TestContext.Current.CancellationToken);
+
+        _commands.Verify(service => service.SuggestFilingAsync(It.IsAny<SuggestExpenseFilingRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    private static string CategoryChip(IRenderedComponent<MudDialogProvider> provider) =>
+        provider.FindAll("button.gs-expense-chip").Single(button =>
+            button.GetAttribute("aria-label")!.StartsWith("category:") || button.GetAttribute("aria-label") == "Add category").TextContent;
+
     private static Task OpenSplitChoices(IRenderedComponent<MudDialogProvider> provider)
     {
         var opening = provider.FindComponent<SplitEditor>().Find("button").ClickAsync(new MouseEventArgs());
@@ -1138,109 +1201,6 @@ public class CreateTransactionDialogTest : ComponentTest
                 .ShowAsync<CreateTransactionDialog>("Add expense", parameters));
 
         return provider;
-    }
-
-    // ---- Where a merchant's expenses usually go (#548) ----------------------------------
-
-    private static readonly Guid Lidl = Guid.NewGuid();
-    private static readonly Guid Food = Guid.NewGuid();
-
-    /// <summary>Lidl, whose last expense was in Trip under Food -- or a guess, when it is not history.</summary>
-    private void LidlUsually(Guid groupId, bool history = true)
-    {
-        _merchants
-            .Setup(m => m.GetMerchantAsync(Lidl, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MerchantResponse(Lidl, "Lidl", null, DateTimeOffset.UtcNow, 0));
-        _merchants
-            .Setup(m => m.GetMerchantDefaultsAsync(Lidl, It.IsAny<string>(), It.IsAny<double?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MerchantDefaultsResponse(
-                new FilingDestinationSuggestion(groupId, "Trip", false, Food, "Food", history ? 1 : 0.9),
-                history ? Guid.NewGuid() : null,
-                history ? new DateTimeOffset(2026, 9, 3, 12, 0, 0, TimeSpan.Zero) : null));
-    }
-
-    private async Task<IRenderedComponent<MudDialogProvider>> OpenWithFoodAsync(Guid? groupId)
-    {
-        CategoryResponse[] categories = [new(Food, GroupId, "Food", null, null)];
-        var provider = await OpenAsync(groupId);
-        _categories
-            .Setup(c => c.GetCategoriesAsync(GroupId, It.IsAny<bool?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(categories);
-        _categories
-            .Setup(c => c.GetCategoriesAsAsyncEnumerable(GroupId, It.IsAny<bool?>(), It.IsAny<CancellationToken>()))
-            .Returns(() => categories.ToAsyncEnumerable());
-        return provider;
-    }
-
-    private static Task PickLidl(IRenderedComponent<MudDialogProvider> provider) =>
-        provider.InvokeAsync(() => provider.FindComponent<ExpenseDecisions>().Instance.MerchantIdChanged.InvokeAsync(Lidl));
-
-    [Fact]
-    public async Task A_merchant_with_history_fills_in_its_usual_group_and_category_and_says_so()
-    {
-        LidlUsually(GroupId);
-        var provider = await OpenWithFoodAsync(groupId: null);
-
-        await PickLidl(provider);
-
-        var decisions = provider.FindComponent<ExpenseDecisions>();
-        provider.WaitForAssertion(() =>
-        {
-            Assert.Equal(GroupId, decisions.Instance.GroupId);
-            Assert.Equal(Food, decisions.Instance.CategoryId);
-        });
-        Assert.Contains("Filled in from your last expense at Lidl, on 3 Sep 2026",
-            provider.Find("[data-testid=merchant-defaults]").TextContent, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Opened from a group's page, the group is already the person's answer, and a category
-    /// from another group means nothing in it.
-    /// </summary>
-    [Fact]
-    public async Task A_group_already_chosen_is_kept_and_another_groups_history_fills_nothing()
-    {
-        LidlUsually(Guid.NewGuid());
-        var provider = await OpenWithFoodAsync(GroupId);
-
-        await PickLidl(provider);
-
-        var decisions = provider.FindComponent<ExpenseDecisions>();
-        provider.WaitForAssertion(() => Assert.Contains("Lidl", provider.Markup, StringComparison.Ordinal));
-        Assert.Equal(GroupId, decisions.Instance.GroupId);
-        Assert.Null(decisions.Instance.CategoryId);
-        Assert.Empty(provider.FindAll("[data-testid=merchant-defaults]"));
-    }
-
-    [Fact]
-    public async Task A_category_already_chosen_is_never_overwritten()
-    {
-        LidlUsually(GroupId);
-        var provider = await OpenWithFoodAsync(GroupId);
-        var decisions = provider.FindComponent<ExpenseDecisions>();
-        var mine = Guid.NewGuid();
-        await provider.InvokeAsync(() => decisions.Instance.CategoryIdChanged.InvokeAsync(mine));
-
-        await PickLidl(provider);
-
-        provider.WaitForAssertion(() => Assert.Contains("Lidl", provider.Markup, StringComparison.Ordinal));
-        Assert.Equal(mine, decisions.Instance.CategoryId);
-    }
-
-    /// <summary>The classifier's guess is offered on the button receipts use, never filled in.</summary>
-    [Fact]
-    public async Task Without_history_the_guess_is_offered_and_not_filled_in()
-    {
-        LidlUsually(GroupId, history: false);
-        var provider = await OpenWithFoodAsync(groupId: null);
-
-        await PickLidl(provider);
-
-        provider.WaitForAssertion(() =>
-            Assert.Contains("Use suggested Trip · Food", provider.Markup, StringComparison.Ordinal));
-        var decisions = provider.FindComponent<ExpenseDecisions>();
-        Assert.Null(decisions.Instance.GroupId);
-        Assert.Null(decisions.Instance.CategoryId);
     }
 
     // ---- What it is in (#320) -----------------------------------------------------------

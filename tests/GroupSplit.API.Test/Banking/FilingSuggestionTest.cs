@@ -96,6 +96,45 @@ public class FilingSuggestionTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     }
 
     [Fact]
+    public async Task An_expense_typed_by_hand_is_classified_from_its_name_and_note_within_the_chosen_group()
+    {
+        var (group, groceries) = await Home();
+        _model.Answer("Home · Groceries", 0.9);
+
+        var suggestion = await GetService<IFilingSuggester>().SuggestExpense(new SuggestExpenseFilingRequest
+        {
+            Name = "Weekly shop",
+            Description = "milk, eggs and bread",
+            Amount = 42m,
+            Currency = "USD",
+            GroupId = group.Id
+        }, Ct);
+
+        Assert.NotNull(suggestion);
+        Assert.Equal(groceries, suggestion.CategoryId);
+        var asked = Assert.Single(_model.Asked);
+        Assert.Contains("Weekly shop", asked.State);
+        Assert.Contains("milk, eggs and bread", asked.State);
+        Assert.DoesNotContain(asked.Options.Keys, label => label.StartsWith("Personal"));
+    }
+
+    [Fact]
+    public async Task A_different_note_is_a_new_question_and_an_empty_name_is_none()
+    {
+        var (group, _) = await Home();
+        _model.Answer("Home · Groceries", 0.9);
+        var request = new SuggestExpenseFilingRequest { Name = "Weekly shop", Amount = 42m, Currency = "USD", GroupId = group.Id };
+        var service = GetService<IFilingSuggester>();
+
+        Assert.NotNull(await service.SuggestExpense(request, Ct));
+        Assert.NotNull(await service.SuggestExpense(request, Ct));
+        Assert.NotNull(await service.SuggestExpense(request with { Description = "for the party" }, Ct));
+        Assert.Null(await service.SuggestExpense(request with { Name = "  " }, Ct));
+
+        Assert.Equal(2, _model.Asked.Count);
+    }
+
+    [Fact]
     public async Task Receipt_suggestions_cache_the_spending_facts_and_refresh_when_the_amount_changes()
     {
         var (group, _) = await Home();

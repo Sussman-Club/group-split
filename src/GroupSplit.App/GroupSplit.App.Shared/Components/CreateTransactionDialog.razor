@@ -108,7 +108,7 @@
                 @if (_filingSuggestion is { } suggestion)
                 {
                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" ButtonType="ButtonType.Button"
-                               OnClick="UseReceiptSuggestionAsync">@Loc["Use suggested {0}", suggestion.Destination].Value</MudButton>
+                               OnClick="UseSuggestionAsync">@Loc["Use suggested {0}", suggestion.Destination].Value</MudButton>
                 }
 
                 @* First, and a size up from everything else. It is why the dialog is open. *@
@@ -143,6 +143,7 @@
                 }
 
                 <MudTextField @bind-Value="_model.Name"
+                              @bind-Value:after="SuggestFromTyped"
                               For="@(() => _model.Name)"
                               Label="@Loc["What was it?"]"
                               Variant="Variant.Outlined"
@@ -172,15 +173,12 @@
                                   MerchantIdChanged="@OnMerchantChangedAsync"
                                   MerchantName="@_merchantName"
                                   MerchantLogoUrl="@_merchantLogo"/>
-                @if (_filledFrom is { } filledFrom)
-                {
-                    <p class="gs-muted" style="margin: 0; font-size: .875rem" data-testid="merchant-defaults">@filledFrom</p>
-                }
                 @if (ShowGuide && _guideStep == 1) { @GuideTip }
                 <details class="gs-expense-disclosure" open="@_showDetailErrors">
                     <summary>@Loc["Note"]<span>@Loc["Optional"]</span></summary>
                     <div class="gs-expense-disclosure-body">
                 <MudTextField @bind-Value="_model.Description"
+                              @bind-Value:after="SuggestFromTyped"
                               For="@(() => _model.Description)"
                               Label="@Loc["Note"]"
                               Placeholder="@Loc["Anything worth remembering about it"]"
@@ -428,7 +426,11 @@
     /// </remarks>
     private CancellationTokenSource? _previewing;
 
-    public void Dispose() => _previewing?.Cancel();
+    public void Dispose()
+    {
+        _previewing?.Cancel();
+        _suggestingFromTyped?.Cancel();
+    }
 
 
     private string? Missing()
@@ -456,11 +458,10 @@
     private async Task OnGroupPickedAsync(Guid? id)
     {
         _filingSuggestion = null;
-        _filledFrom = null;
-        _groupChosen = true;
         _groupId = id;
 
         await OnGroupChangedAsync();
+        SuggestFromTyped();
     }
 
     private async Task SelectReceiptAsync(InputFileChangeEventArgs args)
@@ -572,10 +573,15 @@
     private async Task OnCategoryPickedAsync(Guid? id)
     {
         _filingSuggestion = null;
-        _filledFrom = null;
         _model.CategoryId = id;
 
         await OnMoneyChangedAsync();
+
+        // A category chosen is the answer; one taken away leaves the question open again.
+        if (id is null)
+            SuggestFromTyped();
+        else
+            _suggestingFromTyped?.Cancel();
     }
 
     private async Task OnPayerPickedAsync(Guid? id)
@@ -607,7 +613,7 @@
     private string? _pendingMerchantName;
     private FilingDestinationSuggestion? _filingSuggestion;
 
-    private async Task UseReceiptSuggestionAsync()
+    private async Task UseSuggestionAsync()
     {
         if (_filingSuggestion is not { } suggestion)
             return;
@@ -615,7 +621,68 @@
         if (groupId != _groupId)
             await OnGroupPickedAsync(groupId);
         await ApplySuggestedDestinationAsync(suggestion);
+        _suggestingFromTyped?.Cancel();
         _filingSuggestion = null;
+    }
+
+    /// <summary>
+    /// How long typing has to pause before the name and note are sent to be classified:
+    /// one question per pause, not one per keystroke.
+    /// </summary>
+    internal static readonly TimeSpan TypedSuggestionPause = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>The question about what was typed that is still waiting or in flight.</summary>
+    private CancellationTokenSource? _suggestingFromTyped;
+
+    /// <summary>
+    /// Asks where an expense typed by hand probably goes, from its name and note, once
+    /// typing pauses. The answer is only offered, on the same button a receipt's is.
+    /// </summary>
+    /// <remarks>
+    /// Not for a receipt, which brings its own suggestion, and not once a category is
+    /// chosen: that is the person's answer. Every call replaces the question before it, so
+    /// a late answer to an earlier name is never the one shown.
+    /// </remarks>
+    private void SuggestFromTyped()
+    {
+        _suggestingFromTyped?.Cancel();
+        _suggestingFromTyped = null;
+
+        if (_receipt is not null || _receiptFile is not null || InboxReceipt is not null)
+            return;
+
+        _filingSuggestion = null;
+        if (_model.CategoryId is not null || string.IsNullOrWhiteSpace(_model.Name))
+            return;
+
+        var asking = new CancellationTokenSource();
+        _suggestingFromTyped = asking;
+        _ = SuggestFromTypedAsync(asking.Token);
+    }
+
+    private async Task SuggestFromTypedAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(TypedSuggestionPause, ct);
+            var suggestion = await Transactions.SuggestFilingAsync(new SuggestExpenseFilingRequest
+            {
+                Name = _model.Name.Trim(),
+                Description = _model.Description,
+                Amount = _model.Amount,
+                Currency = Currency,
+                GroupId = _groupId
+            }, ct);
+
+            if (ct.IsCancellationRequested || _model.CategoryId is not null || _receiptFile is not null)
+                return;
+
+            _filingSuggestion = suggestion;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
     }
 
     /// <summary>
@@ -649,6 +716,7 @@
     {
         _currency = currency;
         _filingSuggestion = null;
+        SuggestFromTyped();
     }
 
 
@@ -729,8 +797,6 @@
         // Opened from the personal group's own page, which names it by its id: inside this
         // dialog personal is the absent group, so it is told apart by that alone.
         _groupId = SelectedGroupId == Login.User?.Id ? null : SelectedGroupId;
-        // Opened from a group's page, the group is the person's answer already.
-        _groupChosen = SelectedGroupId is not null;
 
         var now = Clock.Now;
         _selectedDate = now.Date;
@@ -979,7 +1045,6 @@
     private async Task OnMerchantChangedAsync(Guid? merchantId)
     {
         _pendingMerchantName = null;
-        _filledFrom = null;
         _model.MerchantId = merchantId;
 
         if (merchantId is null)
@@ -994,64 +1059,7 @@
         _merchantName = merchant?.Name;
         _merchantLogo = merchant?.LogoUrl;
 
-        // A receipt or a bank row brings its own suggestion; this is for an expense typed in.
-        if (InboxReceipt is null && InboxSuggestion is null)
-            await FillFromMerchantAsync(merchantId.Value);
-
         StateHasChanged();
-    }
-
-    /// <summary>True once the group is the person's own answer: picked, or the page it was opened from.</summary>
-    private bool _groupChosen;
-
-    /// <summary>Where the group and category came from, when a merchant's history filled them in.</summary>
-    private string? _filledFrom;
-
-    /// <summary>
-    /// Fills in the group, category and split the person gave this merchant last time, where
-    /// they have not given an answer of their own yet (#548).
-    /// </summary>
-    /// <remarks>
-    /// Only what is still empty: a group picked or opened from stays, and a category or a split
-    /// already chosen stays. A suggestion for another group than the one chosen fills nothing,
-    /// since its category means nothing there. With no history the classifier's guess is
-    /// offered on the button receipts use, never filled in by itself.
-    /// </remarks>
-    private async Task FillFromMerchantAsync(Guid merchantId)
-    {
-        var usual = await Merchants.DefaultsAsync(merchantId, Currency, _model.Amount > 0 ? _model.Amount : null);
-        if (usual?.Destination is not { } destination)
-            return;
-
-        var groupId = destination.IsPersonal ? (Guid?)null : destination.GroupId;
-
-        if (usual.FromExpenseId is null)
-        {
-            if (!_groupChosen && _model.CategoryId is null && _model.SplitRuleId is null && _model.Splits is null)
-                _filingSuggestion = destination;
-            return;
-        }
-
-        if (groupId != _groupId)
-        {
-            if (_groupChosen)
-                return;
-
-            _groupId = groupId;
-            await OnGroupChangedAsync();
-        }
-
-        if (_model.CategoryId is null && destination.CategoryId is { } categoryId &&
-            _categories.Any(category => category.Id == categoryId))
-            _model.CategoryId = categoryId;
-        else if (_model.CategoryId is null && _model.SplitRuleId is null && _model.Splits is null &&
-                 destination.SplitRuleId is { } ruleId && _lineRules.Any(rule => rule.Id == ruleId))
-            _model.SplitRuleId = ruleId;
-
-        _filledFrom = Loc["Filled in from your last expense at {0}, on {1}", _merchantName ?? "",
-            Clock.Day(usual.FromExpenseDate ?? DateTimeOffset.UtcNow).ToString("d MMM yyyy")].Value;
-
-        await OnMoneyChangedAsync();
     }
 
     private async Task OnSplitsChangedAsync(IReadOnlyList<SplitInput>? splits)

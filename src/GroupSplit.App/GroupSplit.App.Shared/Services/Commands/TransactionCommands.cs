@@ -191,6 +191,17 @@ public sealed class TransactionCommands(
         }
     }
 
+    public async Task<FilingDestinationSuggestion?> SuggestFilingAsync(SuggestExpenseFilingRequest request,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            return await transactions.SuggestExpenseFilingAsync(request, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception exception) when (ApiErrors.IsApiFailure(exception)) { return null; }
+    }
+
     public async Task<SplitPreviewResponse?> PreviewUpdateAsync(Guid transactionId,
         UpdateTransactionRequest request, bool redivide = false, CancellationToken ct = default)
     {
