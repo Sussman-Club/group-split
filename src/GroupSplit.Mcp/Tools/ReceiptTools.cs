@@ -220,7 +220,7 @@ public sealed class ReceiptTools
         const int maxBytes = 10 * 1024 * 1024;
         using var client = clients.CreateClient("api");
         using var response = await client.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, ct);
-        response.EnsureSuccessStatusCode();
+        await ApiRefusals.EnsureSuccessAsync(response, ct);
         if (response.Content.Headers.ContentLength > maxBytes)
         {
             throw new InvalidOperationException("Receipt exceeds the 10 MiB size limit.");

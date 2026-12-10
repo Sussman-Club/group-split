@@ -12,6 +12,9 @@ should only be called after the user confirms. Other tools inspect groups, expen
 accounts, invitations, and join links. Additional tools support transaction editing,
 group membership, settlements, bank connections, support reports and staff operations.
 Staff operations are subject to the API's staff role checks. MCP clients handle authentication and their own local files.
+When the API refuses a call with a 4xx status, the tool result is an error carrying the status and
+the API's problem document, so the client sees the same `code` as the web app (see [errors.md](errors.md)).
+A 5xx still reaches the client as the SDK's generic error; the detail is in the server log.
 Receipt tools can upload and download expense and inbox attachments as base64-encoded
 file bytes (JPEG, PNG, WebP, or PDF, up to 10 MiB), and transcribe existing files.
 The MCP server cannot read a path on the agent's device; the client must send the file
