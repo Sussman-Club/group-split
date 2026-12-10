@@ -100,7 +100,7 @@ public sealed class StaffTools
         form.Add(file, "file", "logo.png");
         using var client = clients.CreateClient("api");
         using var response = await client.PostAsync("staff/merchant-images", form, ct);
-        response.EnsureSuccessStatusCode();
+        await ApiRefusals.EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
     }
 
@@ -136,7 +136,7 @@ public sealed class StaffTools
         }
 
         using var response = await client.SendAsync(request, ct);
-        response.EnsureSuccessStatusCode();
+        await ApiRefusals.EnsureSuccessAsync(response, ct);
         if (response.StatusCode == System.Net.HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0)
         {
             return null;

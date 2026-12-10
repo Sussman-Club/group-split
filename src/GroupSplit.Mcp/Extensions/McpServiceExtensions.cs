@@ -40,6 +40,7 @@ public static class McpServiceExtensions
     {
         var mcp = services.AddMcpServer().WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
             .AddAuthorizationFilters()
+            .WithRequestFilters(filters => filters.AddCallToolFilter(ApiRefusals.Filter))
             .WithTools<GroupTools>()
             .WithTools<AccountTools>()
             .WithTools<CategoryTools>()
