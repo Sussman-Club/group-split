@@ -70,12 +70,17 @@ public sealed class GroupTools
 
     [McpServerTool(Name = "group_spending", ReadOnly = true, Destructive = false, Idempotent = true), Description("Summarize a group's spending by category.")]
     public static Task<CategorySpendingSummaryResponse> GroupSpending(GroupsClient client, Guid groupId,
-        DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidBy = null, Guid? categoryId = null, bool? uncategorized = null, string? search = null, string? category = null, CancellationToken ct = default) =>
-        client.GetGroupSpendingByCategoryAsync(groupId, from: from, to: to, paidBy: paidBy, categoryId: categoryId, uncategorized: uncategorized, search: search!, category: category!, cancellationToken: ct);
+        DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidBy = null, Guid? categoryId = null, bool? uncategorized = null, string? search = null, string? category = null, Guid? merchantId = null, double? minAmount = null, double? maxAmount = null, CancellationToken ct = default) =>
+        client.GetGroupSpendingByCategoryAsync(groupId, merchantId: merchantId, minAmount: minAmount, maxAmount: maxAmount, from: from, to: to, paidBy: paidBy, categoryId: categoryId, uncategorized: uncategorized, search: search!, category: category!, cancellationToken: ct);
+
+    [McpServerTool(Name = "group_spending_breakdown", ReadOnly = true, Destructive = false, Idempotent = true), Description("Total a group's spending by month (UTC), payer or merchant, one row per key and currency, with your share of each. Takes the same filters as group_spending.")]
+    public static Task<SpendingBreakdownResponse> GroupSpendingBreakdown(GroupsClient client, Guid groupId, SpendingBreakdown by,
+        DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidBy = null, Guid? categoryId = null, bool? uncategorized = null, string? search = null, string? category = null, Guid? merchantId = null, double? minAmount = null, double? maxAmount = null, CancellationToken ct = default) =>
+        client.GetGroupSpendingBreakdownAsync(groupId, (int)by, merchantId: merchantId, minAmount: minAmount, maxAmount: maxAmount, from: from, to: to, paidBy: paidBy, categoryId: categoryId, uncategorized: uncategorized, search: search!, category: category!, cancellationToken: ct);
 
     [McpServerTool(Name = "group_expense_summary", ReadOnly = true, Destructive = false, Idempotent = true), Description("Summarize a group's expenses with optional filters.")]
-    public static Task<TransactionSummaryResponse> GroupExpenseSummary(GroupsClient client, Guid groupId, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidBy = null, Guid? categoryId = null, bool? uncategorized = null, string? search = null, string? category = null, CancellationToken ct = default) =>
-        client.GetGroupTransactionsSummaryAsync(groupId, from, to, paidBy, categoryId, uncategorized, search!, category!, ct);
+    public static Task<TransactionSummaryResponse> GroupExpenseSummary(GroupsClient client, Guid groupId, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidBy = null, Guid? categoryId = null, bool? uncategorized = null, string? search = null, string? category = null, Guid? merchantId = null, double? minAmount = null, double? maxAmount = null, CancellationToken ct = default) =>
+        client.GetGroupTransactionsSummaryAsync(groupId, from, to, paidBy, categoryId, uncategorized, search!, category!, merchantId, minAmount, maxAmount, ct);
 
     [McpServerTool(Name = "group_guests", ReadOnly = true, Destructive = false, Idempotent = true), Description("List guests in a group you can access.")]
     public static Task<ICollection<GroupGuestResponse>> GroupGuests(GroupsClient client, Guid groupId, CancellationToken ct = default) =>

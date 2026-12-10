@@ -10,9 +10,9 @@ public sealed class SettlementTools
     public static Task<SettlementPlanResponse> SettlementPlan(UsersClient client, DateOnly? through = null, int? utcOffset = null, CancellationToken ct = default) =>
         client.GetSettlementPlanAsync(through, utcOffset, ct);
 
-    [McpServerTool(Name = "list_settlements", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your recorded settlements, 100 per page.")]
-    public static Task<PagedResponseOfSettlementResponse> ListSettlements(UsersClient client, int page = 1, CancellationToken ct = default) =>
-        client.GetSettlementsAsync(Math.Max(1, page), 100, ct);
+    [McpServerTool(Name = "list_settlements", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your recorded settlements, newest first, 100 per page, optionally within a date range or one group.")]
+    public static Task<PagedResponseOfSettlementResponse> ListSettlements(UsersClient client, int page = 1, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? groupId = null, CancellationToken ct = default) =>
+        client.GetSettlementsAsync(Math.Max(1, page), 100, from, to, groupId, ct);
 
     [Authorize(Policy = "mcp:write")]
     [McpServerTool(Name = "settle_with_person", ReadOnly = false, Destructive = true, Idempotent = false), Description("Record a payment between you and another person across groups. First use settlement_plan, review the exact amount and direction, and obtain user confirmation. This changes balances and can duplicate a payment if repeated.")]
