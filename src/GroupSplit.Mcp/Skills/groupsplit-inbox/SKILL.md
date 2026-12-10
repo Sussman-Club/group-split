@@ -5,7 +5,7 @@ description: Reconcile Group Split bank rows and receipts with each other and ex
 
 # Reconcile the inbox
 
-Follow groupsplit for authentication and write safety. A request to review is read-only: use inbox-review for the inventory. For selected bank rows inspect `get_bank_row` and `bank_row_matches`; for receipts use `review_receipt_inbox_item` and, when useful, `search_receipt_bank_rows`. Compare dates, merchants, amounts and currencies, including possible duplicate receipts and existing expenses. Candidates are suggestions, not proof. Page through results as needed.
+Follow this server's `groupsplit` skill for authentication and write safety. A request to review is read-only: use its `inbox-review` skill for the inventory. For selected bank rows inspect `get_bank_row` and `bank_row_matches`; for receipts use `review_receipt_inbox_item` and, when useful, `search_receipt_bank_rows`. Compare dates, merchants, amounts and currencies, including possible duplicate receipts and existing expenses. Candidates are suggestions, not proof. Page through results as needed.
 
 Show the user the bank row, receipt and any existing expense together. Ask which are the same purchase and where it belongs. If an expense exists, propose `link_bank_row` and attaching the receipt with `file_receipt_inbox` to that expense. If neither has an expense, agree on one plan: `file_bank_row` then attach the receipt to the returned expense, or file the receipt as an expense and link the bank row to it. Do not perform both creation paths.
 
