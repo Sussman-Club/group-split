@@ -50,6 +50,12 @@ Aspire always includes the MCP resource. Set its `mcp-issuer`, `mcp-resource`,
 `mcp-exchange-client-id`, and secret `mcp-exchange-client-secret` parameters;
 they have no defaults. The resource waits for the API and realm reconciliation.
 
+`Mcp__AppUrl` is the web app's origin. Tool results that return an expense, settlement,
+group, receipt inbox item, bank row, join link, guest claim link, settlement request, or
+(for staff) a ticket, user or merchant get an `appUrl` that opens it there. Aspire sets it
+to the web resource locally and to `web-hostname` when deployed, so it needs no parameter
+of its own. When it is unset, results carry no links.
+
 For production, set GitHub environment variables `MCP_ISSUER`, `MCP_RESOURCE`,
 and `MCP_EXCHANGE_CLIENT_ID`, and secret `MCP_EXCHANGE_CLIENT_SECRET` before
 deploying. Use the existing web origin for `MCP_RESOURCE`, with `/mcp` appended;

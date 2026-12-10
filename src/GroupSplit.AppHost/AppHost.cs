@@ -154,6 +154,12 @@ var web = builder.AddDotnetProject("web", "../GroupSplit.App/GroupSplit.App.Web"
 
 web.WithFirebaseWebPush(api);
 
+// Where the links in MCP results point: the web app this MCP server belongs to.
+if (builder.ExecutionContext.IsRunMode)
+{
+    mcp.WithEnvironment("Mcp__AppUrl", web.GetEndpoint("https"));
+}
+
 // Each browser store (and an unpacked development build) may use a different ID.
 var receiptImporterIds = builder.AddOptionalParameter("receipt-importer-extension-ids", "aaclkbbjgicajpnjoigfjnlmpiocngmp,ajofnofdakhcjkgjijkdenieilgndpeb");
 web.WithEnvironment("ReceiptImporter__ExtensionIds", receiptImporterIds);
@@ -345,7 +351,8 @@ else
         .WithFirebasePush()
         .WithManagementHealthcheck();
 
-    mcp.WithManagementHealthcheck()
+    mcp.WithEnvironment("Mcp__AppUrl", hostname)
+        .WithManagementHealthcheck()
         .WithRemoteImageTag(deploymentVersion);
 
     dbServer.AsDeployedPostgres();
