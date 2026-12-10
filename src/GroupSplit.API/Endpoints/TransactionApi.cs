@@ -3,6 +3,7 @@ using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking;
+using GroupSplit.API.Services.RecurringExpenses;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
@@ -281,10 +282,41 @@ public static class TransactionApi
             return group.MapPost(string.Empty, async (
                     CreateTransactionRequest request,
                     ITransactionService transactionService,
+                    IRecurringExpenseService recurring,
+                    AppDbContext context,
+                    ICurrentUser currentUser,
                     CancellationToken ct) =>
                 {
-                    var transaction = await transactionService.Create(request, ct);
-                    var transactions = await transactionService.Get(transaction.Id, ct);
+                    Guid id;
+                    if (request.Repeat is not { } repeat)
+                    {
+                        id = (await transactionService.Create(request, ct)).Id;
+                    }
+                    else
+                    {
+                        // An expense asked to repeat is saved repeating or not at all, so a retry
+                        // after a failure cannot leave a second copy of it behind. Run by the
+                        // execution strategy, as a transaction has to be on the deployed provider.
+                        var retrying = false;
+                        id = await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+                        {
+                            // A retry from what the database holds; see CallerScope.StartOver.
+                            if (retrying)
+                            {
+                                context.StartOver(currentUser.User);
+                            }
+
+                            retrying = true;
+
+                            await using var both = await context.Database.BeginTransactionAsync(ct);
+                            var created = await transactionService.Create(request, ct);
+                            await recurring.Repeat(created.Id, repeat, ct);
+                            await both.CommitAsync(ct);
+                            return created.Id;
+                        });
+                    }
+
+                    var transactions = await transactionService.Get(id, ct);
                     var transactionResponse = await transactions.SelectDto().FirstOrDefaultAsync(ct);
                     return Results.Ok(transactionResponse);
                 })
