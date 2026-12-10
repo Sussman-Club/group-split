@@ -82,7 +82,7 @@ public sealed class AccountDataGuard(AppDbContext db) : IAccountDataGuard
                 foreach (var key in ids.Select(Key).Distinct().Order())
                 {
                     await using var command = new NpgsqlCommand("SELECT pg_advisory_lock(@key)", lease.Session)
-                        { CommandTimeout = 0 };
+                    { CommandTimeout = 0 };
                     command.Parameters.AddWithValue("key", key);
                     await command.ExecuteNonQueryAsync(ct);
                 }
