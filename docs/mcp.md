@@ -12,10 +12,13 @@ should only be called after the user confirms. Other tools inspect groups, expen
 accounts, invitations, and join links. Additional tools support transaction editing,
 group membership, settlements, bank connections, support reports and staff operations.
 Staff operations are subject to the API's staff role checks. MCP clients handle authentication and their own local files.
-Receipt tools can upload and download expense and inbox attachments as base64-encoded
-file bytes (JPEG, PNG, WebP, or PDF, up to 10 MiB), and transcribe existing files.
-The MCP server cannot read a path on the agent's device; the client must send the file
-contents. Client support for passing attachments to tools varies. Saving or dividing a
+Receipt tools can upload and download expense and inbox attachments (JPEG, PNG, WebP, or
+PDF, up to 10 MiB), import a file into the receipt inbox as a new item, and transcribe files.
+A tool that takes a file accepts either base64-encoded bytes or `file`, an attached file as
+ChatGPT passes one: `{download_url, file_id, mime_type?, file_name?}`, named in the tool's
+`_meta["openai/fileParams"]`. The server downloads `download_url` over HTTPS only, without
+following redirects, and connects only to public addresses, so a link cannot reach the
+private network. The MCP server cannot read a path on the agent's device. Saving or dividing a
 receipt may change balances, so review and confirm those actions first.
 Invitation claim and decline, joining by link, creating group join links, and recording
 a settlement with a person are also available to callers with `mcp:write`. Inspect the
