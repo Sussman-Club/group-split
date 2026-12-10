@@ -29,6 +29,7 @@ public static class GroupApi
             group.MapGetGroupTransactions();
             group.MapGetGroupTransactionsSummary();
             group.MapGetGroupSpendingByCategory();
+            group.MapGetGroupSpendingBreakdown();
             group.MapHouseholdMonth();
             group.MapGetActivity();
             group.MapGetMembers();
@@ -234,6 +235,24 @@ public static class GroupApi
                 })
                 .WithName("GetGroupSpendingByCategory")
                 .Produces<CategorySpendingSummaryResponse>();
+        }
+
+        /// <summary>What a group spent, arranged by month, payer or merchant.</summary>
+        private RouteHandlerBuilder MapGetGroupSpendingBreakdown()
+        {
+            return group.MapGet("{id:guid}/transactions/breakdown", async (
+                    Guid id,
+                    SpendingBreakdown by,
+                    [AsParameters] GroupSpendingFilter filter,
+                    ICurrentUser currentUser,
+                    ITransactionService transactionService,
+                    CancellationToken ct) =>
+                {
+                    var transactions = await transactionService.InGroup(id, ct);
+                    return Results.Ok(await transactions.ToBreakdownAsync(filter, by, currentUser.User.Id, ct));
+                })
+                .WithName("GetGroupSpendingBreakdown")
+                .Produces<SpendingBreakdownResponse>();
         }
 
         /// <summary>
