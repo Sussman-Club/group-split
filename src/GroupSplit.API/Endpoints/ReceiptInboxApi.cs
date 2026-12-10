@@ -4,6 +4,11 @@ using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking.Suggestions;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Mvc;
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using GroupSplit.Shared.Errors;
+using Microsoft.Extensions.Options;
 
 namespace GroupSplit.API.Endpoints;
 
@@ -30,6 +35,39 @@ public static class ReceiptInboxApi
         }).WithName("TranscribeInboxReceipt").Produces<ReceiptDraftResponse>()
           .ProducesProblem(StatusCodes.Status502BadGateway)
           .RateLimitedAs(ApiRateLimitPolicies.Transcription);
+
+        // One request from file to inbox receipt: the importer and the app's own upload both
+        // use it. The older upload, transcribe and extracted routes stay for importers already
+        // installed.
+        group.MapPost("/inbox/import", async (IFormFile file, HttpRequest request, ReceiptImportService service,
+            IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json, CancellationToken ct) =>
+        {
+            var form = await request.ReadFormAsync(ct);
+            SaveReceiptRequest? details = null;
+            if (form["receipt"].FirstOrDefault() is { Length: > 0 } text)
+            {
+                try
+                {
+                    details = JsonSerializer.Deserialize<SaveReceiptRequest>(text, json.Value.SerializerOptions);
+                }
+                catch (JsonException)
+                {
+                    throw new ValidationException(ErrorCodes.ReceiptInvalid, "The receipt details sent with the file are not valid JSON.");
+                }
+            }
+
+            return Results.Ok(await service.Import(file, form["importFingerprint"].FirstOrDefault(), details, ct));
+        }).WithName("ImportInboxReceipt").Produces<ReceiptImportResponse>()
+          .Accepts<IFormFile>("multipart/form-data").DisableAntiforgery()
+          .WithMetadata(new RequestSizeLimitAttribute(ReceiptAttachmentsApi.MaximumRequestLength))
+          .RateLimitedAs(ApiRateLimitPolicies.Transcription);
+
+        // A stream that says "changed" whenever the caller's inbox receipts change, and pings
+        // in between so proxies keep it open. Hand-read by the app, so not in the contract
+        // the clients are generated from.
+        group.MapGet("/inbox/changes", (ReceiptInboxEvents events, ICurrentUser user, CancellationToken ct) =>
+                TypedResults.ServerSentEvents(Changes(events.Subscribe(user.User.Id), ct)))
+            .ExcludeFromDescription();
 
         group.MapGet("/inbox", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.List(ct)))
             .WithName("ListReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();
@@ -71,7 +109,7 @@ public static class ReceiptInboxApi
         group.MapPost("/inbox/{receiptId:guid}/file", async (Guid receiptId, FileReceiptInboxRequest request, ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.File(receiptId, request, ct)))
             .WithName("FileReceiptInbox").Produces<ReceiptInboxResponse>();
 
-        group.MapPost("/inbox/{receiptId:guid}/files", async (Guid receiptId, IFormFile file, IReceiptAttachmentService service, CancellationToken ct) => Results.Ok(await service.UploadDraft(receiptId, file, ct)))
+        group.MapPost("/inbox/{receiptId:guid}/files", async (Guid receiptId, IFormFile file, HttpRequest request, IReceiptAttachmentService service, CancellationToken ct) => Results.Ok(await service.UploadDraft(receiptId, file, ct, request.Form["importFingerprint"].FirstOrDefault())))
             .WithName("UploadInboxReceiptFile").Produces<ReceiptAttachmentResponse>().Accepts<IFormFile>("multipart/form-data").DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(ReceiptAttachmentsApi.MaximumRequestLength));
 
@@ -81,5 +119,33 @@ public static class ReceiptInboxApi
 
             return Results.File(file.Content, file.ContentType);
         }).WithName("DownloadInboxReceiptFile").Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
+    }
+
+    /// <summary>Often enough that no proxy on the way treats the stream as idle.</summary>
+    internal static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(20);
+
+    private static async IAsyncEnumerable<SseItem<string>> Changes(ReceiptInboxEvents.Subscription subscription,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        using (subscription)
+        {
+            // Sent at once, so the client knows it is connected and can reload whatever it
+            // missed while it was not.
+            yield return new SseItem<string>("ready", "ready");
+            while (!ct.IsCancellationRequested)
+            {
+                bool changed;
+                try
+                {
+                    changed = await subscription.WaitAsync(Heartbeat, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    yield break;
+                }
+
+                yield return changed ? new SseItem<string>("changed", "changed") : new SseItem<string>("ping", "ping");
+            }
+        }
     }
 }

@@ -1,6 +1,7 @@
 @namespace GroupSplit.App.Shared.Components
 @using GroupSplit.App.Shared.Services
 @inject InboxOverview Overview
+@inject GroupSplit.App.Shared.Services.ReceiptInboxLiveUpdates Live
 @implements IDisposable
 @if (BadgeOnly)
 {
@@ -24,5 +25,8 @@ else
     [Parameter] public RenderFragment? HeaderActions { get; set; }
     protected override async Task OnInitializedAsync() { Overview.Changed += Refresh; await Overview.EnsureLoaded(); }
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    // After the first interactive render, never during a prerender, whose scope is thrown
+    // away as soon as the markup is written.
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) Live.Start(); }
     public void Dispose() => Overview.Changed -= Refresh;
 }

@@ -11,43 +11,63 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Extensions.Skills;
+using ModelContextProtocol.Protocol;
 
 namespace GroupSplit.API.Test.Group;
 
 public class McpHttpTests
 {
+    private const string TestIssuer = "https://identity.example/realms/group-split";
+    private const string TestResource = "https://mcp.example/mcp";
+
+    [Fact]
+    public async Task Skills_are_served_over_the_2026_07_28_revision_and_verify_against_their_manifest()
+    {
+        using var rsa = RSA.Create(2048);
+        var key = new RsaSecurityKey(rsa) { KeyId = "test" };
+        await using var factory = CreateFactory(key, new FakeTransport());
+        var http = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(TestResource) });
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(key, TestResource, "mcp:read"));
+        var ct = TestContext.Current.CancellationToken;
+        await using var client = await McpClient.CreateAsync(
+            new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(TestResource) }, http, ownsHttpClient: true),
+            cancellationToken: ct);
+
+        Assert.Equal("2026-07-28", client.NegotiatedProtocolVersion);
+#pragma warning disable MCPEXP005 // Skills over MCP is experimental in the SDK.
+        Assert.True(client.ServerCapabilities.SupportsSkills());
+        var skills = await client.ListSkillsAsync(cancellationToken: ct);
+        Assert.Equal(["groupsplit", "groupsplit-inbox", "household-summary", "inbox-review"],
+            skills.Select(skill => skill.Name).Order());
+        foreach (var skill in skills)
+        {
+            // Reading through the held entry checks the served bytes against the manifest's size and digest.
+            var read = await client.ReadSkillResourceAsync(skill, skill.Uri, cancellationToken: ct);
+            Assert.StartsWith("---", Assert.IsType<TextResourceContents>(Assert.Single(read.Contents)).Text);
+        }
+#pragma warning restore MCPEXP005
+    }
+
+    [Fact]
+    public async Task Api_calls_outlast_a_two_minute_receipt_reading()
+    {
+        using var rsa = RSA.Create(2048);
+        await using var factory = CreateFactory(new RsaSecurityKey(rsa), new FakeTransport());
+        var api = factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient("api");
+        Assert.Equal(TimeSpan.FromMinutes(3), api.Timeout);
+    }
+
     [Fact]
     public async Task Tools_exchange_the_users_token_and_do_not_bypass_api_refusals()
     {
-        const string issuer = "https://identity.example/realms/group-split";
-        const string resource = "https://mcp.example/mcp";
         using var rsa = RSA.Create(2048);
         var key = new RsaSecurityKey(rsa) { KeyId = "test" };
         var transport = new FakeTransport();
-        await using var factory = new WebApplicationFactory<McpHostMarker>().WithWebHostBuilder(web =>
-        {
-            web.UseSetting("Mcp:Issuer", issuer);
-            web.UseSetting("Mcp:Resource", resource);
-            web.UseSetting("Mcp:ApiBaseAddress", "https://api.example/");
-            web.UseSetting("Mcp:ExchangeClientId", "exchange-client");
-            web.UseSetting("Mcp:ExchangeClientSecret", "test-secret");
-            web.ConfigureServices(services =>
-            {
-                services.AddHttpClient("exchange").ConfigurePrimaryHttpMessageHandler(() => new FakeTransport.Handler(transport, "exchange"));
-                services.AddHttpClient("api").ConfigurePrimaryHttpMessageHandler(() => new FakeTransport.Handler(transport, "api"));
-                services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
-                {
-                    o.Configuration = new OpenIdConnectConfiguration { Issuer = issuer };
-                    o.Configuration.SigningKeys.Add(key);
-                    o.TokenValidationParameters.ValidIssuer = issuer;
-                    o.TokenValidationParameters.IssuerSigningKey = key;
-                });
-            });
-        });
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(resource) });
-        string Token(string audience, string scope, string user = "alice") => new JwtSecurityTokenHandler().WriteToken(
-            new JwtSecurityToken(issuer, audience, [new Claim("sub", user), new Claim("scope", scope)],
-                expires: DateTime.UtcNow.AddMinutes(5), signingCredentials: new SigningCredentials(key, SecurityAlgorithms.RsaSha256)));
+        await using var factory = CreateFactory(key, transport);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(TestResource) });
+        string Token(string audience, string scope, string user = "alice") => McpHttpTests.Token(key, audience, scope, user);
         async Task<HttpResponseMessage> Call(string? token, string name, string? toolArguments = null)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
@@ -65,7 +85,7 @@ public class McpHttpTests
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         using var wrongAudience = await Call(Token("https://wrong.example/mcp", "mcp:read"), "list_groups");
         Assert.Equal(HttpStatusCode.Unauthorized, wrongAudience.StatusCode);
-        var subjectToken = Token(resource, "mcp:read");
+        var subjectToken = Token(TestResource, "mcp:read");
         using var currencies = await Call(subjectToken, "list_supported_currencies");
         var currenciesBody = await currencies.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain("\"isError\":true", currenciesBody);
@@ -80,7 +100,7 @@ public class McpHttpTests
         Assert.DoesNotContain("\"isError\":true", await list.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(subjectToken, transport.SubjectToken);
         Assert.Equal("api-user-token", transport.ApiBearer);
-        var otherUserToken = Token(resource, "mcp:read", "bob");
+        var otherUserToken = Token(TestResource, "mcp:read", "bob");
         using var otherUserList = await Call(otherUserToken, "list_groups");
         Assert.DoesNotContain("\"isError\":true", await otherUserList.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(otherUserToken, transport.SubjectToken);
@@ -135,7 +155,7 @@ public class McpHttpTests
         var deniedDeleteBody = await deniedDelete.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.True(deniedDelete.StatusCode == HttpStatusCode.Forbidden || deniedDeleteBody.Contains("error", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(exchangesBeforeWrite, transport.ExchangeCount);
-        var writeToken = Token(resource, "mcp:read mcp:write");
+        var writeToken = Token(TestResource, "mcp:read mcp:write");
         using var renamed = await Call(writeToken, "rename_group", "{\"groupId\":\"" + group + "\",\"name\":\"Trip\"}");
         Assert.DoesNotContain("\"isError\":true", await renamed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(HttpMethod.Patch, transport.ApiMethod);
@@ -166,7 +186,7 @@ public class McpHttpTests
         var deniedBankBody = await deniedBankFile.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.True(deniedBankFile.StatusCode == HttpStatusCode.Forbidden || deniedBankBody.Contains("error", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(exchangesBeforeWrite + 4, transport.ExchangeCount);
-        using var filed = await Call(Token(resource, "mcp:read mcp:write"), "file_bank_row", bankArgs);
+        using var filed = await Call(Token(TestResource, "mcp:read mcp:write"), "file_bank_row", bankArgs);
         Assert.DoesNotContain("\"isError\":true", await filed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(HttpMethod.Post, transport.ApiMethod);
         Assert.Equal("/inbox/" + group + "/file", transport.ApiPath);
@@ -240,6 +260,32 @@ public class McpHttpTests
         using var forbidden = await Call(subjectToken, "list_groups");
         Assert.Contains("\"isError\":true", await forbidden.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
+
+    private static WebApplicationFactory<McpHostMarker> CreateFactory(RsaSecurityKey key, FakeTransport transport) =>
+        new WebApplicationFactory<McpHostMarker>().WithWebHostBuilder(web =>
+        {
+            web.UseSetting("Mcp:Issuer", TestIssuer);
+            web.UseSetting("Mcp:Resource", TestResource);
+            web.UseSetting("Mcp:ApiBaseAddress", "https://api.example/");
+            web.UseSetting("Mcp:ExchangeClientId", "exchange-client");
+            web.UseSetting("Mcp:ExchangeClientSecret", "test-secret");
+            web.ConfigureServices(services =>
+            {
+                services.AddHttpClient("exchange").ConfigurePrimaryHttpMessageHandler(() => new FakeTransport.Handler(transport, "exchange"));
+                services.AddHttpClient("api").ConfigurePrimaryHttpMessageHandler(() => new FakeTransport.Handler(transport, "api"));
+                services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
+                {
+                    o.Configuration = new OpenIdConnectConfiguration { Issuer = TestIssuer };
+                    o.Configuration.SigningKeys.Add(key);
+                    o.TokenValidationParameters.ValidIssuer = TestIssuer;
+                    o.TokenValidationParameters.IssuerSigningKey = key;
+                });
+            });
+        });
+
+    private static string Token(RsaSecurityKey key, string audience, string scope, string user = "alice") => new JwtSecurityTokenHandler().WriteToken(
+        new JwtSecurityToken(TestIssuer, audience, [new Claim("sub", user), new Claim("scope", scope)],
+            expires: DateTime.UtcNow.AddMinutes(5), signingCredentials: new SigningCredentials(key, SecurityAlgorithms.RsaSha256)));
 
     private sealed class FakeTransport
     {

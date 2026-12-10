@@ -14,8 +14,16 @@
 
 <PageTitle>@Loc["Review receipt - Group Split"]</PageTitle>
 <div class="gs-receipt-review-back"><MudButton Href="@($"/inbox/receipts{new Uri(Nav.Uri).Query}")">@Loc["Back to receipts"]</MudButton></div>
-<LoadView Loading="@(_loading && _row is null)" Failed="@(!_loading && _row is null)" Retry="Load">
-@if (_row is { } row)
+<LoadView Loading="@(_loading && _row is null)" Failed="@(!_loading && _row is null && !_missing)" Retry="Load">
+@if (_missing)
+{
+    <div class="gs-card gs-empty" style="padding: 64px 24px">
+        <MudIcon Icon="@Icons.Material.Rounded.SearchOff" />
+        <h3>@Loc["That receipt is no longer here"]</h3>
+        <span>@Loc["It may have been deleted, or it is not yours to review."]</span>
+    </div>
+}
+else if (_row is { } row)
 {
     <header class="gs-receipt-review-heading">
         <h1>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["Review receipt"].Value)</h1>
@@ -24,9 +32,9 @@
     @if (row.ExpenseId is null && row.PossibleDuplicates.Count > 0)
     {
         <MudAlert Severity="Severity.Warning" Class="mb-4">@Loc["Possible duplicate receipt: another receipt has the same merchant, date, total and currency. Check both before filing."]
-            @foreach (var duplicate in row.PossibleDuplicates.Where(d => d.ExpenseId is null))
+            @foreach (var duplicate in row.PossibleDuplicates)
             {
-                <MudButton Href="@($"/inbox/receipts/{duplicate.Id}")" Size="Size.Small">@Loc["Review matching receipt"]</MudButton>
+                <MudButton Class="gs-duplicate-compare-action" OnClick="@(() => CompareReceipt(row, duplicate.Id))" Size="Size.Small">@Loc["Compare receipts"]</MudButton>
             }
         </MudAlert>
     }
@@ -63,6 +71,13 @@
         <div class="gs-stack gs-receipt-review-details">
             <section class="gs-card gs-card-pad gs-receipt-review-section">
             <h2>@Loc["Receipt details"]</h2>
+            @if (IsUnread(row) && row.Attachments.FirstOrDefault() is { } unreadFile)
+            {
+                <MudAlert Severity="Severity.Info" Class="gs-receipt-unread">
+                    <p>@Loc["This receipt has not been read yet. Read it to fill in the merchant, date and items, or enter them yourself."]</p>
+                    <MudButton OnClick="@(() => Read(unreadFile.Id))" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">@Loc["Read receipt"]</MudButton>
+                </MudAlert>
+            }
             <MerchantPicker Label="@Loc["Merchant"].Value" Value="row.MerchantId" ValueChanged="SetMerchant" />
             <div class="gs-receipt-currency-row"><MudSelect T="string" @bind-Value="_currency" Label="@Loc["Currency"]" Variant="Variant.Outlined" Margin="Margin.Dense">
             @foreach (var currency in CurrencyPrecision.Codes) { <MudSelectItem Value="@currency">@currency</MudSelectItem> }
@@ -90,12 +105,19 @@
                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy" OnClick="@(() => Create(suggestion.IsPersonal ? null : suggestion.GroupId))">@Loc["Review suggested group"]</MudButton>
                 </div>
             }
-            @if (_matches.Any(match => !match.HasReceipt)) { <strong>@Loc["Possible expense matches"]</strong> }
-            @foreach (var match in _matches.Where(match => !match.HasReceipt))
+            @if (_matches.Count > 0) { <strong>@Loc["Possible expense matches"]</strong> }
+            @foreach (var match in _matches)
             {
                 <div class="gs-receipt-suggestion">
                     <strong>@match.Name</strong><span>@match.Amount.ToString("N2") @match.Currency · @Clock.Day(match.DateTime).ToString("d")</span>
-                    <div class="gs-inline"><MudButton OnClick="@(() => Attach(match.Id))" Disabled="_busy">@Loc["Attach"]</MudButton><MudButton OnClick="@(() => Dismiss(match.Id))" Disabled="_busy">@Loc["Not the same"]</MudButton></div>
+                    @if (match.HasReceipt)
+                    {
+                        <span>@Loc["Possible duplicate receipt"]</span><MudButton OnClick="@(() => ReviewExpenseDuplicate(match))" Disabled="_busy">@Loc["Review"]</MudButton>
+                    }
+                    else
+                    {
+                        <div class="gs-inline"><MudButton OnClick="@(() => Attach(match.Id))" Disabled="_busy">@Loc["Attach"]</MudButton><MudButton OnClick="@(() => Dismiss(match.Id))" Disabled="_busy">@Loc["Not the same"]</MudButton></div>
+                    }
                 </div>
             }
             <MudButton OnClick="AttachEntered" Disabled="_busy">@Loc["Find existing expense"]</MudButton>
@@ -135,6 +157,7 @@
     private string _currency = "USD";
     private bool _busy;
     private bool _loading = true;
+    private bool _missing;
     private Guid? _loadedId;
     private int _loadVersion;
     protected override Task OnParametersSetAsync()
@@ -149,16 +172,27 @@
         var id = Id;
         var version = ++_loadVersion;
         _loading = true;
+        _missing = false;
         _suggestion = null;
         ReceiptInboxResponse? loaded = null;
         IReadOnlyList<ReceiptExpenseCandidate> matches = [];
         try
         {
-            var ok = await Errors.TryAsync(async () => {
+            var error = await Errors.CaptureAsync(async () => {
                 loaded = await Client.GetReceiptInboxAsync(id);
                 matches = loaded.ExpenseId is null ? (await Client.MatchReceiptInboxAsync(id)).ToList() : [];
-            }, Loc["Could not load receipt."].Value);
-            if (version != _loadVersion || !ok || loaded is null) return;
+            });
+            if (version != _loadVersion) return;
+            // A receipt that is gone, or never was this person's, is not a load failure:
+            // retrying cannot bring it back. A list loaded earlier can still link to one.
+            if (error is { Code: GroupSplit.Shared.Errors.ErrorCodes.InboxReceiptNotFound })
+            {
+                _row = null;
+                _missing = true;
+                return;
+            }
+            if (error is not null) await Errors.ShowAsync(error, Loc["Could not load receipt."].Value);
+            if (error is not null || loaded is null) return;
             _row = loaded;
             _bill = BillOf(loaded);
             _currency = loaded.Currency;
@@ -205,11 +239,17 @@
     private string Source(Guid a) => _row?.ExpenseId is { } expenseId
         ? Nav.BaseUri + $"api/transactions/{expenseId}/receipt-attachments/{a}?inline=true"
         : Nav.BaseUri + $"api/receipts/inbox/{Id}/files/{a}";
-    private async Task Run(Func<Task> action)
+    /// <summary>
+    /// A file whose reading failed or never ran: nothing on the receipt but the file itself.
+    /// </summary>
+    internal static bool IsUnread(ReceiptInboxResponse row) =>
+        row.Attachments.Count > 0 && row.Receipt is { Items.Count: 0, PurchaseDate: null, Total: 0, Subtotal: 0 }
+        && string.IsNullOrWhiteSpace(row.Receipt.MerchantName);
+    private async Task Run(Func<Task> action, string? context = null)
     {
         if (_busy) return;
         _busy = true;
-        try { await Errors.TryAsync(action, Loc["Could not update receipt."].Value); }
+        try { await Errors.TryAsync(action, context ?? Loc["Could not update receipt."].Value); }
         finally { _busy = false; }
     }
     private Task SetMerchant(Guid? merchantId) => Run(async () =>
@@ -222,7 +262,7 @@
     private async Task Read(Guid attachmentId)
     {
         ReceiptDraftResponse? draft = null;
-        await Run(async () => draft = await Client.TranscribeInboxReceiptAsync(Id, attachmentId));
+        await Run(async () => draft = await Client.TranscribeInboxReceiptAsync(Id, attachmentId), Loc["Could not read the receipt."].Value);
         if (draft == null) return;
         var dialog = await Dialogs.ShowAsync<ReceiptDraftDialog>(Loc["Review extracted details"].Value, new DialogParameters<ReceiptDraftDialog>
         { { x => x.Currency, _currency }, { x => x.Transcription, new ReceiptTranscriptionResponse(attachmentId, draft.Provider, draft.Receipt) } });
@@ -242,6 +282,26 @@
     private Task Upload(InputFileChangeEventArgs args) => Run(async () => {
         await using var stream = args.File.OpenReadStream(10 * 1024 * 1024);
         await Client.UploadInboxReceiptFileAsync(Id, new FileParameter(stream, args.File.Name, args.File.ContentType)); await Load(); });
+    private async Task CompareReceipt(ReceiptInboxResponse row, Guid duplicateId)
+    {
+        if (_busy) return;
+        ReceiptInboxResponse? other = null;
+        if (!await Errors.TryAsync(async () => other = await Client.GetReceiptInboxAsync(duplicateId), Loc["Could not load receipts."].Value) || other is null) return;
+        var dialog = await Dialogs.ShowAsync<ReceiptDuplicateDialog>(Loc["Compare receipts"].Value,
+            new DialogParameters<ReceiptDuplicateDialog> { { x => x.DeleteRow, row }, { x => x.KeepRow, other } },
+            new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Large });
+        if (await dialog.Result is not { Canceled: false, Data: Guid deleteId }) return;
+        await Run(async () => { await Client.DeleteReceiptInboxAsync(deleteId); await Changes.NotifyReceiptsChangedAsync(); if (deleteId == Id) Nav.NavigateTo("/inbox/receipts"); else await Load(); });
+    }
+    private async Task ReviewExpenseDuplicate(ReceiptExpenseCandidate match)
+    {
+        var dialog = await Dialogs.ShowAsync<ReceiptExpenseDuplicateDialog>(Loc["Possible duplicate receipt"].Value,
+            new DialogParameters<ReceiptExpenseDuplicateDialog> { { x => x.Row, _row! }, { x => x.Match, match } },
+            new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Large });
+        if (await dialog.Result is not { Canceled: false, Data: bool delete }) return;
+        if (!delete) { await Dismiss(match.Id); return; }
+        await Run(async () => { await Client.DeleteReceiptInboxAsync(Id); await Changes.NotifyReceiptsChangedAsync(); Nav.NavigateTo("/inbox/receipts"); });
+    }
     private async Task Attach(Guid expense)
     {
         if (await Dialogs.ShowMessageBoxAsync(Loc["Attach receipt"].Value, Loc["Attach this receipt as evidence? The expense amount and existing shares will stay as recorded, even if this receipt has a different total."].Value, yesText: Loc["Attach receipt"].Value, cancelText: Loc["Cancel"].Value) == true)

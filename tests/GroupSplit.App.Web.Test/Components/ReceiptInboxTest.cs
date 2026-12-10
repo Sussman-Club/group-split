@@ -4,6 +4,8 @@ using GroupSplit.App.Shared.Components;
 using GroupSplit.App.Shared.Models;
 using GroupSplit.App.Shared.Services.Commands;
 using GroupSplit.Shared;
+using GroupSplit.Shared.Errors;
+using GroupSplit.App.Web.Test.Errors;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -61,57 +63,240 @@ public class ReceiptInboxTest : ComponentTest
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
     }
 
+    private static Task Choose(IRenderedComponent<MudDialogProvider> dialogs, string name = "receipt.jpg", string type = "image/jpeg") =>
+        dialogs.InvokeAsync(() => dialogs.FindComponent<ReceiptFilePicker>().Instance.FileChanged.InvokeAsync(
+            new Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs(
+                [new BufferedBrowserFile(name, type, DateTimeOffset.UtcNow, [1])])));
+
     [Fact]
     public async Task Upload_shows_only_the_dialog_loading_indicator()
     {
-        var pending = new TaskCompletionSource<ReceiptAttachmentResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = new TaskCompletionSource<ReceiptImportResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        client.Setup(x => x.UploadInboxReceiptFileAsync(It.IsAny<Guid>(), It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
-            .Returns(pending.Task);
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>())).Returns(pending.Task);
         Services.AddSingleton(client.Object);
         var dialogs = Render<MudDialogProvider>();
         var page = Render<ReceiptInbox>();
         await page.Find(".gs-fab").ClickAsync(new MouseEventArgs());
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
 
-        var upload = dialogs.InvokeAsync(() => dialogs.FindComponent<ReceiptFilePicker>().Instance.FileChanged.InvokeAsync(
-            new Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs(
-                [new BufferedBrowserFile("receipt.jpg", "image/jpeg", DateTimeOffset.UtcNow, [1])])));
+        var upload = Choose(dialogs);
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindAll(".gs-file-picker-status[role='status']")));
         Assert.Empty(page.FindAll(".mud-progress-linear"));
         Assert.DoesNotContain("Importing receipt", page.Markup);
 
-        pending.SetResult(new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, Guid.NewGuid(), "receipt.jpg", "image/jpeg", 1, DateTimeOffset.UtcNow));
+        pending.SetResult(new ReceiptImportResponse(ReceiptImportOutcome.Added, Guid.NewGuid(), null));
         await upload;
     }
 
     [Fact]
-    public async Task Upload_reads_new_receipts_before_opening_the_review_page()
+    public async Task Upload_imports_a_receipt_in_one_call_and_opens_it()
     {
-        var attachmentId = Guid.NewGuid();
-        var details = new SaveReceiptRequest { MerchantName = "Store", Total = 10m };
+        var receiptId = Guid.NewGuid();
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        client.Setup(x => x.UploadInboxReceiptFileAsync(It.IsAny<Guid>(), It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid id, FileParameter _, CancellationToken _) => new ReceiptAttachmentResponse(attachmentId, null, null, id, "receipt.jpg", "image/jpeg", 1, DateTimeOffset.UtcNow));
-        client.Setup(x => x.TranscribeInboxReceiptAsync(It.IsAny<Guid>(), attachmentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ReceiptDraftResponse("test", details));
-        client.Setup(x => x.SaveExtractedInboxReceiptAsync(It.IsAny<Guid>(), details, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid id, SaveReceiptRequest _, CancellationToken _) => new ReceiptInboxResponse(id, null, "USD", details, []));
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.Added, receiptId, null));
         Services.AddSingleton(client.Object);
         var dialogs = Render<MudDialogProvider>();
         var page = Render<ReceiptInbox>();
 
         await page.Find(".gs-fab").ClickAsync(new MouseEventArgs());
         dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
-        await dialogs.InvokeAsync(() => dialogs.FindComponent<ReceiptFilePicker>().Instance.FileChanged.InvokeAsync(
-            new Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs(
-                [new BufferedBrowserFile("receipt.jpg", "image/jpeg", DateTimeOffset.UtcNow, [1])])));
+        await Choose(dialogs);
 
-        client.Verify(x => x.TranscribeInboxReceiptAsync(It.IsAny<Guid>(), attachmentId, It.IsAny<CancellationToken>()), Times.Once);
-        client.Verify(x => x.SaveExtractedInboxReceiptAsync(It.IsAny<Guid>(), details, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Contains("/inbox/receipts/", Services.GetRequiredService<NavigationManager>().Uri);
+        client.Verify(x => x.UploadInboxReceiptFileAsync(It.IsAny<Guid>(), It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.EndsWith($"/inbox/receipts/{receiptId}", Services.GetRequiredService<NavigationManager>().Uri);
+        Snackbar.Verify(x => x.Add(It.IsAny<string>(), It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Uploading_a_receipt_already_in_the_inbox_opens_the_original()
+    {
+        var original = Guid.NewGuid();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.AlreadyInInbox, original, null));
+        Services.AddSingleton(client.Object);
+        var dialogs = Render<MudDialogProvider>();
+        var page = Render<ReceiptInbox>();
+
+        await page.Find(".gs-fab").ClickAsync(new MouseEventArgs());
+        dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
+        await Choose(dialogs, "receipt.pdf", "application/pdf");
+
+        Assert.EndsWith($"/inbox/receipts/{original}", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public async Task A_receipt_that_could_not_be_read_says_why_and_still_opens()
+    {
+        var receiptId = Guid.NewGuid();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.AddedUnread, receiptId, null)
+            {
+                ReadFailureCode = ErrorCodes.ReceiptTranscriptionProviderUnavailable,
+                ReadFailure = "The reader is busy."
+            });
+        Services.AddSingleton(client.Object);
+        var dialogs = Render<MudDialogProvider>();
+        var page = Render<ReceiptInbox>();
+
+        await page.Find(".gs-fab").ClickAsync(new MouseEventArgs());
+        dialogs.WaitForAssertion(() => Assert.Single(dialogs.FindComponents<ReceiptFilePicker>()));
+        await Choose(dialogs);
+
+        Snackbar.Verify(x => x.Add(
+            It.Is<string>(message => message.StartsWith("Could not read the receipt.") && message.Contains("enter the details yourself")),
+            Severity.Error, It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Once);
+        Assert.EndsWith($"/inbox/receipts/{receiptId}", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    [Fact]
+    public async Task The_list_reloads_when_receipts_change_elsewhere()
+    {
+        var gone = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Deleted elsewhere" }, []);
+        var client = new Mock<IReceiptsClient>();
+        client.SetupSequence(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([gone])
+            .ReturnsAsync([]);
+        Services.AddSingleton(client.Object);
+        var page = Render<ReceiptInbox>();
+        page.WaitForAssertion(() => Assert.Contains("Deleted elsewhere", page.Markup));
+
+        await Services.GetRequiredService<GroupSplit.App.Shared.Services.DataChangeNotifier>().NotifyReceiptsChangedAsync();
+
+        page.WaitForAssertion(() => Assert.DoesNotContain("Deleted elsewhere", page.Markup));
+    }
+
+    [Fact]
+    public void A_receipt_whose_file_was_never_read_is_marked_in_the_list()
+    {
+        var unread = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest(),
+            [new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, null, "a.pdf", "application/pdf", 1, DateTimeOffset.UtcNow)]);
+        var read = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Market", Total = 5 },
+            [new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, null, "b.pdf", "application/pdf", 1, DateTimeOffset.UtcNow)]);
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([unread, read]);
+        Services.AddSingleton(client.Object);
+
+        var page = Render<ReceiptInbox>();
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll(".gs-receipt-unread-label")));
+        Assert.Contains("Market", page.Markup);
+    }
+
+    [Theory]
+    [InlineData("Costco")]
+    [InlineData("Costco Wholesale")]
+    [InlineData(" costco wholesale ")]
+    public void Costco_receipts_use_the_bundled_logo(string merchant)
+    {
+        var client = new Mock<IReceiptsClient>();
+        var row = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = merchant }, []);
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([row]);
+        Services.AddSingleton(client.Object);
+        var page = Render<ReceiptInbox>();
+        page.WaitForAssertion(() => Assert.Contains("costco.svg", page.Markup));
+    }
+
+    [Fact]
+    public async Task Duplicate_comparison_identifies_both_receipts_and_the_originals()
+    {
+        var first = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "First", Total = 12 },
+            [new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, Guid.NewGuid(), "first.pdf", "application/pdf", 1, DateTimeOffset.UtcNow)]);
+        var second = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Second", Total = 12 },
+            [new ReceiptAttachmentResponse(Guid.NewGuid(), null, null, Guid.NewGuid(), "second.pdf", "application/pdf", 1, DateTimeOffset.UtcNow)]);
+        first = first with { SuggestedDuplicateOfId = second.Id };
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([first]);
+        client.Setup(x => x.GetReceiptInboxAsync(second.Id, It.IsAny<CancellationToken>())).ReturnsAsync(second);
+        Services.AddSingleton(client.Object);
+        var dialog = Render<MudDialogProvider>();
+        var page = Render<ReceiptInbox>();
+        page.WaitForAssertion(() => Assert.Contains("Compare receipts", page.Markup));
+        var review = page.FindAll("button").Single(x => x.TextContent.Contains("Compare receipts")).ClickAsync(new MouseEventArgs());
+        dialog.WaitForAssertion(() => Assert.Contains("This receipt", dialog.Markup));
+        Assert.Contains("Possible duplicate", dialog.Markup);
+        Assert.DoesNotContain("first.pdf", dialog.Markup);
+        Assert.DoesNotContain("second.pdf", dialog.Markup);
+        Assert.Empty(dialog.FindAll(".gs-pdf-preview, img"));
+        Assert.Contains("Keep both", dialog.Markup);
+        await dialog.FindAll("button").Single(x => x.TextContent.Contains("Keep both")).ClickAsync(new MouseEventArgs());
+        await review;
+        client.Verify(x => x.DeleteReceiptInboxAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Duplicate_review_can_delete_the_other_unfiled_receipt()
+    {
+        var first = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "First" }, []);
+        var second = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Second" }, []);
+        first = first with { PossibleDuplicates = [new ReceiptDuplicateCandidate(second.Id, null)] };
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([first]);
+        client.Setup(x => x.GetReceiptInboxAsync(second.Id, It.IsAny<CancellationToken>())).ReturnsAsync(second);
+        client.Setup(x => x.DeleteReceiptInboxAsync(second.Id, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        Services.AddSingleton(client.Object);
+        var dialogs = Render<MudDialogProvider>();
+        var page = Render<ReceiptInbox>();
+        page.WaitForAssertion(() => Assert.Contains("Compare receipts", page.Markup));
+        var pending = page.FindAll("button").Single(x => x.TextContent.Trim() == "Compare receipts").ClickAsync(new MouseEventArgs());
+        dialogs.WaitForAssertion(() => Assert.Equal(2, dialogs.FindAll("input[type=radio]").Count));
+        Assert.True(dialogs.FindAll("button").Single(x => x.TextContent.Trim() == "Delete receipt").HasAttribute("disabled"));
+        dialogs.FindAll("input[type=radio]")[1].Change(true);
+        await dialogs.FindAll("button").Single(x => x.TextContent.Trim() == "Delete receipt").ClickAsync(new MouseEventArgs());
+        await pending;
+        client.Verify(x => x.DeleteReceiptInboxAsync(second.Id, It.IsAny<CancellationToken>()), Times.Once);
+        client.Verify(x => x.DeleteReceiptInboxAsync(first.Id, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Selection_mode_hides_controls_until_enabled_and_selects_dragged_rows()
+    {
+        var first = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "First" }, []);
+        var second = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Second" }, []);
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([first, second]);
+        Services.AddSingleton(client.Object);
+        var page = Render<ReceiptInbox>();
+        page.WaitForAssertion(() => Assert.Contains("First", page.Markup));
+        Assert.Empty(page.FindAll("input[type=checkbox]"));
+        Assert.Single(page.FindAll(".gs-fab"));
+        await page.FindAll("button").Single(x => x.TextContent.Trim() == "Select").ClickAsync(new MouseEventArgs());
+        Assert.Empty(page.FindAll(".gs-fab"));
+        await page.InvokeAsync(() => page.Instance.SelectDraggedRows([first.Id.ToString(), second.Id.ToString()]));
+        Assert.Equal(2, page.FindAll("input[type=checkbox]:checked").Count);
+        Assert.Contains("Delete selected", page.Markup);
+        await page.Find(".gs-selection-actions").QuerySelectorAll("button").Single(x => x.TextContent.Trim() == "Done").ClickAsync(new MouseEventArgs());
+        Assert.Empty(page.FindAll("input[type=checkbox]"));
+        Assert.Single(page.FindAll(".gs-fab"));
+        client.Verify(x => x.DeleteReceiptInboxAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Bulk_delete_requires_confirmation_before_deleting_selected_receipts()
+    {
+        var receipt = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Store" }, []);
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([receipt]);
+        client.Setup(x => x.DeleteReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        Services.AddSingleton(client.Object);
+        var dialogs = Render<MudDialogProvider>();
+        var page = Render<ReceiptInbox>();
+        page.WaitForAssertion(() => Assert.Contains("Store", page.Markup));
+        page.FindAll("button").Single(x => x.TextContent.Trim() == "Select").Click();
+        page.Find("input[type=checkbox]").Change(true);
+        var pending = page.FindAll("button").Single(x => x.TextContent.Trim() == "Delete selected").ClickAsync(new MouseEventArgs());
+        dialogs.WaitForAssertion(() => Assert.Contains("Delete selected receipts?", dialogs.Markup));
+        client.Verify(x => x.DeleteReceiptInboxAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        await dialogs.FindAll("button").Single(x => x.TextContent.Trim() == "Delete").ClickAsync(new MouseEventArgs());
+        await pending;
+        client.Verify(x => x.DeleteReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -139,7 +324,7 @@ public class ReceiptInboxTest : ComponentTest
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([row]);
         Services.AddSingleton(client.Object);
         var page = Render<ReceiptInbox>();
-        page.WaitForAssertion(() => Assert.Contains("Review and delete duplicate", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Compare receipts", page.Markup));
         client.Verify(x => x.DeleteReceiptInboxAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -208,7 +393,7 @@ public class ReceiptInboxTest : ComponentTest
     }
 
     [Fact]
-    public void Waits_for_both_suggestions_and_expense_matches_before_showing_receipts()
+    public void Shows_receipts_at_once_and_holds_their_action_until_matches_and_suggestions_are_in()
     {
         var receipt = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest
         {
@@ -225,12 +410,14 @@ public class ReceiptInboxTest : ComponentTest
         client.Setup(x => x.SuggestReceiptInboxFilingsAsync(It.IsAny<ReceiptInboxSuggestionsRequest>(), It.IsAny<CancellationToken>())).Returns(suggestions.Task);
         Services.AddSingleton(client.Object);
         var page = Render<ReceiptInbox>();
-        Assert.DoesNotContain("Shop", page.Markup);
+        page.WaitForAssertion(() => Assert.Contains("Shop", page.Markup));
+        Assert.Contains("Checking for matches", page.Markup);
+        Assert.DoesNotContain("Add to group", page.Markup);
         matches.SetResult([new ReceiptExpenseCandidate(Guid.NewGuid(), "Groceries", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero))]);
-        Assert.DoesNotContain("Shop", page.Markup);
+        Assert.Contains("Checking for matches", page.Markup);
         suggestions.SetResult([]);
         page.WaitForAssertion(() => Assert.Contains("Groceries", page.Markup));
-        Assert.Contains("Shop", page.Markup);
+        Assert.DoesNotContain("Checking for matches", page.Markup);
         Assert.DoesNotContain("Add to group", page.Markup);
     }
 
@@ -253,6 +440,31 @@ public class ReceiptInboxTest : ComponentTest
 
         page.WaitForAssertion(() => Assert.Contains("Groceries", page.Markup));
         Assert.DoesNotContain("Add to group", page.Markup);
+    }
+
+    [Fact]
+    public void A_matching_expense_wins_over_an_unconfirmed_lookalike()
+    {
+        var receipt = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest
+        {
+            MerchantName = "Shop",
+            Total = 10m,
+            PurchaseDate = new DateOnly(2026, 11, 4)
+        }, [])
+        {
+            PossibleDuplicates = [new ReceiptDuplicateCandidate(Guid.NewGuid(), null)]
+        };
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([receipt]);
+        client.Setup(x => x.MatchReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new ReceiptExpenseCandidate(Guid.NewGuid(), "Painkillers", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero))]);
+        Services.AddSingleton(client.Object);
+
+        var page = Render<ReceiptInbox>();
+
+        page.WaitForAssertion(() => Assert.Contains("Painkillers", page.Markup));
+        Assert.DoesNotContain("Compare receipts", page.Markup);
+        Assert.Contains("Possible duplicate receipt", page.Markup);
     }
 
     [Fact]
@@ -285,7 +497,7 @@ public class ReceiptInboxTest : ComponentTest
     }
 
     [Fact]
-    public void Expense_with_receipt_is_not_offered_as_an_attachment_target()
+    public void Expense_with_receipt_is_suggested_as_a_possible_duplicate()
     {
         var receipt = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest
         {
@@ -300,12 +512,12 @@ public class ReceiptInboxTest : ComponentTest
         Services.AddSingleton(client.Object);
         var page = Render<ReceiptInbox>();
 
-        page.WaitForAssertion(() => Assert.Contains("Add to group", page.Markup));
-        Assert.DoesNotContain("Groceries", page.Markup);
+        page.WaitForAssertion(() => Assert.Contains("Groceries", page.Markup));
+        Assert.Contains("Possible duplicate receipt", page.Markup);
     }
 
     [Fact]
-    public void Suggestion_is_shown_with_receipt_after_loading()
+    public void A_receipt_is_shown_at_once_and_its_suggestion_when_it_arrives()
     {
         var receipt = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD",
             new SaveReceiptRequest
@@ -322,8 +534,10 @@ public class ReceiptInboxTest : ComponentTest
             .Returns(pending.Task);
 
         var page = Render<ReceiptInbox>();
-        Assert.DoesNotContain("Amazon", page.Markup);
+        page.WaitForAssertion(() => Assert.Contains("Amazon", page.Markup));
+        Assert.Contains("Checking for matches", page.Markup);
         pending.SetResult([new ReceiptInboxSuggestion(receipt.Id, new FilingDestinationSuggestion(Guid.NewGuid(), "Home", false, Guid.NewGuid(), "Groceries", .95))]);
         page.WaitForAssertion(() => Assert.Contains("Home · Groceries", page.Markup));
+        Assert.DoesNotContain("Checking for matches", page.Markup);
     }
 }
