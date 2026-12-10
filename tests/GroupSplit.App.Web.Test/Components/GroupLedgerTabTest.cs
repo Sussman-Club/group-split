@@ -132,7 +132,7 @@ public class GroupLedgerTabTest : ComponentTest
             .Setup(client => client.GetTransactionSharesSummaryAsync(
                 It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<bool?>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ExpenseShareSummaryResponse(5, 29m, 9m, 9m));
 
         // A real MudBlazor reference, already finished with the answer -- the state a
