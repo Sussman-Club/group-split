@@ -113,15 +113,17 @@ public static class TransactionApi
                     [AsParameters] SortRequest sort,
                     [AsParameters] PageRequest page,
                     bool? owedOnly,
+                    Guid? memberId,
                     ICurrentUser currentUser,
                     ITransactionService transactionService,
                     CancellationToken ct) =>
                 {
-                    var shares = await transactionService.Shares(ct);
+                    var userId = memberId ?? currentUser.User.Id;
+                    var shares = await transactionService.SharesOf(userId, ct);
                     var expenses = await transactionService.List(ct);
 
                     return Results.Ok(await shares
-                        .ToSharePageAsync(expenses, filter, sort, page, currentUser.User.Id,
+                        .ToSharePageAsync(expenses, filter, sort, page, userId,
                             owedOnly ?? false, ct));
                 })
                 .WithName("GetTransactionShares")
@@ -138,15 +140,17 @@ public static class TransactionApi
             return group.MapGet("shares/summary", async (
                     [AsParameters] TransactionFilter filter,
                     bool? owedOnly,
+                    Guid? memberId,
                     ICurrentUser currentUser,
                     ITransactionService transactionService,
                     CancellationToken ct) =>
                 {
-                    var shares = await transactionService.Shares(ct);
+                    var userId = memberId ?? currentUser.User.Id;
+                    var shares = await transactionService.SharesOf(userId, ct);
                     var expenses = await transactionService.List(ct);
 
                     return Results.Ok(await shares
-                        .ToShareSummaryAsync(expenses, filter, currentUser.User.Id,
+                        .ToShareSummaryAsync(expenses, filter, userId,
                             owedOnly ?? false, ct));
                 })
                 .WithName("GetTransactionSharesSummary")
@@ -173,9 +177,10 @@ public static class TransactionApi
         {
             return group.MapGet("monthly", async (
                     [AsParameters] TransactionFilter filter,
+                    Guid? memberId,
                     ITransactionService transactionService,
                     CancellationToken ct) =>
-                    Results.Ok(await transactionService.MonthlyExposure(filter, ct)))
+                    Results.Ok(await transactionService.MonthlyExposure(filter, memberId, ct)))
                 .WithName("GetMonthlyExposure")
                 .Produces<MonthlyExposureResponse[]>();
         }

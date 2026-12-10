@@ -46,11 +46,21 @@ public interface ITransactionService
     Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default);
 
     /// <summary>
+    /// Another member's shares of the same expenses <see cref="Shares"/> reads: only what the
+    /// caller can already open, whose splits the caller can already see. A member's personal
+    /// expenses are not among them.
+    /// </summary>
+    Task<IQueryable<TransactionSplit>> SharesOf(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
     /// What the caller paid and what their share came to, month by month, over the
     /// expenses <paramref name="filter"/> keeps: the series behind
     /// <c>GET /transactions/monthly</c>.
     /// </summary>
     Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, CancellationToken ct = default);
+
+    /// <summary><see cref="MonthlyExposure(TransactionFilter, CancellationToken)"/> for another member, over the caller's expenses.</summary>
+    Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, Guid? memberId, CancellationToken ct = default);
 
     Task<IQueryable<Expense>> Get(Guid id, CancellationToken ct = default);
     ValueTask<Expense> Create(CreateTransactionRequest request, CancellationToken ct = default);
@@ -166,9 +176,11 @@ public class TransactionService(
         return Task.FromResult(query);
     }
 
-    public async Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default)
+    public Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default) =>
+        SharesOf(userContext.User.Id, ct);
+
+    public async Task<IQueryable<TransactionSplit>> SharesOf(Guid userId, CancellationToken ct = default)
     {
-        var currentUser = userContext.User;
         var expenses = await List(ct);
 
         // Joined rather than filtered on the navigation, because the join is also the
@@ -177,7 +189,7 @@ public class TransactionService(
         // and it is a payment rather than something anybody owes a share of.
         return from split in dbContext.Set<TransactionSplit>()
                join expense in expenses on split.TransactionId equals expense.Id
-               where split.UserId == currentUser.Id
+               where split.UserId == userId
                select split;
     }
 
@@ -187,12 +199,15 @@ public class TransactionService(
     /// amount of anything. Its own method rather than the endpoint's body so the real
     /// database can be asked to translate it.
     /// </remarks>
-    public async Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter,
+    public Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter,
+        CancellationToken ct = default) => MonthlyExposure(filter, null, ct);
+
+    public async Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, Guid? memberId,
         CancellationToken ct = default)
     {
         var transactions = (await List(ct)).ApplyFilter(filter);
-        var shares = await Shares(ct);
-        var userId = userContext.User.Id;
+        var userId = memberId ?? userContext.User.Id;
+        var shares = await SharesOf(userId, ct);
 
         var paid = await transactions
             .Where(expense => expense.UserId == userId)
