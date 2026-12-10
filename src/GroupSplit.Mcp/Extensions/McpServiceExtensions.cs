@@ -10,6 +10,10 @@ public static class McpServiceExtensions
 #pragma warning disable EXTEXP0001 // Never retry token exchange or financial writes automatically.
         services.AddHttpClient("exchange").RemoveAllResilienceHandlers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        // Files a user attached in the conversation. Public addresses only, no redirects.
+        services.AddHttpClient(ReceiptFiles.ClientName, client => client.Timeout = TimeSpan.FromSeconds(60))
+            .RemoveAllResilienceHandlers()
+            .ConfigurePrimaryHttpMessageHandler(ReceiptFiles.Handler);
         services.AddTransient<ApiTokenExchangeHandler>();
         var apiClient = services.AddHttpClient("api", client =>
             {
