@@ -439,6 +439,20 @@ object key; it can hang off a bank row before that row becomes an expense. Readi
 into a bill goes to Azure OpenAI, and is
 off when neither is configured.
 
+A receipt in the private inbox is a `Receipt` with an `OwnerUserId` and no expense yet. Files
+come in through `POST /receipts/inbox/import` (`ReceiptImportService`), which checks for a
+copy (the same bytes, the retailer's identity, or the purchase the reading names) before it
+stores anything, so a duplicate never appears in the inbox. A file whose reading fails is
+still added, holding only the file, and the app marks it "Not read yet".
+
+Open inboxes stay current through `GET /receipts/inbox/changes`, a server-sent event stream
+that says `changed` whenever a save touches one of the caller's inbox receipts. An EF
+interceptor (`ReceiptInboxChangeInterceptor`) watches the saves, so every path that changes a
+receipt reports it without having to remember to. Delivery is in memory, which holds while the
+API runs as one instance. In the app, `ReceiptInboxLiveUpdates` holds the stream open,
+reconnects with growing pauses, and raises `DataChangeNotifier.ReceiptsChanged`, which the
+list and the inbox badge reload on.
+
 ### Merchants
 
 A `Merchant` is a place money is spent, with its logo. There is one row per normalised name,

@@ -1,5 +1,6 @@
 using GroupSplit.Shared;
 using ModelContextProtocol.AspNetCore;
+using ModelContextProtocol.Extensions.Skills;
 
 public static class McpServiceExtensions
 {
@@ -10,8 +11,12 @@ public static class McpServiceExtensions
         services.AddHttpClient("exchange").RemoveAllResilienceHandlers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddTransient<ApiTokenExchangeHandler>();
-        var apiClient = services.AddHttpClient("api", client => client.BaseAddress =
-                new Uri(configuration["Mcp:ApiBaseAddress"] ?? "https+http://api/"))
+        var apiClient = services.AddHttpClient("api", client =>
+            {
+                client.BaseAddress = new Uri(configuration["Mcp:ApiBaseAddress"] ?? "https+http://api/");
+                // The API gives a receipt reading two minutes; HttpClient's 100-second default would drop it.
+                client.Timeout = TimeSpan.FromMinutes(3);
+            })
             .RemoveAllResilienceHandlers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .AddHttpMessageHandler<ApiTokenExchangeHandler>();
@@ -34,7 +39,7 @@ public static class McpServiceExtensions
 
     public static IServiceCollection AddGroupSplitMcpTools(this IServiceCollection services)
     {
-        services.AddMcpServer().WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
+        var mcp = services.AddMcpServer().WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
             .AddAuthorizationFilters()
             .WithTools<GroupTools>()
             .WithTools<AccountTools>()
@@ -52,6 +57,9 @@ public static class McpServiceExtensions
             .WithTools<SupportTools>()
             .WithTools<StaffTools>()
             .WithTools<GroupInvitationTools>();
+#pragma warning disable MCPEXP005 // Skills over MCP is experimental in the SDK.
+        mcp.WithSkillsFromSubdirectories(Path.Combine(AppContext.BaseDirectory, "Skills"));
+#pragma warning restore MCPEXP005
         return services;
     }
 }
