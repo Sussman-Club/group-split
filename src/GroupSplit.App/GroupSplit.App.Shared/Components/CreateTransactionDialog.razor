@@ -108,7 +108,7 @@
                 @if (_filingSuggestion is { } suggestion)
                 {
                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" ButtonType="ButtonType.Button"
-                               OnClick="UseReceiptSuggestionAsync">@Loc["Use suggested {0}", suggestion.Destination].Value</MudButton>
+                               OnClick="UseSuggestionAsync">@Loc["Use suggested {0}", suggestion.Destination].Value</MudButton>
                 }
 
                 @* First, and a size up from everything else. It is why the dialog is open. *@
@@ -143,6 +143,7 @@
                 }
 
                 <MudTextField @bind-Value="_model.Name"
+                              @bind-Value:after="SuggestFromTyped"
                               For="@(() => _model.Name)"
                               Label="@Loc["What was it?"]"
                               Variant="Variant.Outlined"
@@ -177,6 +178,7 @@
                     <summary>@Loc["Note"]<span>@Loc["Optional"]</span></summary>
                     <div class="gs-expense-disclosure-body">
                 <MudTextField @bind-Value="_model.Description"
+                              @bind-Value:after="SuggestFromTyped"
                               For="@(() => _model.Description)"
                               Label="@Loc["Note"]"
                               Placeholder="@Loc["Anything worth remembering about it"]"
@@ -424,7 +426,11 @@
     /// </remarks>
     private CancellationTokenSource? _previewing;
 
-    public void Dispose() => _previewing?.Cancel();
+    public void Dispose()
+    {
+        _previewing?.Cancel();
+        _suggestingFromTyped?.Cancel();
+    }
 
 
     private string? Missing()
@@ -455,6 +461,7 @@
         _groupId = id;
 
         await OnGroupChangedAsync();
+        SuggestFromTyped();
     }
 
     private async Task SelectReceiptAsync(InputFileChangeEventArgs args)
@@ -569,6 +576,12 @@
         _model.CategoryId = id;
 
         await OnMoneyChangedAsync();
+
+        // A category chosen is the answer; one taken away leaves the question open again.
+        if (id is null)
+            SuggestFromTyped();
+        else
+            _suggestingFromTyped?.Cancel();
     }
 
     private async Task OnPayerPickedAsync(Guid? id)
@@ -600,7 +613,7 @@
     private string? _pendingMerchantName;
     private FilingDestinationSuggestion? _filingSuggestion;
 
-    private async Task UseReceiptSuggestionAsync()
+    private async Task UseSuggestionAsync()
     {
         if (_filingSuggestion is not { } suggestion)
             return;
@@ -608,7 +621,68 @@
         if (groupId != _groupId)
             await OnGroupPickedAsync(groupId);
         await ApplySuggestedDestinationAsync(suggestion);
+        _suggestingFromTyped?.Cancel();
         _filingSuggestion = null;
+    }
+
+    /// <summary>
+    /// How long typing has to pause before the name and note are sent to be classified:
+    /// one question per pause, not one per keystroke.
+    /// </summary>
+    internal static readonly TimeSpan TypedSuggestionPause = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>The question about what was typed that is still waiting or in flight.</summary>
+    private CancellationTokenSource? _suggestingFromTyped;
+
+    /// <summary>
+    /// Asks where an expense typed by hand probably goes, from its name and note, once
+    /// typing pauses. The answer is only offered, on the same button a receipt's is.
+    /// </summary>
+    /// <remarks>
+    /// Not for a receipt, which brings its own suggestion, and not once a category is
+    /// chosen: that is the person's answer. Every call replaces the question before it, so
+    /// a late answer to an earlier name is never the one shown.
+    /// </remarks>
+    private void SuggestFromTyped()
+    {
+        _suggestingFromTyped?.Cancel();
+        _suggestingFromTyped = null;
+
+        if (_receipt is not null || _receiptFile is not null || InboxReceipt is not null)
+            return;
+
+        _filingSuggestion = null;
+        if (_model.CategoryId is not null || string.IsNullOrWhiteSpace(_model.Name))
+            return;
+
+        var asking = new CancellationTokenSource();
+        _suggestingFromTyped = asking;
+        _ = SuggestFromTypedAsync(asking.Token);
+    }
+
+    private async Task SuggestFromTypedAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(TypedSuggestionPause, ct);
+            var suggestion = await Transactions.SuggestFilingAsync(new SuggestExpenseFilingRequest
+            {
+                Name = _model.Name.Trim(),
+                Description = _model.Description,
+                Amount = _model.Amount,
+                Currency = Currency,
+                GroupId = _groupId
+            }, ct);
+
+            if (ct.IsCancellationRequested || _model.CategoryId is not null || _receiptFile is not null)
+                return;
+
+            _filingSuggestion = suggestion;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
     }
 
     /// <summary>
@@ -642,6 +716,7 @@
     {
         _currency = currency;
         _filingSuggestion = null;
+        SuggestFromTyped();
     }
 
 

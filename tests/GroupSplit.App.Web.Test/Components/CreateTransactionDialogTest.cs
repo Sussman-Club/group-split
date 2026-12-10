@@ -373,6 +373,69 @@ public class CreateTransactionDialogTest : ComponentTest
         Assert.Null(answer.Request.CategoryId);
     }
 
+    [Fact]
+    public async Task What_was_typed_is_classified_and_the_answer_is_only_offered_until_it_is_used()
+    {
+        var groceries = Guid.NewGuid();
+        _categories.Setup(client => client.GetCategoriesAsync(GroupId, It.IsAny<bool?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CategoryResponse(groceries, GroupId, "Groceries", null, null)]);
+        _commands.Setup(service => service.SuggestFilingAsync(It.IsAny<SuggestExpenseFilingRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new FilingDestinationSuggestion(GroupId, "Trip", false, groceries, "Groceries", .9));
+        var provider = Render<MudDialogProvider>();
+        await provider.InvokeAsync(async () => await Services.GetRequiredService<IDialogService>()
+            .ShowAsync<CreateTransactionDialog>("Add expense", new DialogParameters<CreateTransactionDialog>
+            {
+                { component => component.SelectedGroupId, GroupId }
+            }));
+        provider.WaitForAssertion(() => Assert.Contains("What was it?", provider.Markup));
+
+        var name = provider.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "What was it?");
+        var note = provider.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "Note");
+        await provider.InvokeAsync(() => name.Instance.ValueChanged.InvokeAsync("Weekly shop"));
+        await provider.InvokeAsync(() => note.Instance.ValueChanged.InvokeAsync("milk and eggs"));
+
+        provider.WaitForAssertion(() => Assert.Contains("Use suggested Trip · Groceries", provider.Markup), TimeSpan.FromSeconds(5));
+        // One question for the pause after the note, not one per change.
+        _commands.Verify(service => service.SuggestFilingAsync(It.Is<SuggestExpenseFilingRequest>(request =>
+                request.Name == "Weekly shop" && request.Description == "milk and eggs" && request.GroupId == GroupId),
+            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.DoesNotContain("Groceries", CategoryChip(provider));
+
+        await provider.FindAll("button").Single(button => button.TextContent.Contains("Use suggested")).ClickAsync(new MouseEventArgs());
+
+        provider.WaitForAssertion(() => Assert.Contains("Groceries", CategoryChip(provider)));
+        Assert.DoesNotContain("Use suggested", provider.Markup);
+    }
+
+    [Fact]
+    public async Task Nothing_is_asked_once_a_category_is_chosen()
+    {
+        var groceries = Guid.NewGuid();
+        _categories.Setup(client => client.GetCategoriesAsync(GroupId, It.IsAny<bool?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CategoryResponse(groceries, GroupId, "Groceries", null, null)]);
+        var provider = Render<MudDialogProvider>();
+        await provider.InvokeAsync(async () => await Services.GetRequiredService<IDialogService>()
+            .ShowAsync<CreateTransactionDialog>("Add expense", new DialogParameters<CreateTransactionDialog>
+            {
+                { component => component.SelectedGroupId, GroupId }
+            }));
+        provider.WaitForAssertion(() => Assert.Contains("What was it?", provider.Markup));
+
+        var decisions = provider.FindComponent<ExpenseDecisions>();
+        await provider.InvokeAsync(() => decisions.Instance.CategoryIdChanged.InvokeAsync(groceries));
+        var name = provider.FindComponents<MudTextField<string>>().Single(field => field.Instance.Label == "What was it?");
+        await provider.InvokeAsync(() => name.Instance.ValueChanged.InvokeAsync("Weekly shop"));
+        // Well past the pause the dialog waits for before asking.
+        await Task.Delay(TimeSpan.FromMilliseconds(1500), Xunit.TestContext.Current.CancellationToken);
+
+        _commands.Verify(service => service.SuggestFilingAsync(It.IsAny<SuggestExpenseFilingRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    private static string CategoryChip(IRenderedComponent<MudDialogProvider> provider) =>
+        provider.FindAll("button.gs-expense-chip").Single(button =>
+            button.GetAttribute("aria-label")!.StartsWith("category:") || button.GetAttribute("aria-label") == "Add category").TextContent;
+
     private static Task OpenSplitChoices(IRenderedComponent<MudDialogProvider> provider)
     {
         var opening = provider.FindComponent<SplitEditor>().Find("button").ClickAsync(new MouseEventArgs());

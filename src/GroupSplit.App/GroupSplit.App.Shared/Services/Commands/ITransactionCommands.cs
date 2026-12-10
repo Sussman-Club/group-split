@@ -45,6 +45,14 @@ public interface ITransactionCommands
         CancellationToken ct = default);
 
     /// <summary>
+    /// Where an expense typed by hand probably goes, from its name and note. Null when there
+    /// is no suggestion or the request failed: it is only ever offered, so a failure has
+    /// nothing to say.
+    /// </summary>
+    Task<FilingDestinationSuggestion?> SuggestFilingAsync(SuggestExpenseFilingRequest request,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// The same, for an expense that already exists.
     /// </summary>
     /// <remarks>
