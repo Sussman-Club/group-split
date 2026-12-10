@@ -1,3 +1,4 @@
+using GroupSplit.Shared;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using ModelContextProtocol.Authentication;
 
@@ -46,7 +47,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorizationBuilder().AddPolicy("mcp:read", policy => policy.RequireAuthenticatedUser()
     .RequireAssertion(context => context.User.FindAll("scope").SelectMany(c => c.Value.Split(' ')).Contains("mcp:read")))
     .AddPolicy("mcp:write", policy => policy.RequireAuthenticatedUser()
-        .RequireAssertion(context => context.User.FindAll("scope").SelectMany(c => c.Value.Split(' ')).Contains("mcp:write")));
+        .RequireAssertion(context => context.User.FindAll("scope").SelectMany(c => c.Value.Split(' ')).Contains("mcp:write")))
+    .AddPolicy("staff", policy => policy.RequireAuthenticatedUser().RequireAssertion(context => StaffAccess.IsStaff(context.User)));
 var exchangeClientId = builder.Configuration["Mcp:ExchangeClientId"] ?? throw new InvalidOperationException("Mcp:ExchangeClientId is required.");
 var exchangeSecret = builder.Configuration["Mcp:ExchangeClientSecret"] ?? throw new InvalidOperationException("Mcp:ExchangeClientSecret is required.");
 if (string.IsNullOrWhiteSpace(exchangeClientId) || string.IsNullOrWhiteSpace(exchangeSecret))
