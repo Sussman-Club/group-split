@@ -45,6 +45,7 @@ public static class AppLinks
         ["set_group_archived"] = Kind.Group,
         ["set_group_default_split"] = Kind.Group,
         ["set_group_default_period"] = Kind.Group,
+        ["set_group_default_currency"] = Kind.Group,
         ["join_group_by_link"] = Kind.Group,
         ["get_receipt_inbox_item"] = Kind.ReceiptInbox,
         ["save_receipt_inbox"] = Kind.ReceiptInbox,
