@@ -61,7 +61,7 @@ public class HomeStartTest : ComponentTest
     private void Groups(ICollection<GroupResponse> groups) => _groups
         .Setup(x => x.GetGroupsAsync(1, 2, null, It.IsAny<CancellationToken>())).ReturnsAsync(groups);
     private void Activity(int count) => _users
-        .Setup(x => x.GetCurrentUserActivityAsync(1, 1, It.IsAny<CancellationToken>()))
+        .Setup(x => x.GetCurrentUserActivityAsync(1, 1, It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
         .ReturnsAsync(new PagedResponseOfUserActivityResponse([], 1, 1, count));
 }
 

@@ -51,10 +51,11 @@ public class LateAnswerTest
         _client
             .Setup(client => client.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<string?>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
                 It.IsAny<CancellationToken>()))
             .Returns(async (DateTimeOffset? from, DateTimeOffset? _, Guid? _, Guid? _, string? _, bool? _,
-                string? _, string? _, bool? _, int? _, int? _, CancellationToken _) =>
+                string? _, Guid? _, double? _, double? _, string? _, bool? _, int? _, int? _, CancellationToken _) =>
             {
                 await WaitIfJanuaryAsync(from);
 
@@ -64,9 +65,9 @@ public class LateAnswerTest
         _client
             .Setup(client => client.GetTransactionsSummaryAsync(It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(),
-                It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<CancellationToken>()))
             .Returns(async (DateTimeOffset? from, DateTimeOffset? _, Guid? _, Guid? _, string? _, bool? _,
-                string? _, CancellationToken _) =>
+                string? _, Guid? _, double? _, double? _, CancellationToken _) =>
             {
                 await WaitIfJanuaryAsync(from);
 

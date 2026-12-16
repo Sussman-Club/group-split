@@ -51,8 +51,9 @@ public class SettlePageTest : ComponentTest
 
         _users
             .Setup(client => client.GetSettlementsAsync(It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((int? _, int? pageSize, CancellationToken _) =>
+            .ReturnsAsync((int? _, int? pageSize, DateTimeOffset? _, DateTimeOffset? _, Guid? _, CancellationToken _) =>
                 new PagedResponseOfSettlementResponse([.. _history.Take(pageSize ?? 5)], 1, pageSize ?? 5,
                     _history.Count));
 
@@ -346,8 +347,9 @@ public class SettlePageTest : ComponentTest
         _history = [Paid("You", "Omar", byYou: true, "Home")];
         _users
             .Setup(client => client.GetSettlementsAsync(It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((int? _, int? pageSize, CancellationToken _) =>
+            .ReturnsAsync((int? _, int? pageSize, DateTimeOffset? _, DateTimeOffset? _, Guid? _, CancellationToken _) =>
                 new PagedResponseOfSettlementResponse([.. _history], 1, pageSize ?? 5, _history.Count));
 
         await TryAgainAsync(page, ".gs-card-pad .gs-empty");
@@ -365,6 +367,7 @@ public class SettlePageTest : ComponentTest
     private void HistoryUnreachable() =>
         _users
             .Setup(client => client.GetSettlementsAsync(It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("the server could not be reached"));
 
@@ -437,7 +440,7 @@ public class SettlePageTest : ComponentTest
 
         await page.FindAll("button").Single(button => button.TextContent.Trim() == "Show more").ClickAsync(new());
 
-        _users.Verify(client => client.GetSettlementsAsync(1, 10, It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(client => client.GetSettlementsAsync(1, 10, It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Once);
 
         page.WaitForAssertion(() =>
         {
