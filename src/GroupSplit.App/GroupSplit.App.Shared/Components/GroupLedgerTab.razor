@@ -205,7 +205,8 @@
                     else
                     {
                         <MerchantMark PaidByUserName="@entry.PaidByUserName"
-                                      MerchantName="@entry.MerchantName" MerchantLogoUrl="@entry.MerchantLogoUrl" />
+                                      MerchantName="@entry.MerchantName" MerchantLogoUrl="@entry.MerchantLogoUrl"
+                                      CategoryName="@entry.Category" />
                     }
                     <span class="gs-feed-copy">
                         <strong>@(entry.Kind is ActivityKind.Transfer ? $"{entry.PaidByUserName} → {entry.PaidToUserName}" : Headline(entry))</strong>
@@ -298,7 +299,8 @@
                             {
                                 <MerchantMark PaidByUserName="@context.Item.PaidByUserName"
                                               MerchantName="@context.Item.MerchantName"
-                                              MerchantLogoUrl="@context.Item.MerchantLogoUrl" />
+                                              MerchantLogoUrl="@context.Item.MerchantLogoUrl"
+                                              CategoryName="@context.Item.Category" />
                             }
                             <div style="min-width: 0">
                                 @* A button, not a div, on the rows that open. The row itself

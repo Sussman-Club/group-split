@@ -1,5 +1,6 @@
 using Bunit;
 using GroupSplit.App.Shared.Components;
+using GroupSplit.App.Shared.Extensions;
 
 namespace GroupSplit.App.Web.Test.Components;
 
@@ -199,5 +200,71 @@ public class MerchantMarkTest : ComponentTest
         Assert.Empty(mark.FindAll("img"));
         Assert.Equal("OS", mark.Find(".gs-avatar").TextContent.Trim());
         Assert.Empty(mark.FindAll(".gs-mark-who"));
+    }
+
+    /// <summary>
+    /// Most expenses have no shop behind them, so for most rows this is the mark: what the
+    /// money was for, with the payer on the corner at the same size as on a shop's tile.
+    /// </summary>
+    [Fact]
+    public void A_row_with_a_category_and_no_logo_leads_with_the_category()
+    {
+        var mark = Render<MerchantMark>(parameters => parameters
+            .Add(component => component.PaidByUserName, "Omar Silva")
+            .Add(component => component.CategoryName, "Groceries"));
+
+        var tile = mark.Find(".gs-mark .gs-avatar");
+        Assert.Equal("Gr", tile.TextContent.Trim());
+        Assert.Equal("Groceries", tile.GetAttribute("title"));
+        Assert.Contains("mark", tile.ClassList);
+        Assert.Contains("tile", tile.ClassList);
+        Assert.Equal("OS", mark.Find(".gs-mark-who").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_logo_still_beats_the_category()
+    {
+        var mark = Render<MerchantMark>(parameters => parameters
+            .Add(component => component.PaidByUserName, "Omar Silva")
+            .Add(component => component.MerchantName, "Lidl")
+            .Add(component => component.MerchantLogoUrl, "https://plaid-merchant-logos.plaid.com/lidl.png")
+            .Add(component => component.CategoryName, "Groceries"));
+
+        Assert.NotNull(mark.Find("img.gs-mark-place"));
+        Assert.Empty(mark.FindAll(".gs-avatar"));
+    }
+
+    [Fact]
+    public void A_logo_that_fails_to_load_falls_back_to_the_category()
+    {
+        var mark = Render<MerchantMark>(parameters => parameters
+            .Add(component => component.PaidByUserName, "Omar Silva")
+            .Add(component => component.MerchantName, "Lidl")
+            .Add(component => component.MerchantLogoUrl, "https://plaid-merchant-logos.plaid.com/lidl.png")
+            .Add(component => component.CategoryName, "Groceries"));
+
+        mark.Find("img.gs-mark-place").TriggerEvent("onerror", new EventArgs());
+
+        Assert.Equal("Gr", mark.Find(".gs-avatar").TextContent.Trim());
+        Assert.Equal("OS", mark.Find(".gs-mark-who").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Two_one_word_categories_with_the_same_first_letter_are_told_apart()
+    {
+        Assert.NotEqual("Groceries".CategoryInitials(), "Gas".CategoryInitials());
+    }
+
+    [Theory]
+    [InlineData("Lift passes", "LP")]
+    [InlineData("Après-ski", "Ap")]
+    [InlineData("comida rápida", "CR")]
+    [InlineData("餐饮", "餐饮")]
+    [InlineData("X", "X")]
+    [InlineData("🎉 Party", "🎉P")]
+    [InlineData("  Rent  ", "Re")]
+    public void Any_category_name_gives_a_usable_mark(string category, string expected)
+    {
+        Assert.Equal(expected, category.CategoryInitials());
     }
 }
