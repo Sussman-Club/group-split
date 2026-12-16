@@ -124,10 +124,25 @@ public class DoubleSubmitTest(AppHostFixture appHost) : IAsyncLifetime
         AssertOneRefused(outcomes, ErrorCodes.SettlementNothingToSettle);
 
         using var check = _services.CreateScope();
-        var repaid = await Service<AppDbContext>(check).Set<Transfer>()
+        var db = Service<AppDbContext>(check);
+        var repaid = await db.Set<Transfer>()
             .Where(transfer => transfer.GroupId == groupId)
             .SumAsync(transfer => transfer.Amount, Ct);
-        Assert.Equal(50m, repaid);
+
+        // What the group held, in the failure message: this has come out at 33.33 on CI
+        // with nothing here pointing at why.
+        var splits = await db.Set<TransactionSplit>()
+            .Where(split => split.Transaction.GroupId == groupId)
+            .Select(split => $"{split.Transaction.Name}:{split.UserId}={split.Amount}")
+            .ToListAsync(Ct);
+        var members = await db.Set<Group>().IgnoreQueryFilters()
+            .Where(group => group.Id == groupId)
+            .SelectMany(group => group.Users)
+            .Select(user => user.Id)
+            .ToListAsync(Ct);
+        Assert.True(repaid == 50m,
+            $"Repaid {repaid}; payer {payer}, debtor {debtor}; members {string.Join(", ", members)}; " +
+            $"splits {string.Join(", ", splits)}");
     }
 
     [Fact(Timeout = 120_000)]
