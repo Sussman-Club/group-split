@@ -15,6 +15,7 @@ public sealed record FilingInput(
     string? ProviderCategoryDetailed = null,
     string? AccountName = null,
     string? PaymentChannel = null,
-    string? City = null);
+    string? City = null,
+    string? Note = null);
 
 public sealed record FilingSuggestionResult(Guid SourceId, FilingDestinationSuggestion Destination);
