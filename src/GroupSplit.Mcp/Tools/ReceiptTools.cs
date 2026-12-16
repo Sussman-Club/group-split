@@ -32,23 +32,33 @@ public sealed class ReceiptTools
         client.GetReceiptAttachmentsAsync(expenseId, ct);
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "upload_expense_receipt", ReadOnly = false, Destructive = false, Idempotent = false), Description("Attach a JPEG, PNG, WebP or PDF receipt to an expense. Supply the file bytes as base64, not a local path or URL. Maximum file size is 10 MiB.")]
-    public static async Task<ReceiptAttachmentResponse> UploadExpenseReceipt(ReceiptsClient client, Guid expenseId, string fileName, string contentBase64, CancellationToken ct = default)
+    [McpServerTool(Name = "upload_expense_receipt", ReadOnly = false, Destructive = false, Idempotent = false), Description("Attach a JPEG, PNG, WebP or PDF receipt to an expense. Supply the file the user attached as file, or its bytes as base64 in contentBase64 with fileName; never a local path. Maximum file size is 10 MiB.")]
+    [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
+    public static async Task<ReceiptAttachmentResponse> UploadExpenseReceipt(ReceiptsClient client, IHttpClientFactory clients, Guid expenseId, AttachedFile? file = null, string? fileName = null, string? contentBase64 = null, CancellationToken ct = default)
     {
-        var contentType = ReceiptFileTypes.Resolve(fileName, null) ?? throw new ArgumentException("The receipt must be a JPEG, PNG, WebP or PDF file.", nameof(fileName));
-        var bytes = DecodeReceipt(contentBase64);
-        await using var stream = new MemoryStream(bytes, writable: false);
-        return await client.UploadReceiptAttachmentAsync(expenseId, new FileParameter(stream, Path.GetFileName(fileName), contentType), ct);
+        var content = await ReceiptFiles.Read(clients, fileName, contentBase64, file, ct);
+        await using var stream = new MemoryStream(content.Bytes, writable: false);
+        return await client.UploadReceiptAttachmentAsync(expenseId, new FileParameter(stream, content.FileName, content.ContentType), ct);
     }
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "upload_inbox_receipt", ReadOnly = false, Destructive = false, Idempotent = false), Description("Attach a JPEG, PNG, WebP or PDF file to a receipt inbox item. Supply file bytes as base64, not a local path or URL. Maximum file size is 10 MiB.")]
-    public static async Task<ReceiptAttachmentResponse> UploadInboxReceipt(ReceiptsClient client, Guid receiptId, string fileName, string contentBase64, CancellationToken ct = default)
+    [McpServerTool(Name = "upload_inbox_receipt", ReadOnly = false, Destructive = false, Idempotent = false), Description("Attach a JPEG, PNG, WebP or PDF file to an existing receipt inbox item. Supply the file the user attached as file, or its bytes as base64 in contentBase64 with fileName; never a local path. Maximum file size is 10 MiB.")]
+    [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
+    public static async Task<ReceiptAttachmentResponse> UploadInboxReceipt(ReceiptsClient client, IHttpClientFactory clients, Guid receiptId, AttachedFile? file = null, string? fileName = null, string? contentBase64 = null, CancellationToken ct = default)
     {
-        var contentType = ReceiptFileTypes.Resolve(fileName, null) ?? throw new ArgumentException("The receipt must be a JPEG, PNG, WebP or PDF file.", nameof(fileName));
-        var bytes = DecodeReceipt(contentBase64);
-        await using var stream = new MemoryStream(bytes, writable: false);
-        return await client.UploadInboxReceiptFileAsync(receiptId, new FileParameter(stream, Path.GetFileName(fileName), contentType), ct);
+        var content = await ReceiptFiles.Read(clients, fileName, contentBase64, file, ct);
+        await using var stream = new MemoryStream(content.Bytes, writable: false);
+        return await client.UploadInboxReceiptFileAsync(receiptId, new FileParameter(stream, content.FileName, content.ContentType), ct);
+    }
+
+    [Authorize(Policy = "mcp:write")]
+    [McpServerTool(Name = "import_receipt_file", ReadOnly = false, Destructive = false, Idempotent = false), Description("Put a JPEG, PNG, WebP or PDF receipt into the receipt inbox as a new item, read and checked for duplicates the same way the browser importer's are. Supply the file the user attached as file, or its bytes as base64 in contentBase64 with fileName; never a local path. Maximum file size is 10 MiB.")]
+    [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
+    public static async Task<ReceiptImportResponse> ImportReceiptFile(ReceiptsClient client, IHttpClientFactory clients, AttachedFile? file = null, string? fileName = null, string? contentBase64 = null, CancellationToken ct = default)
+    {
+        var content = await ReceiptFiles.Read(clients, fileName, contentBase64, file, ct);
+        await using var stream = new MemoryStream(content.Bytes, writable: false);
+        return await client.ImportInboxReceiptAsync(new FileParameter(stream, content.FileName, content.ContentType), ct);
     }
 
     [McpServerTool(Name = "download_expense_receipt", ReadOnly = true, Destructive = false, Idempotent = true), Description("Read an accessible expense receipt attachment as base64 bytes and its media type. Maximum file size is 10 MiB.")]
@@ -67,12 +77,13 @@ public sealed class ReceiptTools
     public static Task<ReceiptDraftResponse> TranscribeInboxReceipt(ReceiptsClient client, Guid receiptId, Guid attachmentId, CancellationToken ct = default) =>
         client.TranscribeInboxReceiptAsync(receiptId, attachmentId, ct);
 
-    [McpServerTool(Name = "transcribe_receipt_file", ReadOnly = true, Destructive = false, Idempotent = false), Description("Extract a draft receipt from a JPEG, PNG, WebP or PDF supplied as base64 bytes without saving it. The file is sent to the configured transcription service; maximum size is 10 MiB.")]
-    public static async Task<ReceiptDraftResponse> TranscribeReceiptFile(ReceiptsClient client, string fileName, string contentBase64, CancellationToken ct = default)
+    [McpServerTool(Name = "transcribe_receipt_file", ReadOnly = true, Destructive = false, Idempotent = false), Description("Extract a draft receipt from a JPEG, PNG, WebP or PDF without saving it. The file is sent to the configured transcription service. Supply the file the user attached as file, or its bytes as base64 in contentBase64 with fileName; never a local path. Maximum file size is 10 MiB.")]
+    [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
+    public static async Task<ReceiptDraftResponse> TranscribeReceiptFile(ReceiptsClient client, IHttpClientFactory clients, AttachedFile? file = null, string? fileName = null, string? contentBase64 = null, CancellationToken ct = default)
     {
-        var contentType = ReceiptFileTypes.Resolve(fileName, null) ?? throw new ArgumentException("The receipt must be a JPEG, PNG, WebP or PDF file.", nameof(fileName));
-        await using var stream = new MemoryStream(DecodeReceipt(contentBase64), writable: false);
-        return await client.TranscribeReceiptDraftAsync(new FileParameter(stream, Path.GetFileName(fileName), contentType), ct);
+        var content = await ReceiptFiles.Read(clients, fileName, contentBase64, file, ct);
+        await using var stream = new MemoryStream(content.Bytes, writable: false);
+        return await client.TranscribeReceiptDraftAsync(new FileParameter(stream, content.FileName, content.ContentType), ct);
     }
 
     [Authorize(Policy = "mcp:write")]
@@ -197,21 +208,6 @@ public sealed class ReceiptTools
     [Authorize(Policy = "mcp:write")]
     [McpServerTool(Name = "dismiss_receipt_match", ReadOnly = false, Destructive = false, Idempotent = true), Description("Dismiss a suggested match between a receipt inbox item and an expense.")]
     public static Task DismissReceiptMatch(ReceiptsClient client, Guid receiptId, Guid expenseId, CancellationToken ct = default) => client.DismissReceiptInboxMatchAsync(receiptId, expenseId, ct);
-
-    private static byte[] DecodeReceipt(string contentBase64)
-    {
-        const int maxBytes = 10 * 1024 * 1024;
-        if (contentBase64.Length > ((maxBytes + 2) / 3) * 4)
-        {
-            throw new ArgumentException("Receipt exceeds the 10 MiB size limit.", nameof(contentBase64));
-        }
-        var bytes = Convert.FromBase64String(contentBase64);
-        if (bytes.Length is 0 or > maxBytes)
-        {
-            throw new ArgumentException("Receipt must contain between 1 byte and 10 MiB.", nameof(contentBase64));
-        }
-        return bytes;
-    }
 
     // The generated download methods discard response bodies; use the same configured API
     // client and token exchange handler to return the bytes to the MCP caller.
