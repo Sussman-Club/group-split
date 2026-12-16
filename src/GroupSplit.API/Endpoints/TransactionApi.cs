@@ -3,6 +3,7 @@ using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking;
+using GroupSplit.API.Services.Banking.Suggestions;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
@@ -34,6 +35,7 @@ public static class TransactionApi
             group.MapBankMatches();
             group.MapCreate();
             group.MapPreviewSplits();
+            group.MapSuggestFiling();
             group.MapPreviewUpdatedSplits();
             group.MapUpdate();
             group.MapSetDivisionSource();
@@ -324,6 +326,24 @@ public static class TransactionApi
         }
 
         /// <summary>
+        /// Where an expense being typed by hand probably goes, from its name and note: the
+        /// suggestion a receipt gets from <c>/receipts/suggest-filing</c>, for the dialog to
+        /// offer. Writes nothing; no answer is a null body.
+        /// </summary>
+        private RouteHandlerBuilder MapSuggestFiling()
+        {
+            return group.MapPost("suggest-filing", async (
+                    SuggestExpenseFilingRequest request,
+                    IFilingSuggester suggester,
+                    CancellationToken ct) =>
+                    Results.Ok(await suggester.SuggestExpense(request, ct)))
+                .WithName("SuggestExpenseFiling")
+                .Produces<FilingDestinationSuggestion>()
+                .ProducesValidationProblem()
+                .RateLimitedAs(ApiRateLimitPolicies.Suggestions);
+        }
+
+        /// <summary>
         /// The same preview, for an expense that already exists.
         /// </summary>
         /// <remarks>
@@ -488,6 +508,10 @@ public static class TransactionApi
                        PaidByUserId = transaction.User.Id,
                        PaidByUserName = transaction.User.FirstName +
                                         (transaction.User.LastName != null ? " " + transaction.User.LastName : ""),
+                       EnteredByUserId = transaction.EnteredById,
+                       EnteredByUserName = transaction.EnteredBy.FirstName +
+                                           (transaction.EnteredBy.LastName != null ? " " + transaction.EnteredBy.LastName : ""),
+                       Source = transaction.Source,
                        CategoryId = transaction.CategoryId,
                        Category = transaction.Category != null ? transaction.Category.Name : null,
                        MerchantId = transaction.MerchantId,
