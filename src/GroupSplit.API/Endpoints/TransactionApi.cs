@@ -56,15 +56,23 @@ public static class TransactionApi
                     [AsParameters] TransactionFilter filter,
                     [AsParameters] SortRequest sort,
                     [AsParameters] PageRequest page,
+                    bool? anyPayer,
                     ICurrentUser currentUser,
                     ITransactionService transactionService,
                     CancellationToken ct) =>
                 {
                     var user = currentUser.User;
                     var transactions = await transactionService.List(ct);
-                    return Results.Ok(await transactions
-                        .Where(x => x.User.Id == user.Id)
-                        .ToTransactionPageAsync(filter, sort, page, ct));
+
+                    // The caller's own by default. anyPayer widens it to every expense they
+                    // can read -- their groups' and their own -- for a search such as the one
+                    // that finds the expense a receipt belongs to, whoever paid it.
+                    if (anyPayer is not true)
+                    {
+                        transactions = transactions.Where(x => x.User.Id == user.Id);
+                    }
+
+                    return Results.Ok(await transactions.ToTransactionPageAsync(filter, sort, page, ct));
                 })
                 .WithName("GetTransactions")
                 .Produces<PagedResponse<TransactionResponse>>()
