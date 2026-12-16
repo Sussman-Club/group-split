@@ -299,6 +299,59 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
         (await Client.PostAsJsonAsync($"/receipts/inbox/{receiptId}/file", file, Json, Ct)).EnsureSuccessStatusCode();
     }
 
+    /// <summary>
+    /// Taking the bill off an expense, rather than deleting the expense, still leaves the
+    /// uploader their copy: the receipt and its file go back to their inbox as waiting, and
+    /// nothing is removed from storage.
+    /// </summary>
+    [Fact]
+    public async Task Deleting_an_expenses_receipt_returns_it_and_its_file_to_the_inbox()
+    {
+        var receiptId = Guid.NewGuid();
+        var upload = await Client.PostAsync($"/receipts/inbox/{receiptId}/files", FileContent("receipt.pdf", "application/pdf"), Ct);
+        upload.EnsureSuccessStatusCode();
+        var attachment = (await upload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
+        var details = new SaveReceiptRequest
+        {
+            MerchantName = "Shop",
+            Subtotal = 10m,
+            Total = 10m,
+            Items = [new ReceiptItemInput { Name = "Lunch", UnitPrice = 10m, TotalPrice = 10m }]
+        };
+        (await Client.PutAsJsonAsync($"/receipts/inbox/{receiptId}", new SaveReceiptInboxRequest { Receipt = details }, Json, Ct)).EnsureSuccessStatusCode();
+        var file = new FileReceiptInboxRequest
+        {
+            NewExpense = new CreateTransactionRequest
+            {
+                Name = "Lunch",
+                Amount = 10m,
+                Currency = "USD",
+                DateTime = DateTimeOffset.UtcNow
+            }
+        };
+        var filedResponse = await Client.PostAsJsonAsync($"/receipts/inbox/{receiptId}/file", file, Json, Ct);
+        filedResponse.EnsureSuccessStatusCode();
+        var expenseId = (await filedResponse.Content.ReadFromJsonAsync<ReceiptInboxResponse>(Json, Ct))!.ExpenseId;
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"/transactions/{expenseId}/receipt", Ct)).StatusCode);
+
+        var waiting = Assert.Single((await Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
+        Assert.Equal(receiptId, waiting.Id);
+        Assert.Null(waiting.ExpenseId);
+        Assert.Equal("Lunch", Assert.Single(waiting.Receipt.Items).Name);
+        Assert.Equal(attachment.Id, Assert.Single(waiting.Attachments).Id);
+        var download = await Client.GetAsync($"/receipts/inbox/{receiptId}/files/{attachment.Id}", Ct);
+        download.EnsureSuccessStatusCode();
+        Assert.Equal(StoredFile, await download.Content.ReadAsByteArrayAsync(Ct));
+
+        // The expense stays, without the bill or its file.
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync($"/transactions/{expenseId}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync($"/transactions/{expenseId}/receipt", Ct)).StatusCode);
+        Assert.Empty((await Client.GetFromJsonAsync<List<ReceiptAttachmentResponse>>(
+            $"/transactions/{expenseId}/receipt-attachments", Json, Ct))!);
+        _storage.Verify(storage => storage.DeleteObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task Reuploading_a_missing_inbox_file_restores_its_object_without_a_duplicate()
     {
