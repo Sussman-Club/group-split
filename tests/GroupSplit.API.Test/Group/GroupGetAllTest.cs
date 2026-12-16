@@ -38,6 +38,8 @@ public class GroupGetAllTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
             Currency = "KWD",
             DateTime = DateTimeOffset.UtcNow,
             User = me,
+            EnteredById = me.Id,
+            Source = TransactionSource.Manual,
             Group = group
         };
         expense.Splits.Add(new GroupSplit.Data.Entities.TransactionSplit { User = me, Amount = .501m });
