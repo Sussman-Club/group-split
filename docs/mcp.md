@@ -14,6 +14,9 @@ group membership, settlements, bank connections, support reports and staff opera
 Staff tools are listed and callable only when the MCP access token carries the `groupsplit-staff`
 realm role, so the MCP client's `roles` scope must put realm roles in the token; the API checks the
 role again. MCP clients handle authentication and their own local files.
+When the API refuses a call with a 4xx status, the tool result is an error carrying the status and
+the API's problem document, so the client sees the same `code` as the web app (see [errors.md](errors.md)).
+A 5xx still reaches the client as the SDK's generic error; the detail is in the server log.
 Receipt tools can upload and download expense and inbox attachments (JPEG, PNG, WebP, or
 PDF, up to 10 MiB), import a file into the receipt inbox as a new item, and transcribe files.
 A tool that takes a file accepts either base64-encoded bytes or `file`, an attached file as
