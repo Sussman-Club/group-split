@@ -76,9 +76,10 @@ public class GroupLedgerTabTest : ComponentTest
                 It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<Guid?>(), It.IsAny<bool?>(), It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<CancellationToken>()))
             .Returns((Guid _, DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, bool? _,
-                string search, string _, CancellationToken _) =>
+                string search, string _, Guid? _, double? _, double? _, CancellationToken _) =>
             {
                 var ask = new Ask(from, to, search);
                 _asks.Add(ask);
@@ -90,6 +91,7 @@ public class GroupLedgerTabTest : ComponentTest
             .Setup(client => client.GetGroupSpendingByCategoryAsync(
                 It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<Guid?>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new CategorySpendingSummaryResponse(_categories));
 
@@ -133,7 +135,7 @@ public class GroupLedgerTabTest : ComponentTest
         _transactions
             .Setup(client => client.GetTransactionSharesSummaryAsync(
                 It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
-                It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<bool?>(),
+                It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<bool?>(),
                 It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ExpenseShareSummaryResponse(5, 29m, 9m, 9m));
 
@@ -415,6 +417,7 @@ public class GroupLedgerTabTest : ComponentTest
         _groups.Verify(client => client.GetGroupSpendingByCategoryAsync(
             Group, It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
             _categories[4].CategoryId, It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 

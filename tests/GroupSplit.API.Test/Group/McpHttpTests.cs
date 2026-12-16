@@ -250,11 +250,11 @@ public class McpHttpTests
         Assert.DoesNotContain("\"isError\":true", await currencyEdit.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Contains("currency", transport.ApiBody, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("EUR", transport.ApiBody);
-        transport.RefuseApi = true;
+        var beforeStaffTool = transport.ExchangeCount;
         using var forbiddenStaff = await Call(subjectToken, "staff_team");
-        Assert.Contains("\"isError\":true", await forbiddenStaff.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        Assert.Equal("/staff/team", transport.ApiPath);
-        Assert.Equal("api-user-token", transport.ApiBearer);
+        Assert.Contains("error", await forbiddenStaff.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(beforeStaffTool, transport.ExchangeCount);
+        transport.RefuseApi = true;
         using var forbiddenReceipt = await Call(subjectToken, "download_expense_receipt", "{\"expenseId\":\"" + group + "\",\"attachmentId\":\"" + group + "\"}");
         Assert.Contains("\"isError\":true", await forbiddenReceipt.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         using var forbidden = await Call(subjectToken, "list_groups");

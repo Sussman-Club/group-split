@@ -51,10 +51,10 @@ public class GroupSelectionTest
         _groupsClient
             .Setup(c => c.GetGroupTransactionsAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(),
-                It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(),
                 It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .Returns(async (Guid id, DateTimeOffset? _, DateTimeOffset? _, Guid? _, Guid? _, string? _,
-                bool? _, string? _, string? _, bool? _, int? _, int? _, CancellationToken _) =>
+                bool? _, string? _, Guid? _, double? _, double? _, string? _, bool? _, int? _, int? _, CancellationToken _) =>
             {
                 await WaitIfSlowAsync(id);
                 return PageOf(id);

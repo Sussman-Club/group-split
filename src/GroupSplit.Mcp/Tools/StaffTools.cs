@@ -7,7 +7,9 @@ using ModelContextProtocol.Server;
 
 // Staff routes are not included in the generated client. These fixed routes use the
 // same API HttpClient and exchange the caller's token; the API enforces staff roles.
+// The staff policy keeps the tools out of everybody else's tool list.
 [McpServerToolType]
+[Authorize(Policy = "staff")]
 public sealed class StaffTools
 {
     [McpServerTool(Name = "staff_team", ReadOnly = true, Destructive = false, Idempotent = true), Description("List staff available for ticket assignment; requires the API's staff role.")]
