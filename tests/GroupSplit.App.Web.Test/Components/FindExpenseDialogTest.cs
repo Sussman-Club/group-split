@@ -157,12 +157,12 @@ public class FindExpenseDialogTest : ComponentTest
     [Fact]
     public async Task For_a_receipt_an_expense_somebody_else_paid_can_be_chosen()
     {
-        var theirs = Expense("Walmart", 42.50m, "USD") with { PaidByUserId = Guid.NewGuid(), PaidByUserName = "Anabel" };
+        var theirs = Expense("Supermarket", 42.50m, "USD") with { PaidByUserId = Guid.NewGuid(), PaidByUserName = "Ana" };
         Answer([theirs]);
 
         var (provider, dialog) = await OpenAsync(forBankRow: false);
 
-        await Choice(provider, "Walmart").ClickAsync(new MouseEventArgs());
+        await Choice(provider, "Supermarket").ClickAsync(new MouseEventArgs());
 
         Assert.Equal(theirs.Id, (await dialog.GetReturnValueAsync<TransactionResponse>())!.Id);
     }
@@ -174,16 +174,16 @@ public class FindExpenseDialogTest : ComponentTest
     [Fact]
     public async Task For_a_bank_row_an_expense_somebody_else_paid_is_listed_but_cannot_be_chosen()
     {
-        var theirs = Expense("Walmart", 42.50m, "USD") with { PaidByUserId = Guid.NewGuid(), PaidByUserName = "Anabel" };
+        var theirs = Expense("Supermarket", 42.50m, "USD") with { PaidByUserId = Guid.NewGuid(), PaidByUserName = "Ana" };
         Answer([theirs]);
 
         var (provider, dialog) = await OpenAsync();
 
-        var walmart = Choice(provider, "Walmart");
-        Assert.True(walmart.HasAttribute("disabled"));
-        Assert.Contains("Paid by someone else", walmart.TextContent, StringComparison.Ordinal);
+        var supermarket = Choice(provider, "Supermarket");
+        Assert.True(supermarket.HasAttribute("disabled"));
+        Assert.Contains("Paid by someone else", supermarket.TextContent, StringComparison.Ordinal);
 
-        await walmart.ClickAsync(new MouseEventArgs());
+        await supermarket.ClickAsync(new MouseEventArgs());
         Assert.False(dialog.Result.IsCompleted);
     }
 

@@ -36,16 +36,16 @@ public class TransactionSearchEndpointTest : IAsyncLifetime
         var them = _host.ClientForAnotherUser();
         (await them.PostAsync($"/invitations/links/{token}/accept", null, Ct)).EnsureSuccessStatusCode();
 
-        await Expense(Client, "Atlas Auto Center", group);
-        await Expense(them, "Walmart", group);
-        await Expense(them, "Their own lunch", null);
+        await Expense(Client, "Car wash", group);
+        await Expense(them, "Supermarket", group);
+        await Expense(them, "Their own pasta", null);
 
         var mine = await Client.GetFromJsonAsync<PagedResponse<TransactionResponse>>("/transactions", Json, Ct);
-        Assert.Equal(["Atlas Auto Center"], mine!.Items.Select(expense => expense.Name));
+        Assert.Equal(["Car wash"], mine!.Items.Select(expense => expense.Name));
 
         var everyone = await Client.GetFromJsonAsync<PagedResponse<TransactionResponse>>(
             "/transactions?anyPayer=true&search=a", Json, Ct);
-        Assert.Equal(["Atlas Auto Center", "Walmart"], everyone!.Items.Select(expense => expense.Name).Order());
+        Assert.Equal(["Car wash", "Supermarket"], everyone!.Items.Select(expense => expense.Name).Order());
     }
 
     private static async Task Expense(HttpClient client, string name, Guid? group)
