@@ -52,6 +52,37 @@ public static class NameExtensions
                 .Select(part => char.ToUpperInvariant(part[0])));
 
     /// <summary>
+    /// Two letters for a category's tile: the first of each of two words ("Lift passes" →
+    /// "LP"), or the first two of a single word ("Groceries" → "Gr").
+    /// </summary>
+    /// <remarks>
+    /// Not <see cref="Initials"/>, which gives a one-word name one letter: most categories
+    /// are one word, and "Groceries" and "Gas" would both be "G". Counted in text elements
+    /// rather than chars, so an emoji or an accent typed as two code points stays whole.
+    /// </remarks>
+    public static string CategoryInitials(this string? name)
+    {
+        var words = (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (words.Length > 1)
+        {
+            return FirstElement(words[0]).ToUpperInvariant() + FirstElement(words[1]).ToUpperInvariant();
+        }
+
+        var elements = System.Globalization.StringInfo.GetTextElementEnumerator(words[0]);
+        var first = elements.MoveNext() ? (string)elements.Current : string.Empty;
+        var second = elements.MoveNext() ? (string)elements.Current : string.Empty;
+        return first.ToUpperInvariant() + second.ToLowerInvariant();
+    }
+
+    private static string FirstElement(string word) =>
+        System.Globalization.StringInfo.GetNextTextElement(word);
+
+    /// <summary>
     /// A stable avatar tint for a name, so the same person always gets the
     /// same colour across the app without storing anything.
     /// </summary>
