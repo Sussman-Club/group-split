@@ -294,10 +294,12 @@ public class DuplicateExpenseTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     [InlineData(40, 40, 0, true)]
     // Small sums get a flat tolerance rather than one measured in pennies.
     [InlineData(4.00, 4.75, 0, false)]
-    // The far edge of the window, and one day past it.
+    // The edge of the near window, the week a holiday charge can take to post, and a day past it.
     [InlineData(40, 40, 2, true)]
-    [InlineData(40, 40, 3, false)]
-    [InlineData(40, 40, 5, false)]
+    [InlineData(40, 40, 3, true)]
+    [InlineData(40, 40, 5, true)]
+    [InlineData(40, 40, 7, true)]
+    [InlineData(40, 40, 8, false)]
     // Not the same money at all.
     [InlineData(40, 80, 0, false)]
     [InlineData(40, 55, 0, false)]
