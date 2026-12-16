@@ -14,10 +14,13 @@ group membership, settlements, bank connections, support reports and staff opera
 Staff tools are listed and callable only when the MCP access token carries the `groupsplit-staff`
 realm role, so the MCP client's `roles` scope must put realm roles in the token; the API checks the
 role again. MCP clients handle authentication and their own local files.
-Receipt tools can upload and download expense and inbox attachments as base64-encoded
-file bytes (JPEG, PNG, WebP, or PDF, up to 10 MiB), and transcribe existing files.
-The MCP server cannot read a path on the agent's device; the client must send the file
-contents. Client support for passing attachments to tools varies. Saving or dividing a
+Receipt tools can upload and download expense and inbox attachments (JPEG, PNG, WebP, or
+PDF, up to 10 MiB), import a file into the receipt inbox as a new item, and transcribe files.
+A tool that takes a file accepts either base64-encoded bytes or `file`, an attached file as
+ChatGPT passes one: `{download_url, file_id, mime_type?, file_name?}`, named in the tool's
+`_meta["openai/fileParams"]`. The server downloads `download_url` over HTTPS only, without
+following redirects, and connects only to public addresses, so a link cannot reach the
+private network. The MCP server cannot read a path on the agent's device. Saving or dividing a
 receipt may change balances, so review and confirm those actions first.
 Invitation claim and decline, joining by link, creating group join links, and recording
 a settlement with a person are also available to callers with `mcp:write`. Inspect the
@@ -37,6 +40,18 @@ Invitation and join-link tokens permit access and should be shared deliberately.
 Each call exchanges the authenticated user's access token for an API-audience
 token and calls the API using the shared generated client. The API resolves the
 user and enforces its own role and group authorization.
+
+Every expense and repayment records who entered it and how: `Manual`, `Bank`,
+`Receipt` or `Mcp`. The API marks a transaction `Mcp` when the request's token
+has the exchange client as its `azp` claim, which Keycloak sets on every token it
+exchanges for the MCP server. This holds even when the agent filed a bank row or
+a receipt; the link to the row is still kept. The API reads the client ID from
+`Mcp__ExchangeClientId`, which Aspire passes to it from the same parameter. Without
+it, nothing is marked `Mcp`. Transactions recorded before this change have their
+payer as the person who entered them, and a source taken from a linked bank row or
+inbox receipt (otherwise `Manual`). Reads return `enteredByUserId`,
+`enteredByUserName` and `source`, and `group_activity` filters on `enteredBy` and
+`source`.
 
 ## Configuration
 
