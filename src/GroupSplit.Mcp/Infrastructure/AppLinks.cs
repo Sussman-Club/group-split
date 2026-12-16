@@ -11,7 +11,19 @@ using ModelContextProtocol.Server;
 /// </summary>
 public static class AppLinks
 {
-    private enum Kind { Expense, Group, ReceiptInbox, BankRow, JoinLink, GuestLink, SettlementRequest, StaffTicket, StaffUser, StaffMerchant }
+    private enum Kind
+    {
+        Expense,
+        Group,
+        ReceiptInbox,
+        BankRow,
+        JoinLink,
+        GuestLink,
+        SettlementRequest,
+        StaffTicket,
+        StaffUser,
+        StaffMerchant
+    }
 
     private static readonly Dictionary<string, Kind> Tools = new()
     {
