@@ -356,7 +356,7 @@ own merchant, so its history counts too. Member names are not sent.
 
 When at least three of those earlier filings are available and at least 80% of them went to
 one destination still on offer, that destination is the suggestion and the model is not
-asked, with the share as its confidence. Seven Domino's orders all filed as `Home · Even`
+asked, with the share as its confidence. Seven pizza orders all filed under one category
 settle the eighth; the model, with no dining category to choose, used to abstain.
 
 After the categories come the split rules a shared group wrote for itself, labelled

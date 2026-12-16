@@ -69,8 +69,8 @@ public sealed class FilingSuggester(
 
     /// <summary>
     /// How many earlier filings of a merchant, and what share of them in one place, settle
-    /// where the next one goes without asking the model. Seven Domino's orders all filed as
-    /// Home · Even need no classifier, and one that hesitated over a pizza against a list of
+    /// where the next one goes without asking the model. Seven pizza orders all filed under
+    /// one category need no classifier, and one that hesitated over a pizza against a list of
     /// groceries and gas used to leave the row with nothing suggested at all.
     /// </summary>
     private const int SettledByHistoryMinimum = 3;
