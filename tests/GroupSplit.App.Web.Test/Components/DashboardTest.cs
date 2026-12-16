@@ -69,9 +69,9 @@ public class DashboardTest : ComponentTest
             .Setup(client => client.GetTransactionSharesSummaryAsync(
                 It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<bool?>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DateTimeOffset? from, DateTimeOffset? _, Guid? _, Guid? _, string _, bool? _,
-                string _, bool? _, CancellationToken _) =>
+                string _, bool? _, Guid? _, CancellationToken _) =>
                 from == thisMonth
                     ? new ExpenseShareSummaryResponse(9, 120m, 40m, 31m)
                     : new ExpenseShareSummaryResponse(14, 80m, 30m, 20m));
@@ -143,7 +143,7 @@ public class DashboardTest : ComponentTest
             .Setup(client => client.GetTransactionSharesSummaryAsync(
                 It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<bool?>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(Refusals.Of(500, "INTERNAL"));
 
     private void ShownOnce(string context) =>
@@ -223,7 +223,7 @@ public class DashboardTest : ComponentTest
         _users.Verify(client => client.GetCurrentUserActivityAsync(1, 6, It.IsAny<CancellationToken>()), Times.Once);
         _client.Verify(client => client.GetTransactionSharesSummaryAsync(
             It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), null, null, null, false, null, null,
-            It.IsAny<CancellationToken>()), Times.Exactly(2));
+            null, It.IsAny<CancellationToken>()), Times.Exactly(2));
 
         var month = page.Find(".gs-stat");
         Assert.Equal("$40.00", Text(month.QuerySelector(".gs-stat-value")!));
@@ -320,7 +320,7 @@ public class DashboardTest : ComponentTest
         _client.Verify(client => client.GetTransactionSharesSummaryAsync(
             It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
             It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<bool?>(),
-            It.IsAny<CancellationToken>()), Times.Exactly(4));
+            It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
     }
 
     /// <summary>
