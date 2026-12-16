@@ -3,6 +3,7 @@ using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking;
+using GroupSplit.API.Services.Banking.Suggestions;
 using GroupSplit.API.Services.RecurringExpenses;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
@@ -35,6 +36,7 @@ public static class TransactionApi
             group.MapBankMatches();
             group.MapCreate();
             group.MapPreviewSplits();
+            group.MapSuggestFiling();
             group.MapPreviewUpdatedSplits();
             group.MapUpdate();
             group.MapSetDivisionSource();
@@ -353,6 +355,24 @@ public static class TransactionApi
                 .ProducesProblem(StatusCodes.Status404NotFound)
                 .ProducesProblem(StatusCodes.Status409Conflict)
                 .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        }
+
+        /// <summary>
+        /// Where an expense being typed by hand probably goes, from its name and note: the
+        /// suggestion a receipt gets from <c>/receipts/suggest-filing</c>, for the dialog to
+        /// offer. Writes nothing; no answer is a null body.
+        /// </summary>
+        private RouteHandlerBuilder MapSuggestFiling()
+        {
+            return group.MapPost("suggest-filing", async (
+                    SuggestExpenseFilingRequest request,
+                    IFilingSuggester suggester,
+                    CancellationToken ct) =>
+                    Results.Ok(await suggester.SuggestExpense(request, ct)))
+                .WithName("SuggestExpenseFiling")
+                .Produces<FilingDestinationSuggestion>()
+                .ProducesValidationProblem()
+                .RateLimitedAs(ApiRateLimitPolicies.Suggestions);
         }
 
         /// <summary>
