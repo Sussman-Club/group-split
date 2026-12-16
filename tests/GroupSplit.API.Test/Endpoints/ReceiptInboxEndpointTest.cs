@@ -85,7 +85,9 @@ public class ReceiptInboxEndpointTest
         var ignored = Guid.NewGuid();
         var foreign = Guid.NewGuid();
         var draft = new SaveReceiptInboxRequest { Receipt = new SaveReceiptRequest { MerchantName = "Store", Total = 1, Subtotal = 1, Items = [new ReceiptItemInput { Name = "Item", UnitPrice = 1, TotalPrice = 1 }] } };
-        (await host.Client.PutAsJsonAsync($"/receipts/inbox/{own}", draft, Json)).EnsureSuccessStatusCode();
+        var store = (await (await host.Client.PostAsJsonAsync("/merchants", new CreateMerchantRequest { Name = "Store" }, Json))
+            .Content.ReadFromJsonAsync<MerchantResponse>(Json))!.Id;
+        (await host.Client.PutAsJsonAsync($"/receipts/inbox/{own}", draft with { UpdateMerchant = true, MerchantId = store }, Json)).EnsureSuccessStatusCode();
         (await host.Client.PutAsJsonAsync($"/receipts/inbox/{ignored}", draft, Json)).EnsureSuccessStatusCode();
         (await host.Client.PostAsync($"/receipts/inbox/{ignored}/ignore", null)).EnsureSuccessStatusCode();
         using var other = host.ClientForAnotherUser();
@@ -93,6 +95,8 @@ public class ReceiptInboxEndpointTest
         var response = await host.Client.PostAsJsonAsync("/receipts/inbox/suggestions", new ReceiptInboxSuggestionsRequest { ReceiptIds = [own, ignored, foreign] }, Json);
         response.EnsureSuccessStatusCode();
         Assert.Equal(own, Assert.Single(asked!).Row.Id);
+        // The receipt's merchant goes with it, so its earlier filings count as evidence.
+        Assert.Equal(store, asked![0].Row.MerchantId);
         Assert.Equal(own, Assert.Single((await response.Content.ReadFromJsonAsync<List<ReceiptInboxSuggestion>>(Json))!).ReceiptId);
         Assert.False((await host.Client.PostAsJsonAsync("/receipts/inbox/suggestions", new ReceiptInboxSuggestionsRequest { ReceiptIds = Enumerable.Range(0, 51).Select(_ => Guid.NewGuid()).ToArray() }, Json)).IsSuccessStatusCode);
     }

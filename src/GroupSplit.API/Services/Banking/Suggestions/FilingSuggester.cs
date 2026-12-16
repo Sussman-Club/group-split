@@ -67,6 +67,16 @@ public sealed class FilingSuggester(
     /// <summary>One more than this is the most options a question may have.</summary>
     private const int MaxDestinations = 254;
 
+    /// <summary>
+    /// How many earlier filings of a merchant, and what share of them in one place, settle
+    /// where the next one goes without asking the model. Seven Domino's orders all filed as
+    /// Home · Even need no classifier, and one that hesitated over a pizza against a list of
+    /// groceries and gas used to leave the row with nothing suggested at all.
+    /// </summary>
+    private const int SettledByHistoryMinimum = 3;
+
+    private const double SettledByHistoryShare = 0.8;
+
     private static readonly HybridCacheEntryOptions CacheOptions = new()
     {
         Expiration = TimeSpan.FromDays(7),
@@ -212,6 +222,11 @@ public sealed class FilingSuggester(
             return null;
         }
 
+        if (SettledByHistory(earlier, fitting) is { } settled)
+        {
+            return settled;
+        }
+
         var labelled = Label(fitting);
 
         var choices = labelled.ToDictionary(pair => pair.Key, pair => pair.Value.Description);
@@ -245,6 +260,40 @@ public sealed class FilingSuggester(
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// The destination most of this merchant's earlier filings went to, when enough of them
+    /// agree and it is still one the row can be filed under; null when history does not settle it.
+    /// </summary>
+    private static FilingDestinationSuggestion? SettledByHistory(
+        IReadOnlyList<Destination> earlier, IReadOnlyList<Destination> fitting)
+    {
+        if (earlier.Count < SettledByHistoryMinimum)
+        {
+            return null;
+        }
+
+        var (usual, times) = earlier
+            .GroupBy(filed => filed)
+            .Select(same => (Destination: same.Key, Times: same.Count()))
+            .MaxBy(same => same.Times);
+        var share = (double)times / earlier.Count;
+
+        if (share < SettledByHistoryShare || !fitting.Contains(usual))
+        {
+            return null;
+        }
+
+        return new FilingDestinationSuggestion(
+            usual.GroupId,
+            usual.GroupName,
+            usual.IsPersonal,
+            usual.CategoryId,
+            usual.CategoryName,
+            share,
+            usual.SplitRuleId,
+            usual.SplitRuleName);
     }
 
     /// <summary>Calls the classifier. A failure is not a cacheable abstention.</summary>
@@ -486,9 +535,15 @@ public sealed class FilingSuggester(
     }
 
     /// <summary>
-    /// What the caller's earlier charges from each of these merchants became, newest first,
-    /// counting only the ones that landed somewhere still on offer.
+    /// What earlier expenses at each of these merchants became, newest first, counting only
+    /// the ones that landed somewhere still on offer.
     /// </summary>
+    /// <remarks>
+    /// Whoever paid them: in a shared group the other members' filings say just as much
+    /// about where a merchant goes, and the caller can read every one of them. Only expenses
+    /// in the caller's own groups count, and what reaches the model is destination names and
+    /// counts, not who paid.
+    /// </remarks>
     private async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Destination>>> HistoryAsync(
         IEnumerable<FilingInput> rows,
         IReadOnlyList<Destination> destinations,
@@ -502,10 +557,10 @@ public sealed class FilingSuggester(
             return new Dictionary<Guid, IReadOnlyList<Destination>>();
         }
 
-        var me = userContext.User.Id;
+        var mine = destinations.Select(destination => destination.GroupId).Distinct().ToList();
 
         var filed = await dbContext.Set<Expense>()
-            .Where(expense => expense.UserId == me
+            .Where(expense => mine.Contains(expense.GroupId)
                               && expense.MerchantId != null
                               && merchants.Contains(expense.MerchantId.Value)
                               && (expense.CategoryId != null || expense.SplitRuleVersionId != null))

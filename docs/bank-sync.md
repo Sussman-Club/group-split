@@ -348,9 +348,16 @@ A waiting row can carry a suggested group and category (#437). The suggester is
 which asks a Microsoft-Decision-1 deployment one multiple-choice question per row. The options
 are every unarchived category in the caller's groups whose currency takes the row's (Personal
 takes any), labelled `Group · Category`, plus `cannot tell`. The model judges the merchant, the
-bank's description and categories, the amount and date, the account, what the caller's last
-ten charges from the same merchant were filed under, and the receipt's merchant and item
-names when the client sends them. Member names are not sent.
+bank's description and categories, the amount and date, the account, what the last ten
+expenses at the same merchant in the caller's groups were filed under (whoever paid them: in
+a shared group the other members' filings say as much about a merchant), and the receipt's
+merchant and item names when the client sends them. A receipt in the receipt inbox brings its
+own merchant, so its history counts too. Member names are not sent.
+
+When at least three of those earlier filings are available and at least 80% of them went to
+one destination still on offer, that destination is the suggestion and the model is not
+asked, with the share as its confidence. Seven Domino's orders all filed as `Home · Even`
+settle the eighth; the model, with no dining category to choose, used to abstain.
 
 After the categories come the split rules a shared group wrote for itself, labelled
 `Group · rule Name`, for an expense no category fits but one of the group's rules does (a gym
@@ -362,7 +369,7 @@ per-member ones are named after members. A rule answer comes back with `splitRul
 empty, and filing sends `SplitRuleId` without a `CategoryId`. Earlier charges filed by a rule
 alone count as history for that rule.
 
-It answers with one option and a confidence. The answer is dropped when it is `cannot tell`,
+Otherwise it answers with one option and a confidence. The answer is dropped when it is `cannot tell`,
 when the confidence is under 0.6, or when it is not one of the options sent. A failed or slow
 call (10 seconds) is dropped too, so the inbox looks as it did before suggestions existed.
 
