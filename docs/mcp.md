@@ -130,7 +130,7 @@ Never paste a bearer token into a chat.
 ## Status
 
 This is experimental. `python tests/mcp_keycloak_exchange.py` tests Keycloak
-26.6 with synthetic accounts in an isolated disposable container, including
+26.8 with synthetic accounts in an isolated disposable container, including
 identity, API audience, staff role, and invalid-exchange rejection. Authenticated
 tool calls have also been tested with locally signed tokens and a simulated API.
 The production OAuth flow has also been validated for an existing deployment. Confirm

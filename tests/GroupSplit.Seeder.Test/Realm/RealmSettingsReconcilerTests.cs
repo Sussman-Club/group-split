@@ -677,7 +677,26 @@ public sealed class RealmSettingsReconcilerTests
         Assert.False(client["implicitFlowEnabled"]!.GetValue<bool>());
         Assert.Equal(DeletionSecret, admin.Secrets[DeletionClient]);
         Assert.Equal(["manage-users"], admin.ServiceAccountRoles[DeletionClient]);
+        Assert.Contains("kc-admin-api", admin.DefaultClientScopes[DeletionClient]);
         Assert.Equal([$"create client {DeletionClient}", "grant manage-users"], admin.Writes);
+    }
+
+    /// <summary>
+    /// Production's realm, imported before the file named any scope for the client: it has
+    /// Keycloak's defaults, and since 26.8.2 a token from them gets 401 from the Admin API.
+    /// </summary>
+    [Fact]
+    public async Task A_deletion_client_without_the_admin_api_scope_is_given_it_and_keeps_its_others()
+    {
+        var admin = new StubRealmAdmin(Imported());
+        string[] keycloakDefaults = ["service_account", "web-origins", "acr", "profile", "roles", "basic", "email"];
+        admin.DefaultClientScopes[DeletionClient] = [.. keycloakDefaults];
+
+        await Reconcile(admin);
+        await Reconcile(admin);
+
+        Assert.Equal([.. keycloakDefaults, "kc-admin-api"], admin.DefaultClientScopes[DeletionClient]);
+        Assert.Equal(["default scope kc-admin-api"], admin.Writes);
     }
 
     /// <summary>
@@ -790,6 +809,9 @@ public sealed class RealmSettingsReconcilerTests
                     ServiceAccountRoles[clientId] = KeycloakRealmDefinition
                         .ServiceAccountRoles(realm, clientId).ToList();
                 }
+
+                // An import links exactly the scopes the file lists.
+                DefaultClientScopes[clientId] = ScopesOf(copy);
             }
 
             foreach (var provider in realm["identityProviders"]?.AsArray().OfType<JsonObject>() ?? [])
@@ -1027,6 +1049,11 @@ public sealed class RealmSettingsReconcilerTests
                 ServiceAccountRoles[clientId] = [];
             }
 
+            // Creating one through the Admin API links service_account as well, as Keycloak does.
+            DefaultClientScopes[clientId] = copy["serviceAccountsEnabled"]?.GetValue<bool>() == true
+                ? ["service_account", .. ScopesOf(copy)]
+                : ScopesOf(copy);
+
             Writes.Add($"create client {clientId}");
             return Task.CompletedTask;
         }
@@ -1102,6 +1129,24 @@ public sealed class RealmSettingsReconcilerTests
         {
             ServiceAccountRoles[ClientIdOf(id)].RemoveAll(roles.Contains);
             Writes.AddRange(roles.Select(role => $"revoke {role}"));
+            return Task.CompletedTask;
+        }
+
+        public Dictionary<string, List<string>> DefaultClientScopes { get; } = [];
+
+        private static List<string> ScopesOf(JsonObject client) =>
+            client["defaultClientScopes"]?.AsArray().Select(scope => scope!.GetValue<string>()).ToList() ?? [];
+
+        public Task<IReadOnlyList<string>> GetDefaultClientScopesAsync(string id, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>([.. DefaultClientScopes[ClientIdOf(id)]]);
+
+        public Task AddDefaultClientScopeAsync(string id, string scope, CancellationToken ct = default)
+        {
+            var scopes = DefaultClientScopes[ClientIdOf(id)];
+            Assert.DoesNotContain(scope, scopes);
+
+            scopes.Add(scope);
+            Writes.Add($"default scope {scope}");
             return Task.CompletedTask;
         }
 

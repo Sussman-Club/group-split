@@ -1,6 +1,6 @@
 """Exercise the MCP token-exchange configuration against an isolated Keycloak.
 
-Requires Docker and the local quay.io/keycloak/keycloak:26.6 image. All users,
+Requires Docker and the local quay.io/keycloak/keycloak:26.8 image. All users,
 credentials and data below are synthetic. No existing container is modified.
 """
 import base64
@@ -14,7 +14,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-IMAGE = "quay.io/keycloak/keycloak:26.6"
+IMAGE = "quay.io/keycloak/keycloak:26.8"
 RESOURCE = "https://mcp.example.test/mcp"
 SECRET = "synthetic-test-secret"
 NAME = "groupsplit-mcp-test-" + uuid.uuid4().hex[:12]
