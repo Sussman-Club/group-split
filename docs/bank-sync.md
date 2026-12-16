@@ -375,6 +375,13 @@ the row with the suggested group and category in one press, so the category's no
 applies exactly as it would from the dialog. Add to group remains beside it and opens the dialog
 with the same values preselected.
 
+An expense typed in by hand gets the same question (#548). Once the name ("What was it?") or the
+note has rested for 600 ms and no category is chosen, the expense dialog posts the name, note,
+amount, currency and the group (if one is open or picked) to `POST /transactions/suggest-filing`.
+The name stands where a bank row has its description; there is no receipt, date or merchant
+history. The answer is offered on the "Use suggested" button and never filled in, and choosing
+a category stops the asking.
+
 Groups and categories may carry a short optional description. It is shown to Decision-1 with
 the option when present; a blank description leaves the option wording unchanged. Suggestions
 are cached in Redis for seven days. The cache key hashes the row, offered destinations (including
