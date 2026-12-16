@@ -11,7 +11,9 @@ deleted, and transactions can be deleted. Deletion tools are marked destructive 
 should only be called after the user confirms. Other tools inspect groups, expenses, receipts,
 accounts, invitations, and join links. Additional tools support transaction editing,
 group membership, settlements, bank connections, support reports and staff operations.
-Staff operations are subject to the API's staff role checks. MCP clients handle authentication and their own local files.
+Staff tools are listed and callable only when the MCP access token carries the `groupsplit-staff`
+realm role, so the MCP client's `roles` scope must put realm roles in the token; the API checks the
+role again. MCP clients handle authentication and their own local files.
 When the API refuses a call with a 4xx status, the tool result is an error carrying the status and
 the API's problem document, so the client sees the same `code` as the web app (see [errors.md](errors.md)).
 A 5xx still reaches the client as the SDK's generic error; the detail is in the server log.
