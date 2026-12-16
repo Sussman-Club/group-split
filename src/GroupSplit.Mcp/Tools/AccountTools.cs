@@ -16,8 +16,9 @@ public sealed class AccountTools
     public static Task<UserPositionResponse> UserPosition(UsersClient client, CancellationToken ct = default) =>
         client.GetCurrentUserPositionAsync(ct);
 
-    [McpServerTool(Name = "user_activity", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your recent activity across groups, 100 per page.")]
-    public static Task<PagedResponseOfUserActivityResponse> UserActivity(UsersClient client, int page = 1, CancellationToken ct = default) => client.GetCurrentUserActivityAsync(Math.Max(1, page), 100, ct);
+    [McpServerTool(Name = "user_activity", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your recent activity across groups, newest first, 100 per page, optionally within a date range, one group, or one kind (Expense or Transfer).")]
+    public static Task<PagedResponseOfUserActivityResponse> UserActivity(UsersClient client, int page = 1, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? groupId = null, ActivityKind? kind = null, CancellationToken ct = default) =>
+        client.GetCurrentUserActivityAsync(Math.Max(1, page), 100, from, to, groupId, (int?)kind, ct);
 
     [Authorize(Policy = "mcp:write")]
     [McpServerTool(Name = "set_user_language", ReadOnly = false, Destructive = false, Idempotent = true), Description("Set the signed-in user's language preference.")]
