@@ -267,6 +267,18 @@ public sealed class InboxService(
 
         var expense = await Mine(request.TransactionId, ct);
 
+        // Paying for it is not enough: linking writes the shop and the bank row onto an
+        // expense every member of its group sees, and somebody who left that group may
+        // read what they paid there but no longer change it.
+        var stillIn = await dbContext.Entry(userContext.User).Collection(user => user.Groups).Query()
+            .AnyAsync(group => group.Id == expense.GroupId, ct);
+
+        if (!stillIn)
+        {
+            throw new ConflictException(ErrorCodes.TransactionGroupLeft,
+                "You are no longer in this expense's group, so it cannot be changed.");
+        }
+
         if (expense.BankTransactionId is not null
             && await DuplicateMatcher.Holding(dbContext, expense.BankTransactionId).AnyAsync(ct))
         {

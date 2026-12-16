@@ -373,6 +373,42 @@ public class DuplicateExpenseTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     // ---- setup ---------------------------------------------------------------------------
 
     /// <summary>An expense the caller paid, on a day, with no bank row behind it.</summary>
+    /// <summary>
+    /// Somebody who left a group can still read what they paid there, but linking writes the
+    /// bank row and its shop onto an expense the rest of the group sees, so it is refused
+    /// the way editing it is.
+    /// </summary>
+    [Fact]
+    public async Task An_expense_in_a_group_I_left_cannot_take_a_bank_row()
+    {
+        var groups = GetService<IGroupService>();
+        var group = await groups.CreateGroup(new CreateGroupRequest { Name = "Flat" }, Ct);
+        var other = await CreateNewUser();
+        await JoinGroup(group.Id, other);
+
+        var shared = await GetService<ITransactionService>().Create(new CreateTransactionRequest
+        {
+            Name = "Dinner",
+            Amount = 40m,
+            DateTime = Dinner.ToDateTime(new TimeOnly(20, 30), DateTimeKind.Utc),
+            GroupId = group.Id
+        }, Ct);
+        await GetService<ISettlementService>().Settle(group.Id, new SettleRequest { UserId = other.Id, Amount = 20m }, Ct);
+        await groups.Leave(group.Id, Ct);
+
+        var row = await Row(40m, on: Dinner);
+
+        var refusal = await Assert.ThrowsAsync<ConflictException>(() =>
+            Inbox.Link(row.Id, new LinkBankTransactionRequest { TransactionId = shared.Id }, Ct));
+
+        Assert.Equal(ErrorCodes.TransactionGroupLeft, refusal.Code);
+
+        DbContext.ChangeTracker.Clear();
+        Assert.Null((await DbContext.Set<Expense>().SingleAsync(expense => expense.Id == shared.Id, Ct)).BankTransactionId);
+        Assert.NotEqual(BankTransactionStatus.Filed,
+            (await DbContext.Set<BankTransaction>().SingleAsync(candidate => candidate.Id == row.Id, Ct)).Status);
+    }
+
     private Task<Expense> Expense(string name, decimal amount, DateOnly on) =>
         GetService<ITransactionService>().Create(new CreateTransactionRequest
         {

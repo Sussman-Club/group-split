@@ -164,6 +164,13 @@ public class SettlementService(
         // Everybody in the group is locked, not only the caller: the other end of each
         // repayment settling up at the same moment would otherwise read the same balance
         // and pay the same debt from their side.
+        // Somebody outside the group is turned away before any of its members' accounts is
+        // locked, or anybody could hold up a stranger's writes by naming their group.
+        if (!await (await groups.GetGroupById(groupId, cancellationToken)).AnyAsync(cancellationToken))
+        {
+            throw new NotFoundException(ErrorCodes.GroupNotFound, "Group was not found.");
+        }
+
         var everybody = await participants.IdsOf(groupId, cancellationToken);
         await using var lease = await accountData.Acquire(userContext.User.Id, everybody, cancellationToken);
 

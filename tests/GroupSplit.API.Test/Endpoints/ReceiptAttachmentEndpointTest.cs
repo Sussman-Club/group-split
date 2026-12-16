@@ -167,6 +167,52 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
             expenseId, attachment.Id, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// Every route that serves or changes a receipt file, asked by somebody with no claim
+    /// on it. Each is a 404, and none of them touches storage.
+    /// </summary>
+    /// <remarks>
+    /// Transcribing is not asked here: this host mocks the transcription service, and the
+    /// real one reads the file through the same download that is refused below.
+    /// </remarks>
+    [Fact]
+    public async Task A_stranger_can_neither_read_nor_change_another_persons_receipt_files()
+    {
+        var expenseId = await CreateExpense();
+        var upload = await Client.PostAsync(
+            $"/transactions/{expenseId}/receipt-attachments", FileContent("dinner.jpg", "image/jpeg"), Ct);
+        upload.EnsureSuccessStatusCode();
+        var attachment = (await upload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
+
+        var draftId = Guid.NewGuid();
+        var draftUpload = await Client.PostAsync(
+            $"/receipts/inbox/{draftId}/files", FileContent("bill.pdf", "application/pdf"), Ct);
+        draftUpload.EnsureSuccessStatusCode();
+        var draftFile = (await draftUpload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
+
+        _storage.Invocations.Clear();
+        using var other = _host.ClientForAnotherUser();
+
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"/transactions/{expenseId}/receipt-attachments", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"/transactions/{expenseId}/receipt-attachments/{attachment.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.DeleteAsync($"/transactions/{expenseId}/receipt-attachments/{attachment.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"/transactions/{expenseId}/receipt", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"/receipts/inbox/{draftId}/files/{draftFile.Id}", Ct)).StatusCode);
+
+        Assert.Empty(_storage.Invocations);
+
+        // And the owner still has both, so the refusals above were not a broken route.
+        Assert.Equal(HttpStatusCode.OK,
+            (await Client.GetAsync($"/transactions/{expenseId}/receipt-attachments/{attachment.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await Client.GetAsync($"/receipts/inbox/{draftId}/files/{draftFile.Id}", Ct)).StatusCode);
+    }
+
     [Fact]
     public async Task Bank_row_receipt_attachment_routes_are_removed()
     {
