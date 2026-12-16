@@ -141,7 +141,8 @@ public class SettlementService(
     AppDbContext context,
     TimeProvider clock,
     PushNotificationQueue notifications,
-    IAccountDataGuard accountData) : ISettlementService
+    IAccountDataGuard accountData,
+    IEntryChannel entryChannel) : ISettlementService
 {
     private async Task NotifySettlements(CancellationToken ct)
     {
@@ -200,7 +201,8 @@ public class SettlementService(
         foreach (var payment in payments)
         {
             context.Add(group.SettlementBetween(members[payment.FromUserId], members[payment.ToUserId],
-                payment.Amount, date, description, cutoff?.Through));
+                payment.Amount, date, userContext.User, entryChannel.SourceFor(TransactionSource.Manual),
+                description, cutoff?.Through));
         }
 
         // One save. Half a settling-up would leave somebody looking at a balance that had
@@ -311,7 +313,8 @@ public class SettlementService(
 
         await RefuseRepeat(from.Id, to.Id, amount, when, note, coversThrough, group.Id, cancellationToken);
 
-        context.Add(group.SettlementBetween(from, to, amount, when, note, coversThrough));
+        context.Add(group.SettlementBetween(from, to, amount, when,
+            userContext.User, entryChannel.SourceFor(TransactionSource.Manual), note, coversThrough));
 
         await SettlementRequestResolution.ResolveMatching(context, clock, from.Id, to.Id,
             [new GroupDebt(groupId, group.Name, amount)], cancellationToken);
@@ -456,7 +459,7 @@ public class SettlementService(
         foreach (var allocation in allocations)
         {
             context.Add(groups[allocation.GroupId].SettlementBetween(from, to, allocation.Amount, date,
-                description, cutoff?.Through));
+                caller, entryChannel.SourceFor(TransactionSource.Manual), description, cutoff?.Through));
         }
 
         // One save for the whole payment. Two groups disagreeing about whether a single
