@@ -270,9 +270,14 @@ public class McpHttpTests
         Assert.Equal(1, transport.ExchangeCount);
         Assert.Equal(3, transport.ApiCalls.Count);
 
+        // Another user's token is exchanged for its own API token, and alice's cached one
+        // is still hers afterwards: no call goes out with the other person's token.
         using var bobs = await CallTool(client, bob, "list_groups");
         Assert.Equal(2, transport.ExchangeCount);
         Assert.Equal(bob, transport.SubjectToken);
+        using var alicesAgain = await CallTool(client, alice, "list_groups");
+        Assert.Equal(2, transport.ExchangeCount);
+        Assert.Equal(["api-user-token", "api-user-token", "api-user-token", "api-user-token-2", "api-user-token"], transport.ApiBearers);
     }
 
     /// <summary>
@@ -372,6 +377,7 @@ public class McpHttpTests
         public string? ApiBearer { get; private set; }
         public string ApiPath { get; private set; } = "";
         public List<string> ApiCalls { get; } = [];
+        public List<string?> ApiBearers { get; } = [];
         public HttpMethod? ApiMethod { get; private set; }
         public string ApiBody { get; private set; } = "";
         public bool RefuseApi { get; set; }
@@ -387,9 +393,13 @@ public class McpHttpTests
                     owner.SubjectToken = pairs["subject_token"];
                     Assert.Equal("api", pairs["audience"]);
                     Assert.Equal("exchange-client", pairs["client_id"]);
-                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"access_token\":\"api-user-token\",\"token_type\":\"Bearer\",\"expires_in\":300}", Encoding.UTF8, "application/json") };
+                    // Each exchange answers with a token of its own, so a call that went out
+                    // with somebody else's shows up as the wrong one.
+                    var apiToken = owner.ExchangeCount == 1 ? "api-user-token" : $"api-user-token-{owner.ExchangeCount}";
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"access_token\":\"" + apiToken + "\",\"token_type\":\"Bearer\",\"expires_in\":300}", Encoding.UTF8, "application/json") };
                 }
                 owner.ApiBearer = request.Headers.Authorization?.Parameter;
+                owner.ApiBearers.Add(owner.ApiBearer);
                 owner.ApiPath = request.RequestUri!.PathAndQuery;
                 owner.ApiCalls.Add(owner.ApiPath);
                 owner.ApiMethod = request.Method;
