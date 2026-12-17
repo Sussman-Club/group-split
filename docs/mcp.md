@@ -148,9 +148,15 @@ may redirect to. In the `group-split` realm, open Clients, Client registration,
 Anonymous access policies, Trusted Hosts, and set:
 
 - Trusted Hosts: `chatgpt.com`, `claude.ai`, `claude.com`, `127.0.0.1` and
-  `localhost`. ChatGPT on the web redirects to `chatgpt.com` and Claude to
-  `claude.ai`, which Anthropic says may move to `claude.com`; the ChatGPT
-  desktop app and Claude Code redirect to a port on the person's own computer.
+  `localhost`. ChatGPT on the web redirects to
+  `https://chatgpt.com/connector_platform_oauth_redirect`, and Claude on the
+  web, desktop and mobile to `https://claude.ai/api/mcp/auth_callback`.
+  Anthropic documents only the `claude.ai` callback; `claude.com` is there
+  because some providers list a Claude callback on it too. The ChatGPT desktop
+  app registers `http://127.0.0.1/callback` without a port and signs in on a
+  port that changes each time; Claude Code redirects to
+  `http://localhost:<port>/callback`. Keycloak ignores the port of a loopback
+  redirect registered without one, and still matches the host and path.
 - Host Sending Client Registration Request Must Match: off. The desktop app
   registers from the person's own address, which no list could hold.
 - Client URIs Must Match: on, so that a registration redirecting anywhere else
@@ -162,7 +168,8 @@ realm's default and optional client scopes, and refuse registration once the
 realm holds 200 clients. A registration that asks for the `openid` scope is
 refused, because `openid` is not a client scope in Keycloak. Each connector or
 desktop app that signs in registers a client of its own, with a generated
-client ID and the name the app gave it; deleting the unused ones frees room.
+client ID and the name the app gave it, and Claude registers a new one on every
+fresh connection; deleting the unused ones frees room.
 
 Anybody can register a client this way, but only one that redirects to ChatGPT,
 Claude or the computer signing in, and whoever signs in sees its name and
