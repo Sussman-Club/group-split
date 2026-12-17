@@ -334,6 +334,46 @@ public class McpHttpTests
         }
     }
 
+    /// <summary>
+    /// A refusal the API declares, such as a 422 from saving a receipt, came back as "refused
+    /// the call (HTTP 422):" and nothing else (#586). The generated client reads a declared
+    /// status into a problem object and leaves the raw text empty, and only the text was
+    /// passed on.
+    /// </summary>
+    [Fact]
+    public async Task A_declared_refusal_reaches_the_assistant_with_its_code_and_figures()
+    {
+        using var rsa = RSA.Create(2048);
+        var key = new RsaSecurityKey(rsa) { KeyId = "test" };
+        var transport = new FakeTransport();
+        await using var factory = CreateFactory(key, transport);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(TestResource) });
+        var token = Token(key, TestResource, "mcp:read mcp:write");
+        const string id = "00000000-0000-0000-0000-000000000001";
+        const string save = "{\"expenseId\":\"" + id + "\",\"receipt\":{\"items\":[]}}";
+
+        transport.Refusal = (HttpStatusCode.UnprocessableEntity,
+            "{\"title\":\"Unprocessable Entity\",\"status\":422,\"detail\":\"The bill total must equal the expense amount.\",\"code\":\"" +
+            GroupSplit.Shared.Errors.ErrorCodes.ReceiptDoesNotAddUp + "\",\"total\":10.50,\"amount\":12.50,\"difference\":2.00}");
+        using var declared = await CallTool(client, token, "save_receipt", save);
+        var body = await declared.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("\"isError\":true", body);
+        Assert.Contains("HTTP 422", body);
+        Assert.Contains(GroupSplit.Shared.Errors.ErrorCodes.ReceiptDoesNotAddUp, body);
+        Assert.Contains("The bill total must equal the expense amount.", body);
+        Assert.Contains("difference", body);
+        Assert.Contains("2.00", body);
+
+        // A status the API does not declare still passes on the body as it came.
+        transport.Refusal = (HttpStatusCode.Gone, "{\"code\":\"gone_for_good\"}");
+        using var undeclared = await CallTool(client, token, "save_receipt", save);
+        var undeclaredBody = await undeclared.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("HTTP 410", undeclaredBody);
+        Assert.Contains("gone_for_good", undeclaredBody);
+    }
+
     private static async Task<HttpResponseMessage> CallTool(HttpClient client, string token, string name, string arguments = "{}")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
@@ -393,6 +433,7 @@ public class McpHttpTests
         public HttpMethod? ApiMethod { get; private set; }
         public string ApiBody { get; private set; } = "";
         public bool RefuseApi { get; set; }
+        public (HttpStatusCode Status, string Problem)? Refusal { get; set; }
         public sealed class Handler(FakeTransport owner, string name) : HttpMessageHandler
         {
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -417,6 +458,10 @@ public class McpHttpTests
                 owner.ApiMethod = request.Method;
                 owner.ApiBody = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
                 var filing = owner.ApiPath.EndsWith("/file", StringComparison.Ordinal);
+                if (owner.Refusal is { } refusal)
+                {
+                    return new HttpResponseMessage(refusal.Status) { Content = new StringContent(refusal.Problem, Encoding.UTF8, "application/problem+json") };
+                }
                 if (!owner.RefuseApi && owner.ApiPath.StartsWith("/support-reports", StringComparison.Ordinal))
                 {
                     return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
