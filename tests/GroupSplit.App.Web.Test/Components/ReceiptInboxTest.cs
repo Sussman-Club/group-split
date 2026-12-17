@@ -354,14 +354,50 @@ public class ReceiptInboxTest : ComponentTest
     {
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        client.Setup(x => x.ListIgnoredReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([
-            new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Market", PurchaseDate = new DateOnly(2026, 2, 15), Items = [new ReceiptItemInput { Name = "Milk" }] }, []),
-            new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Shop", PurchaseDate = new DateOnly(2026, 1, 15), Items = [new ReceiptItemInput { Name = "Milk" }] }, [])]);
+        // The server narrows the ignored list; the page passes on what the address asks for.
+        client.Setup(x => x.PageReceiptInboxAsync(ReceiptInboxListStatus.Ignored, "milk", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 28), 1, 25, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Page(1, new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Market", PurchaseDate = new DateOnly(2026, 2, 15), Items = [new ReceiptItemInput { Name = "Milk" }] }, [])));
         Services.AddSingleton(client.Object);
         Services.GetRequiredService<NavigationManager>().NavigateTo("/inbox/receipts?status=ignored&q=milk&from=2026-02-01&to=2026-02-28");
         var page = Render<ReceiptInbox>();
-        page.WaitForAssertion(() => { Assert.Contains("Market", page.Markup); Assert.DoesNotContain("Shop", page.Markup); });
-        client.Verify(x => x.ListIgnoredReceiptInboxAsync(It.IsAny<CancellationToken>()), Times.Once);
+        page.WaitForAssertion(() => Assert.Contains("Market", page.Markup));
+        client.Verify(x => x.PageReceiptInboxAsync(It.IsAny<ReceiptInboxListStatus>(), It.IsAny<string>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    private static PagedResponseOfReceiptInboxResponse Page(int total, params ReceiptInboxResponse[] rows) => new(rows, 1, 25, total);
+
+    private static ReceiptInboxResponse Added(int day) => new(Guid.NewGuid(), Guid.NewGuid(), "USD",
+        new SaveReceiptRequest { MerchantName = $"Store {day}", PurchaseDate = new DateOnly(2026, 1, day) }, []);
+
+    /// <summary>
+    /// The added list came back whole, every expense with a receipt ever, to show twenty-five
+    /// of them (#593). It comes a page at a time now, and a search is the server's to run.
+    /// </summary>
+    [Fact]
+    public void Added_receipts_come_a_page_at_a_time_and_are_searched_on_the_server()
+    {
+        var first = Enumerable.Range(1, 25).Select(Added).ToArray();
+        var second = Enumerable.Range(26, 5).Select(Added).ToArray();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.PageReceiptInboxAsync(ReceiptInboxListStatus.Added, null!, null, null, 1, 25, It.IsAny<CancellationToken>())).ReturnsAsync(Page(30, first));
+        client.Setup(x => x.PageReceiptInboxAsync(ReceiptInboxListStatus.Added, null!, null, null, 2, 25, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResponseOfReceiptInboxResponse(second, 2, 25, 30));
+        client.Setup(x => x.PageReceiptInboxAsync(ReceiptInboxListStatus.Added, "coffee", null, null, 1, 25, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Page(1, Added(30) with { Receipt = new SaveReceiptRequest { MerchantName = "Coffee bar", PurchaseDate = new DateOnly(2026, 1, 30) } }));
+        Services.AddSingleton(client.Object);
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/inbox/receipts?status=added");
+
+        var page = Render<ReceiptInbox>();
+
+        page.WaitForAssertion(() => Assert.Contains("Show more (25 of 30)", page.Markup));
+        page.FindAll("button").Single(b => b.TextContent.Contains("Show more")).Click();
+        page.WaitForAssertion(() => Assert.Contains("Store 29", page.Markup));
+        Assert.DoesNotContain("Show more", page.Markup);
+
+        page.Find("input[aria-label='Search merchants or items']").Input("coffee");
+        page.WaitForAssertion(() => Assert.Contains("Coffee bar", page.Markup), TimeSpan.FromSeconds(2));
+        Assert.DoesNotContain("Store 1<", page.Markup);
+        client.Verify(x => x.ListAddedReceiptInboxAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
     [Fact]
     public void Ignored_filter_shows_restore_and_refreshes_after_restoring()
@@ -369,7 +405,8 @@ public class ReceiptInboxTest : ComponentTest
         var receipt = new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest { MerchantName = "Store" }, []);
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        client.SetupSequence(x => x.ListIgnoredReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([receipt]).ReturnsAsync([]);
+        client.SetupSequence(x => x.PageReceiptInboxAsync(ReceiptInboxListStatus.Ignored, It.IsAny<string>(), null, null, 1, 25, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Page(1, receipt)).ReturnsAsync(Page(0));
         client.Setup(x => x.RestoreInboxReceiptAsync(receipt.Id, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         Services.AddSingleton(client.Object);
         var page = Render<ReceiptInbox>();

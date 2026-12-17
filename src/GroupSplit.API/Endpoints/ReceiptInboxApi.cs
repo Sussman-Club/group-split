@@ -78,11 +78,18 @@ public static class ReceiptInboxApi
         group.MapPost("/inbox/matches", async (ReceiptInboxMatchesRequest request, ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.Matches(request, ct)))
             .WithName("MatchReceiptInboxRows").Produces<IReadOnlyList<ReceiptInboxMatches>>().ProducesValidationProblem();
 
+        // One page, searched and dated here (#593). The whole lists below stay for app
+        // versions already installed; nothing new should read them.
+        group.MapGet("/inbox/pages", async (ReceiptInboxListStatus status, string? search, DateOnly? from, DateOnly? to,
+                [AsParameters] PageRequest page, ReceiptInboxService service, CancellationToken ct) =>
+                Results.Ok(await service.Page(status, search, from, to, page, ct)))
+            .WithName("PageReceiptInbox").Produces<PagedResponse<ReceiptInboxResponse>>().ProducesValidationProblem();
+
         group.MapGet("/inbox/added", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.ListAdded(ct)))
-            .WithName("ListAddedReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();
+            .WithName("ListAddedReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>().Deprecated();
 
         group.MapGet("/inbox/ignored", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.ListIgnored(ct)))
-            .WithName("ListIgnoredReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();
+            .WithName("ListIgnoredReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>().Deprecated();
 
         group.MapPost("/inbox/suggestions", async (ReceiptInboxSuggestionsRequest request, ReceiptInboxService service, IFilingSuggester suggester, CancellationToken ct) => Results.Ok(await service.Suggest(request, suggester, ct)))
             .WithName("SuggestReceiptInboxFilings").Produces<IReadOnlyList<ReceiptInboxSuggestion>>().ProducesValidationProblem()
