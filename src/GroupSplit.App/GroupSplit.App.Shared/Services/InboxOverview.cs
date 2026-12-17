@@ -25,7 +25,8 @@ public sealed class InboxOverview(IReceiptsClient receipts, IInboxStateService b
     public async Task Refresh()
     {
         await bank.EnsureLoadedAsync();
-        await errors.TryAsync(async () => ReceiptCount = (await receipts.ListReceiptInboxAsync()).Count, "Could not load receipt count.");
+        // A count, not the list: the badge sits on every page and only shows how many.
+        await errors.TryAsync(async () => ReceiptCount = await receipts.CountReceiptInboxAsync(), "Could not load receipt count.");
         Notify();
     }
     public void SetReceiptCount(int count)

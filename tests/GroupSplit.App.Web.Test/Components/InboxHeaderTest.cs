@@ -19,12 +19,7 @@ public class InboxHeaderTest : ComponentTest
         bank.SetupGet(x => x.NewCount).Returns(5);
         Services.AddSingleton(bank.Object);
         var receipts = new Mock<IReceiptsClient>();
-        receipts.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new[]
-        {
-            new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new(), []),
-            new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new(), []),
-            new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new(), [])
-        });
+        receipts.Setup(x => x.CountReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(3);
         Services.AddSingleton(receipts.Object);
         var header = Render<InboxHeader>();
         var badge = Render<InboxHeader>(p => p.Add(x => x.BadgeOnly, true));
@@ -37,6 +32,43 @@ public class InboxHeaderTest : ComponentTest
         header.WaitForAssertion(() => Assert.Contains("7 purchases waiting", header.Markup));
         Assert.Equal("7", badge.Find(".gs-nav-badge").TextContent);
     }
+    /// <summary>
+    /// The badge is on every page and downloaded the whole receipt inbox, lines and files
+    /// included, to show its length (#593). It asks for the number alone now.
+    /// </summary>
+    [Fact]
+    public void The_badge_asks_for_a_count_not_the_receipts()
+    {
+        var receipts = new Mock<IReceiptsClient>();
+        receipts.Setup(x => x.CountReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(4);
+        Services.AddSingleton(receipts.Object);
+
+        var badge = Render<InboxHeader>(p => p.Add(x => x.BadgeOnly, true));
+
+        badge.WaitForAssertion(() => Assert.Equal("4", badge.Find(".gs-nav-badge").TextContent));
+        receipts.Verify(x => x.CountReceiptInboxAsync(It.IsAny<CancellationToken>()), Times.Once);
+        receipts.Verify(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// The prerender's counts are thrown away when the page goes live, which reads them
+    /// again (#593), so the prerender does not read them.
+    /// </summary>
+    [Fact]
+    public void A_prerender_reads_no_counts()
+    {
+        var bank = new Mock<IInboxStateService>();
+        Services.AddSingleton(bank.Object);
+        var receipts = new Mock<IReceiptsClient>();
+        Services.AddSingleton(receipts.Object);
+        RenderAsPrerender();
+
+        Render<InboxHeader>(p => p.Add(x => x.BadgeOnly, true));
+
+        Assert.Empty(receipts.Invocations);
+        bank.Verify(x => x.EnsureLoadedAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public void Overview_links_both_queues_and_shows_waiting_counts()
     {

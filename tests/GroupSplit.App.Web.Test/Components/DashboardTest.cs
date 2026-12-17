@@ -113,6 +113,44 @@ public class DashboardTest : ComponentTest
         Assert.Single(page.FindAll("a[href='/groups']"));
     }
 
+    /// <summary>
+    /// The home page read everything during the prerender and again once live, since
+    /// nothing here is carried across (#593). The prerender shows the skeleton instead.
+    /// </summary>
+    [Fact]
+    public void A_prerender_reads_nothing_and_shows_the_skeleton()
+    {
+        RenderAsPrerender();
+
+        var page = Open();
+
+        Assert.Single(page.FindAll("[role='status'][aria-busy='true']"));
+        Assert.Empty(_groups.Invocations);
+        Assert.Empty(_users.Invocations);
+        Assert.Empty(_client.Invocations);
+    }
+
+    /// <summary>
+    /// The five reads went out one after another, so the page waited for the sum of them
+    /// (#593). They go out together now: all five are asked while the first is unanswered.
+    /// </summary>
+    [Fact]
+    public void The_reads_go_out_together()
+    {
+        var position = new TaskCompletionSource<UserPositionResponse>();
+        _users.Setup(client => client.GetCurrentUserPositionAsync(It.IsAny<CancellationToken>())).Returns(position.Task);
+
+        var page = Open();
+
+        _groups.Verify(client => client.GetGroupsAsync(1, 4, false, It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(client => client.GetCurrentUserActivityAsync(It.IsAny<int?>(), It.IsAny<int?>(),
+            It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<int?>(),
+            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(2, _client.Invocations.Count);
+        position.SetResult(_position!);
+        page.WaitForAssertion(() => Assert.Contains("Groceries", page.Markup));
+    }
+
     [Fact]
     public void Pending_groups_do_not_render_zero_balances_or_empty_content()
     {

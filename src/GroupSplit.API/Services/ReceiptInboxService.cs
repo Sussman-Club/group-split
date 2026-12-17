@@ -340,9 +340,36 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         await db.SaveChangesAsync(ct);
         await files.DeleteAsync(keys, "Could not delete private receipt source.", ct);
     }
-    public async Task<IReadOnlyList<ReceiptExpenseCandidate>> Matches(Guid id, CancellationToken ct)
+    /// <summary>How many receipts wait in the inbox: the navigation badge, without the receipts.</summary>
+    public Task<int> CountWaiting(CancellationToken ct) => Owned().CountAsync(r => r.ExpenseId == null && !r.IsIgnored, ct);
+
+    public async Task<IReadOnlyList<ReceiptExpenseCandidate>> Matches(Guid id, CancellationToken ct) => await Candidates(await Find(id, ct), ct);
+
+    /// <summary>
+    /// The possible expenses of several receipts in one request, so the inbox list asks once
+    /// instead of once per row. Receipts that are not the caller's are left out.
+    /// </summary>
+    public async Task<IReadOnlyList<ReceiptInboxMatches>> Matches(ReceiptInboxMatchesRequest request, CancellationToken ct)
     {
-        var r = await Find(id, ct);
+        if (request.ReceiptIds is null || request.ReceiptIds.Count is 0 or > ReceiptInboxMatchesRequest.MaxRows)
+        {
+            throw new ValidationException(ErrorCodes.ReceiptInvalid, "Choose between 1 and 50 receipts.");
+        }
+
+        var ids = request.ReceiptIds.Distinct().ToArray();
+        var receipts = await Owned().AsNoTracking().Where(r => ids.Contains(r.Id)).ToListAsync(ct);
+        var matches = new List<ReceiptInboxMatches>(receipts.Count);
+        foreach (var receipt in receipts)
+        {
+            matches.Add(new ReceiptInboxMatches(receipt.Id, await Candidates(receipt, ct)));
+        }
+
+        return matches;
+    }
+
+    private async Task<IReadOnlyList<ReceiptExpenseCandidate>> Candidates(Receipt r, CancellationToken ct)
+    {
+        var id = r.Id;
         if (r.PurchaseDate is not { } day || r.Total == 0)
         {
             return [];
