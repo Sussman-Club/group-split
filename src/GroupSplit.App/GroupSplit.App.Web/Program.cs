@@ -62,6 +62,10 @@ builder.Services.AddRazorComponents()
     // read was read again by the interactive side on every page, for the nav badge.
     .RegisterPersistentService<SettleTracker>(RenderMode.InteractiveAuto)
     .RegisterPersistentService<UserTracker>(RenderMode.InteractiveAuto)
+    // The home page's reads and the inbox badge's counts, so the live page shows what the
+    // prerender read instead of reading it again (#593).
+    .RegisterPersistentService<DashboardTracker>(RenderMode.InteractiveAuto)
+    .RegisterPersistentService<InboxCountsTracker>(RenderMode.InteractiveAuto)
     .AddRenderModeComponents();
 
 builder.Services.AddMudServices();

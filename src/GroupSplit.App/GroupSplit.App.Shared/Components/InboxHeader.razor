@@ -23,8 +23,9 @@ else
 @code {
     [Parameter] public bool BadgeOnly { get; set; }
     [Parameter] public RenderFragment? HeaderActions { get; set; }
-    // Not during a prerender: its counts are thrown away and read again once the page is live (#593).
-    protected override async Task OnInitializedAsync() { Overview.Changed += Refresh; if (RendererInfo.IsInteractive) await Overview.EnsureLoaded(); }
+    // The prerender reads the counts and they are carried into the live page, which does not
+    // read them again (#593).
+    protected override async Task OnInitializedAsync() { Overview.Changed += Refresh; await Overview.EnsureLoaded(); }
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
     // After the first interactive render, never during a prerender, whose scope is thrown
     // away as soon as the markup is written.
