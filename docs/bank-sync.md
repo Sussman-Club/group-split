@@ -354,10 +354,14 @@ a shared group the other members' filings say as much about a merchant), and the
 merchant and item names when the client sends them. A receipt in the receipt inbox brings its
 own merchant, so its history counts too. Member names are not sent.
 
-When at least three of those earlier filings are available and at least 80% of them went to
-one destination still on offer, that destination is the suggestion and the model is not
-asked, with the share as its confidence. Seven pizza orders all filed under one category
-settle the eighth; the model, with no dining category to choose, used to abstain.
+The instructions make that history the strongest evidence: when most of a merchant's earlier
+expenses went to one destination, the model is told it is the household's habit and to choose
+it even if the destination's name does not describe the purchase, since some categories are
+catch-alls named after how they divide ("Even"). It departs from a consistent history only
+when the receipt or the bank's details clearly show a different kind of purchase, and answers
+`cannot tell` only when neither history nor the purchase points anywhere. Before this, seven
+pizza orders filed under one category did not stop it abstaining on the eighth, because no
+category was named for dining.
 
 After the categories come the split rules a shared group wrote for itself, labelled
 `Group · rule Name`, for an expense no category fits but one of the group's rules does (a gym
@@ -369,7 +373,7 @@ per-member ones are named after members. A rule answer comes back with `splitRul
 empty, and filing sends `SplitRuleId` without a `CategoryId`. Earlier charges filed by a rule
 alone count as history for that rule.
 
-Otherwise it answers with one option and a confidence. The answer is dropped when it is `cannot tell`,
+It answers with one option and a confidence. The answer is dropped when it is `cannot tell`,
 when the confidence is under 0.6, or when it is not one of the options sent. A failed or slow
 call (10 seconds) is dropped too, so the inbox looks as it did before suggestions existed.
 

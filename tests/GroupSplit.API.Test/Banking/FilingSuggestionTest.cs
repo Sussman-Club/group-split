@@ -367,12 +367,13 @@ public class FilingSuggestionTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     }
 
     /// <summary>
-    /// When most of a merchant's earlier filings went to one place, that is the suggestion,
-    /// without asking the model: it used to abstain on a pizza with no dining category on
-    /// offer, though every earlier order had been filed the same way.
+    /// A merchant's history goes to the model, counted, and the model is told that a
+    /// consistent history is the household's habit for that merchant, to follow even when
+    /// no destination's name describes the purchase. It used to abstain on a pizza with no
+    /// dining category on offer though every earlier order had been filed the same way.
     /// </summary>
     [Fact]
-    public async Task A_merchant_whose_earlier_filings_agree_is_suggested_without_asking_the_model()
+    public async Task A_merchants_consistent_history_is_given_to_the_model_as_its_strongest_evidence()
     {
         var (group, groceries) = await Home();
         var lidl = await Merchant("Lidl");
@@ -383,14 +384,14 @@ public class FilingSuggestionTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         }
 
         var row = await Row(30m, merchant: lidl);
-        _model.Answer(FilingSuggester.CannotTell, 0.9);
+        _model.Answer("Home · Groceries", 0.9);
 
         var suggestion = Assert.Single(await Suggest(row));
 
-        Assert.Equal(group.Id, suggestion.GroupId);
         Assert.Equal(groceries, suggestion.CategoryId);
-        Assert.Equal(1.0, suggestion.Confidence);
-        Assert.Empty(_model.Asked);
+        var asked = Assert.Single(_model.Asked);
+        Assert.Contains("Home · Groceries: 3 of the last 3", asked.State);
+        Assert.Contains("habit for the merchant", asked.Instructions);
     }
 
     [Fact]
