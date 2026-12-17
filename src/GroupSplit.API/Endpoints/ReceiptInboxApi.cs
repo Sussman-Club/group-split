@@ -72,6 +72,12 @@ public static class ReceiptInboxApi
         group.MapGet("/inbox", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.List(ct)))
             .WithName("ListReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();
 
+        group.MapGet("/inbox/count", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.CountWaiting(ct)))
+            .WithName("CountReceiptInbox").Produces<int>();
+
+        group.MapPost("/inbox/matches", async (ReceiptInboxMatchesRequest request, ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.Matches(request, ct)))
+            .WithName("MatchReceiptInboxRows").Produces<IReadOnlyList<ReceiptInboxMatches>>().ProducesValidationProblem();
+
         group.MapGet("/inbox/added", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.ListAdded(ct)))
             .WithName("ListAddedReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();
 

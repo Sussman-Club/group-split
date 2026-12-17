@@ -402,23 +402,62 @@ public class ReceiptInboxTest : ComponentTest
             PurchaseDate = new DateOnly(2026, 11, 4),
             Items = [new ReceiptItemInput { Name = "Milk" }]
         }, []);
-        var matches = new TaskCompletionSource<ICollection<ReceiptExpenseCandidate>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var matches = new TaskCompletionSource<ICollection<ReceiptInboxMatches>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var suggestions = new TaskCompletionSource<ICollection<ReceiptInboxSuggestion>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([receipt]);
-        client.Setup(x => x.MatchReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>())).Returns(matches.Task);
+        client.Setup(x => x.MatchReceiptInboxRowsAsync(It.IsAny<ReceiptInboxMatchesRequest>(), It.IsAny<CancellationToken>())).Returns(matches.Task);
         client.Setup(x => x.SuggestReceiptInboxFilingsAsync(It.IsAny<ReceiptInboxSuggestionsRequest>(), It.IsAny<CancellationToken>())).Returns(suggestions.Task);
         Services.AddSingleton(client.Object);
         var page = Render<ReceiptInbox>();
         page.WaitForAssertion(() => Assert.Contains("Shop", page.Markup));
         Assert.Contains("Checking for matches", page.Markup);
         Assert.DoesNotContain("Add to group", page.Markup);
-        matches.SetResult([new ReceiptExpenseCandidate(Guid.NewGuid(), "Groceries", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero))]);
+        matches.SetResult([new ReceiptInboxMatches(receipt.Id, [new ReceiptExpenseCandidate(Guid.NewGuid(), "Groceries", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero))])]);
         Assert.Contains("Checking for matches", page.Markup);
         suggestions.SetResult([]);
         page.WaitForAssertion(() => Assert.Contains("Groceries", page.Markup));
         Assert.DoesNotContain("Checking for matches", page.Markup);
         Assert.DoesNotContain("Add to group", page.Markup);
+    }
+
+    /// <summary>
+    /// Each waiting receipt asked for its matches on its own, so the requests grew with the
+    /// inbox (#593). Thirty rows are one request now.
+    /// </summary>
+    [Fact]
+    public void Matches_for_every_row_are_one_request()
+    {
+        var rows = Enumerable.Range(1, 30).Select(day => new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest
+        {
+            MerchantName = $"Shop {day}",
+            Total = day,
+            PurchaseDate = new DateOnly(2026, 11, day)
+        }, [])).ToArray();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(rows);
+        client.Setup(x => x.MatchReceiptInboxRowsAsync(It.IsAny<ReceiptInboxMatchesRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new ReceiptInboxMatches(rows[4].Id, [new ReceiptExpenseCandidate(Guid.NewGuid(), "Groceries", 5m, "USD", new DateTimeOffset(2026, 11, 5, 12, 0, 0, TimeSpan.Zero))])]);
+        Services.AddSingleton(client.Object);
+
+        var page = Render<ReceiptInbox>();
+
+        page.WaitForAssertion(() => Assert.Contains("Groceries", page.Markup));
+        client.Verify(x => x.MatchReceiptInboxRowsAsync(It.Is<ReceiptInboxMatchesRequest>(request => request.ReceiptIds.Count == 30), It.IsAny<CancellationToken>()), Times.Once);
+        client.Verify(x => x.MatchReceiptInboxAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>The prerender's rows would be read again once the page is live (#593).</summary>
+    [Fact]
+    public void A_prerender_reads_no_receipts()
+    {
+        var client = new Mock<IReceiptsClient>();
+        Services.AddSingleton(client.Object);
+        RenderAsPrerender();
+
+        Render<ReceiptInbox>();
+
+        Assert.Empty(client.Invocations);
     }
 
     [Fact]
@@ -432,8 +471,8 @@ public class ReceiptInboxTest : ComponentTest
         }, []);
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([receipt]);
-        client.Setup(x => x.MatchReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new ReceiptExpenseCandidate(Guid.NewGuid(), "Groceries", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero))]);
+        client.Setup(x => x.MatchReceiptInboxRowsAsync(It.IsAny<ReceiptInboxMatchesRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new ReceiptInboxMatches(receipt.Id, [new ReceiptExpenseCandidate(Guid.NewGuid(), "Groceries", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero))])]);
         Services.AddSingleton(client.Object);
 
         var page = Render<ReceiptInbox>();
@@ -456,8 +495,8 @@ public class ReceiptInboxTest : ComponentTest
         };
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([receipt]);
-        client.Setup(x => x.MatchReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new ReceiptExpenseCandidate(Guid.NewGuid(), "Painkillers", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero))]);
+        client.Setup(x => x.MatchReceiptInboxRowsAsync(It.IsAny<ReceiptInboxMatchesRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new ReceiptInboxMatches(receipt.Id, [new ReceiptExpenseCandidate(Guid.NewGuid(), "Painkillers", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero))])]);
         Services.AddSingleton(client.Object);
 
         var page = Render<ReceiptInbox>();
@@ -507,8 +546,8 @@ public class ReceiptInboxTest : ComponentTest
         }, []);
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([receipt]);
-        client.Setup(x => x.MatchReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new ReceiptExpenseCandidate(Guid.NewGuid(), "Groceries", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero), HasReceipt: true)]);
+        client.Setup(x => x.MatchReceiptInboxRowsAsync(It.IsAny<ReceiptInboxMatchesRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new ReceiptInboxMatches(receipt.Id, [new ReceiptExpenseCandidate(Guid.NewGuid(), "Groceries", 10m, "USD", new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero), HasReceipt: true)])]);
         Services.AddSingleton(client.Object);
         var page = Render<ReceiptInbox>();
 

@@ -19,8 +19,9 @@ public class ReceiptDialogOpeningTest : ComponentTest
         var pending = new TaskCompletionSource<ICollection<ReceiptExpenseCandidate>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var client = new Mock<IReceiptsClient>();
         client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([receipt]);
-        client.SetupSequence(x => x.MatchReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]).Returns(pending.Task);
+        // The list asks about every row at once; the dialog's own check is the pending one.
+        client.Setup(x => x.MatchReceiptInboxRowsAsync(It.IsAny<ReceiptInboxMatchesRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(x => x.MatchReceiptInboxAsync(receipt.Id, It.IsAny<CancellationToken>())).Returns(pending.Task);
         Services.AddSingleton(client.Object);
         var groups = new Mock<IGroupsClient>();
         groups.Setup(x => x.GetGroupsAsync(null, null, null, It.IsAny<CancellationToken>())).ReturnsAsync([]);

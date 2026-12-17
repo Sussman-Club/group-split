@@ -47,7 +47,7 @@ public class WaitingOnYouTest : ComponentTest
         Services.AddSingleton(_settling.Object);
         Services.AddSingleton(_inbox.Object);
         Services.AddSingleton(_invitations.Object);
-        _receipts.Setup(r => r.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<ReceiptInboxResponse>());
+        _receipts.Setup(r => r.CountReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(0);
         Services.AddSingleton(_receipts.Object);
     }
 
@@ -66,9 +66,9 @@ public class WaitingOnYouTest : ComponentTest
     public async Task Waiting_receipts_are_loaded_and_refresh_after_changes()
     {
         Opened();
-        _receipts.SetupSequence(r => r.ListReceiptInboxAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new ReceiptInboxResponse(Guid.NewGuid(), null, "USD", new SaveReceiptRequest(), [])])
-            .ReturnsAsync(Array.Empty<ReceiptInboxResponse>());
+        _receipts.SetupSequence(r => r.CountReceiptInboxAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1)
+            .ReturnsAsync(0);
         var strip = Render();
         strip.WaitForAssertion(() => Assert.Contains("1 receipt waiting", strip.Markup));
         await strip.InvokeAsync(() => Changes.NotifyReceiptsChangedAsync());

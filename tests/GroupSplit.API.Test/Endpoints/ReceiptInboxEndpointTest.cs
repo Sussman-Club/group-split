@@ -71,6 +71,76 @@ public class ReceiptInboxEndpointTest
         Assert.Equal(ids[1], Assert.Single(matches!).Id);
         Assert.NotNull(await host.Client.GetFromJsonAsync<ReceiptInboxResponse>($"/receipts/inbox/{id}", Json));
     }
+    /// <summary>
+    /// The inbox list asked for each row's matches on its own (#593). One request now
+    /// answers for every row asked about, the same as the one-row route does, and only for
+    /// the caller's receipts.
+    /// </summary>
+    [Fact]
+    public async Task Matches_for_several_receipts_come_back_in_one_request()
+    {
+        await using var host = await ApiEndpointHost.StartAsync();
+        var day = DateOnly.FromDateTime(DateTime.UtcNow);
+        SaveReceiptInboxRequest Draft(decimal total) => new()
+        {
+            Receipt = new SaveReceiptRequest
+            {
+                MerchantName = "Store",
+                PurchaseDate = day,
+                Total = total,
+                Subtotal = total,
+                Items = [new ReceiptItemInput { Name = "Item", UnitPrice = total, TotalPrice = total }]
+            }
+        };
+        var (twenty, thirty, unmatched, foreign) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        (await host.Client.PutAsJsonAsync($"/receipts/inbox/{twenty}", Draft(20), Json)).EnsureSuccessStatusCode();
+        (await host.Client.PutAsJsonAsync($"/receipts/inbox/{thirty}", Draft(30), Json)).EnsureSuccessStatusCode();
+        (await host.Client.PutAsJsonAsync($"/receipts/inbox/{unmatched}", Draft(99), Json)).EnsureSuccessStatusCode();
+        using var other = host.ClientForAnotherUser();
+        (await other.PutAsJsonAsync($"/receipts/inbox/{foreign}", Draft(20), Json)).EnsureSuccessStatusCode();
+        foreach (var amount in new[] { 20m, 30m })
+        {
+            (await host.Client.PostAsJsonAsync("/transactions", new CreateTransactionRequest { Name = $"Paid {amount}", Amount = amount, Currency = "USD", DateTime = DateTimeOffset.UtcNow }, Json)).EnsureSuccessStatusCode();
+        }
+
+        var response = await host.Client.PostAsJsonAsync("/receipts/inbox/matches", new ReceiptInboxMatchesRequest { ReceiptIds = [twenty, thirty, unmatched, foreign] }, Json);
+        response.EnsureSuccessStatusCode();
+        var rows = (await response.Content.ReadFromJsonAsync<List<ReceiptInboxMatches>>(Json))!.ToDictionary(row => row.ReceiptId);
+
+        Assert.Equal(new[] { twenty, thirty, unmatched }.Order(), rows.Keys.Order());
+        Assert.Equal("Paid 20", Assert.Single(rows[twenty].Candidates).Name);
+        Assert.Equal("Paid 30", Assert.Single(rows[thirty].Candidates).Name);
+        Assert.Empty(rows[unmatched].Candidates);
+        var one = await host.Client.GetFromJsonAsync<List<ReceiptExpenseCandidate>>($"/receipts/inbox/{twenty}/matches", Json);
+        Assert.Equal(one!.Select(match => match.Id), rows[twenty].Candidates.Select(match => match.Id));
+        Assert.False((await host.Client.PostAsJsonAsync("/receipts/inbox/matches", new ReceiptInboxMatchesRequest { ReceiptIds = Enumerable.Range(0, 51).Select(_ => Guid.NewGuid()).ToArray() }, Json)).IsSuccessStatusCode);
+    }
+
+    /// <summary>
+    /// The navigation badge downloaded the whole inbox, with every line and file, to show its
+    /// length (#593). The count route answers with the number alone.
+    /// </summary>
+    [Fact]
+    public async Task The_inbox_count_is_the_waiting_receipts_alone()
+    {
+        await using var host = await ApiEndpointHost.StartAsync();
+        var draft = new SaveReceiptInboxRequest { Receipt = new SaveReceiptRequest { MerchantName = "Store", Total = 1, Subtotal = 1, Items = [new ReceiptItemInput { Name = "Item", UnitPrice = 1, TotalPrice = 1 }] } };
+        var (first, second, ignored) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        foreach (var id in new[] { first, second, ignored })
+        {
+            (await host.Client.PutAsJsonAsync($"/receipts/inbox/{id}", draft, Json)).EnsureSuccessStatusCode();
+        }
+        (await host.Client.PostAsync($"/receipts/inbox/{ignored}/ignore", null)).EnsureSuccessStatusCode();
+        using var other = host.ClientForAnotherUser();
+        (await other.PutAsJsonAsync($"/receipts/inbox/{Guid.NewGuid()}", draft, Json)).EnsureSuccessStatusCode();
+
+        var body = await host.Client.GetStringAsync("/receipts/inbox/count");
+
+        Assert.Equal("2", body);
+        Assert.Equal((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox", Json))!.Count, int.Parse(body));
+        Assert.Equal("1", await other.GetStringAsync("/receipts/inbox/count"));
+    }
+
     [Fact]
     public async Task Suggestions_are_batched_only_for_owned_waiting_receipts()
     {

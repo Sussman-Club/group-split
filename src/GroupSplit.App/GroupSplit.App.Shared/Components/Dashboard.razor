@@ -252,6 +252,9 @@
     private async Task InitializeAsync()
     {
         _initializing = true;
+        // Nothing here is carried from the prerender into the live page, so a prerender read
+        // is a second read of everything (#593). The skeleton shows until the page is live.
+        if (!RendererInfo.IsInteractive) return;
         try
         {
             await ReadAsync();
@@ -273,22 +276,23 @@
         UserPositionResponse? position = null;
         ICollection<GroupResponse>? homeGroups = null;
 
-        var positionLoaded = await Errors.TryAsync(async () =>
-                position = await UsersClient.GetCurrentUserPositionAsync(),
-            Loc["Could not load your balances."].Value);
-        var groupsLoaded = await Errors.TryAsync(async () =>
-                homeGroups = await GroupsClient.GetGroupsAsync(page: 1, pageSize: 4, archived: false),
-            Loc["Could not load your groups."].Value);
-
-        var activityLoaded = await Errors.TryAsync(async () =>
-                activity = await UsersClient.GetCurrentUserActivityAsync(page: 1, pageSize: RecentCount),
-            Loc["Could not load your recent activity."].Value);
-
-        var monthsLoaded = await Errors.TryAsync(async () =>
-        {
-            thisMonth = await ReadMonthAsync(DateFilterPreset.ThisMonth);
-            lastMonth = await ReadMonthAsync(DateFilterPreset.LastMonth);
-        }, Loc["Could not load this month's total."].Value);
+        // Independent reads, so asked for together rather than one after another (#593).
+        var loads = await Task.WhenAll(
+            Errors.TryAsync(async () =>
+                    position = await UsersClient.GetCurrentUserPositionAsync(),
+                Loc["Could not load your balances."].Value),
+            Errors.TryAsync(async () =>
+                    homeGroups = await GroupsClient.GetGroupsAsync(page: 1, pageSize: 4, archived: false),
+                Loc["Could not load your groups."].Value),
+            Errors.TryAsync(async () =>
+                    activity = await UsersClient.GetCurrentUserActivityAsync(page: 1, pageSize: RecentCount),
+                Loc["Could not load your recent activity."].Value),
+            Errors.TryAsync(async () =>
+            {
+                var months = await Task.WhenAll(ReadMonthAsync(DateFilterPreset.ThisMonth), ReadMonthAsync(DateFilterPreset.LastMonth));
+                (thisMonth, lastMonth) = (months[0], months[1]);
+            }, Loc["Could not load this month's total."].Value));
+        var (positionLoaded, groupsLoaded, activityLoaded, monthsLoaded) = (loads[0], loads[1], loads[2], loads[3]);
 
         // A newer read is on its way; its answer is the one to show.
         if (version != _version)

@@ -402,6 +402,9 @@ else if (_rows is not null)
     private async Task Load()
     {
         _loading = true;
+        // A prerender's rows are thrown away and read again once the page is live (#593);
+        // the skeleton shows until then.
+        if (!RendererInfo.IsInteractive) return;
         _suggestionLoad?.Cancel();
         _suggestionLoad?.Dispose();
         _suggestionLoad = new CancellationTokenSource();
@@ -446,27 +449,26 @@ else if (_rows is not null)
     {
         try
         {
-            foreach (var batch in rows.Where(row => row.Receipt.PurchaseDate.HasValue && row.Receipt.Total != 0).Chunk(4))
+            // One request per fifty rows rather than one per row (#593).
+            foreach (var batch in rows.Where(row => row.Receipt.PurchaseDate.HasValue && row.Receipt.Total != 0).Chunk(ReceiptInboxMatchesRequest.MaxRows))
             {
-                var results = await Task.WhenAll(batch.Select(async row =>
+                ICollection<ReceiptInboxMatches> results;
+                try
                 {
-                    try
-                    {
-                        var day = row.Receipt.PurchaseDate!.Value.DayNumber;
-                        var matches = await Client.MatchReceiptInboxAsync(row.Id, ct);
-                        var match = matches.OrderBy(match =>
-                            Math.Abs(DateOnly.FromDateTime(match.DateTime.UtcDateTime).DayNumber - day)).FirstOrDefault();
-                        return (row.Id, Match: match);
-                    }
-                    catch (Exception exception) when (ApiErrors.IsApiFailure(exception)) { return (row.Id, Match: (ReceiptExpenseCandidate?)null); }
-                }));
+                    results = await Client.MatchReceiptInboxRowsAsync(new ReceiptInboxMatchesRequest { ReceiptIds = batch.Select(row => row.Id).ToArray() }, ct);
+                }
+                catch (Exception exception) when (ApiErrors.IsApiFailure(exception)) { continue; }
                 if (ct.IsCancellationRequested) return;
+                var days = batch.ToDictionary(row => row.Id, row => row.Receipt.PurchaseDate!.Value.DayNumber);
                 await InvokeAsync(() =>
                 {
                     if (ct.IsCancellationRequested) return;
-                    foreach (var (id, match) in results)
+                    foreach (var result in results)
                     {
-                        if (match is not null) _expenseMatches[id] = match;
+                        if (!days.TryGetValue(result.ReceiptId, out var day)) continue;
+                        var match = result.Candidates.OrderBy(match =>
+                            Math.Abs(DateOnly.FromDateTime(match.DateTime.UtcDateTime).DayNumber - day)).FirstOrDefault();
+                        if (match is not null) _expenseMatches[result.ReceiptId] = match;
                     }
                 });
             }
