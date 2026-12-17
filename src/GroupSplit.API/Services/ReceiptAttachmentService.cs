@@ -47,7 +47,7 @@ public sealed class ReceiptAttachmentService(
     ILogger<ReceiptAttachmentService> logger,
     TimeProvider clock) : IReceiptAttachmentService
 {
-    private const long MaximumLength = 10 * 1024 * 1024;
+    internal const long MaximumLength = 10 * 1024 * 1024;
 
     public async Task<IReadOnlyList<ReceiptAttachmentResponse>> List(Guid expenseId, CancellationToken ct = default)
     {
@@ -336,17 +336,39 @@ public sealed class ReceiptAttachmentService(
         new(attachment.Id, attachment.ExpenseId, null, attachment.ReceiptId, attachment.FileName,
             attachment.ContentType, attachment.Length, attachment.UploadedAt);
 
-    private static string Validate(IFormFile file)
+    /// <summary>
+    /// The receipt file's type, or a refusal when it is too big, badly named, or not what
+    /// its name says. Checked before anything is stored or sent to be transcribed.
+    /// </summary>
+    internal static string Validate(IFormFile file)
     {
         var contentType = ReceiptFileTypes.Resolve(file.FileName, file.ContentType);
         if (file.Length is <= 0 or > MaximumLength
             || file.FileName.Length > 256
-            || contentType is null)
+            || contentType is null
+            || !StartsAs(file, contentType))
         {
             throw new ValidationException(ErrorCodes.ReceiptAttachmentInvalid,
                 "Choose a JPG, PNG, WebP, or PDF file no larger than 10 MB.");
         }
         return contentType;
+    }
+
+    /// <remarks>
+    /// The extension and the declared type are only what the sender says. A program renamed
+    /// to <c>.pdf</c> passed both, and was kept in storage and sent to the model.
+    /// <para>
+    /// Read synchronously because the form is already buffered in full by the time a file
+    /// reaches an endpoint, so this reads memory or the server's own temporary file.
+    /// </para>
+    /// </remarks>
+    private static bool StartsAs(IFormFile file, string contentType)
+    {
+        using var stream = file.OpenReadStream();
+        Span<byte> head = stackalloc byte[ReceiptFileTypes.SignatureLength];
+        var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+
+        return ReceiptFileTypes.Matches(contentType, head[..read]);
     }
 
     private async Task<ReceiptAttachment> FindAttachment(Guid expenseId, Guid attachmentId, CancellationToken ct) =>

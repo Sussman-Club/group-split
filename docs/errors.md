@@ -164,7 +164,7 @@ no `errors` member; the code is the whole message.
 | `SPLIT_ON_A_PERSONAL_EXPENSE` | Shares were stated on an expense in the payer's personal group. There is nobody to divide it with. |
 | `GROUP_INVITATION_NO_NAME` | An invitation was asked for with nothing to make it out to. A name is the whole of what a group knows about somebody who has not joined (it is what every listing shows them as), so there is no sensible row to write without one. |
 | `RECEIPT_INVALID` | The bill could not describe a receipt at all: no lines, a line with a negative price or no name, a line id that is repeated or belongs to another bill, or a line naming a rule that is itemised, unknown, or another group's. Distinct from `RECEIPT_DOES_NOT_ADD_UP`, which is a well-formed bill whose figures disagree. Carries `receiptItemId` where one line is at fault. |
-| `RECEIPT_ATTACHMENT_INVALID` | The upload is empty, larger than 10 MB, or does not use one of the supported JPG, PNG, WebP, or PDF file types. |
+| `RECEIPT_ATTACHMENT_INVALID` | The upload is empty, larger than 10 MB, does not use one of the supported JPG, PNG, WebP, or PDF file types, or its first bytes are not those of the type its name and declared type say. |
 
 ### Unprocessable (422)
 
@@ -188,7 +188,7 @@ succeeds once the wait is over. The `Retry-After` header carries the same number
 
 | Code | When | Extra members |
 | --- | --- | --- |
-| `RATE_LIMITED` | Too many requests of one kind in the window. The kinds, and their defaults per hour: **transcription** (30): `POST /receipts/transcribe`, both attachment `/transcribe` routes and `POST /receipts/inbox/import`; **bank** (30): `POST /bank-connections/link-token`, `POST /bank-connections`, and a connection's `/refresh` and `/sync`; **invitations** (60): adding guests, issuing a guest's link, `POST /groups/{id}/invitations`, `POST /groups/{id}/join-links`, and claiming, declining or accepting one. Each is configurable under `RateLimits:<Kind>:PermitLimit` and `RateLimits:<Kind>:Window`. | `retryAfter`: whole seconds to wait. |
+| `RATE_LIMITED` | Too many requests of one kind in the window. The kinds, and their defaults per hour: **transcription** (500): `POST /receipts/transcribe`, both attachment `/transcribe` routes and `POST /receipts/inbox/import`; **suggestions** (1000): `POST /receipts/inbox/suggestions`, `POST /receipts/suggest-filing` and `POST /transactions/suggest-filing`; **receiptUploads** (500): `POST /transactions/{id}/receipt-attachments` and `POST /receipts/inbox/{id}/files`; **supportReports** (20): `POST /support-reports`; **bank** (30): `POST /bank-connections/link-token`, `POST /bank-connections`, and a connection's `/refresh` and `/sync`; **invitations** (60): adding guests, issuing a guest's link, `POST /groups/{id}/invitations`, `POST /groups/{id}/join-links`, and claiming, declining or accepting one. Each is configurable under `RateLimits:<Kind>:PermitLimit` and `RateLimits:<Kind>:Window`. | `retryAfter`: whole seconds to wait. |
 
 ### Bad gateway (502)
 

@@ -3,7 +3,9 @@ using System.Text;
 using GroupSplit.API.Errors;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.ReceiptTranscription;
+using GroupSplit.API.Test.Base;
 using GroupSplit.Shared;
+using GroupSplit.Shared.Errors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,7 +32,7 @@ public class ReceiptTranscriptionServiceTest
     {
         var provider = new StubProvider(new TranscribedReceipt(1m, 0m, 0m, 1m,
             [new TranscribedReceiptItem("Item", 1m, 1m, 1m, 0m)]));
-        await using var content = new MemoryStream([1, 2, 3]);
+        await using var content = new MemoryStream(ReceiptFileBytes.Named(name, 1, 2, 3));
         var file = new FormFile(content, 0, content.Length, "receipt", name)
         {
             Headers = new HeaderDictionary(),
@@ -63,6 +65,35 @@ public class ReceiptTranscriptionServiceTest
         Assert.Null(provider.Document);
     }
 
+    /// <summary>
+    /// A file whose name and declared type are a receipt's but whose bytes are something
+    /// else is refused before the provider sees it.
+    /// </summary>
+    [Theory]
+    [InlineData("receipt.pdf", "application/pdf", new byte[] { 0x4D, 0x5A, 0x90, 0x00 })]
+    [InlineData("receipt.png", "image/png", new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 })]
+    [InlineData("receipt.jpg", "image/jpeg", new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D })]
+    [InlineData("receipt.webp", "image/webp", new byte[] { 0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45 })]
+    [InlineData("receipt.jpg", "image/jpeg", new byte[] { 0xFF, 0xD8 })]
+    public async Task A_file_that_is_not_what_its_name_says_is_refused_before_the_provider(
+        string name, string type, byte[] bytes)
+    {
+        var provider = new StubProvider(new TranscribedReceipt(0m, 0m, 0m, 0m, []));
+        await using var content = new MemoryStream(bytes);
+        var file = new FormFile(content, 0, content.Length, "receipt", name)
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = type
+        };
+
+        var refusal = await Assert.ThrowsAsync<ValidationException>(() =>
+            new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider)
+                .Transcribe(file, TestContext.Current.CancellationToken));
+
+        Assert.Equal(ErrorCodes.ReceiptAttachmentInvalid, refusal.Code);
+        Assert.Null(provider.Document);
+    }
+
     [Fact]
     public async Task A_scan_with_rates_but_no_item_taxes_returns_calculated_taxes_before_review()
     {
@@ -70,7 +101,7 @@ public class ReceiptTranscriptionServiceTest
             [new TranscribedReceiptItem("Milk", 4m, 1m, 4m, 0m) { TaxRate = 7.5m },
                 new TranscribedReceiptItem("Bread", 3m, 1m, 3m, 0m) { TaxRate = 7.5m },
                 new TranscribedReceiptItem("Apples", 3m, 1m, 3m, 0m) { TaxRate = 7.5m }]));
-        await using var content = new MemoryStream([1]);
+        await using var content = new MemoryStream(ReceiptFileBytes.Named("receipt.jpg", 1));
         var file = new FormFile(content, 0, content.Length, "receipt", "receipt.jpg")
         {
             Headers = new HeaderDictionary(),
@@ -144,7 +175,7 @@ public class ReceiptTranscriptionServiceTest
     {
         var provider = new StubProvider(new TranscribedReceipt(18m, 1.5m, 3m, 22.5m,
             [new TranscribedReceiptItem("Pizza, large", 18m, 1m, 18m, 1.5m)]));
-        await using var content = new MemoryStream([1, 2, 3]);
+        await using var content = new MemoryStream(ReceiptFileBytes.Named("dinner.jpg", 1, 2, 3));
         var file = new FormFile(content, 0, content.Length, "receipt", "dinner.jpg")
         {
             Headers = new HeaderDictionary(),
@@ -160,7 +191,7 @@ public class ReceiptTranscriptionServiceTest
         Assert.NotEqual(Guid.Empty, provider.Document!.AttachmentId);
         Assert.Equal("dinner.jpg", provider.Document.FileName);
         Assert.Equal("image/jpeg", provider.Document.ContentType);
-        Assert.Equal([1, 2, 3], provider.Document.Content);
+        Assert.Equal(ReceiptFileBytes.Named("dinner.jpg", 1, 2, 3), provider.Document.Content);
     }
 
     private sealed class StubProvider(TranscribedReceipt response) : IReceiptTranscriptionProvider

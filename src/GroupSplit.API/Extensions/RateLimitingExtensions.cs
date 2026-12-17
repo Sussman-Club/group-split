@@ -41,6 +41,17 @@ public sealed class ApiRateLimits
     /// accepting one.
     /// </summary>
     public RateLimit Invitations { get; set; } = new() { PermitLimit = 60, Window = TimeSpan.FromHours(1) };
+
+    /// <summary>
+    /// Storing a receipt file, on an expense or in the inbox. Each one is kept in object
+    /// storage, up to 10 MB, for as long as the receipt is.
+    /// </summary>
+    public RateLimit ReceiptUploads { get; set; } = new() { PermitLimit = 500, Window = TimeSpan.FromHours(1) };
+
+    /// <summary>
+    /// Sending a support report. Each one is two paid calls to the model that sorts it.
+    /// </summary>
+    public RateLimit SupportReports { get; set; } = new() { PermitLimit = 20, Window = TimeSpan.FromHours(1) };
 }
 
 public sealed class RateLimit
@@ -59,6 +70,8 @@ public static class ApiRateLimitPolicies
     public const string Suggestions = "suggestions";
     public const string Bank = "bank";
     public const string Invitations = "invitations";
+    public const string ReceiptUploads = "receipt-uploads";
+    public const string SupportReports = "support-reports";
 }
 
 /// <summary>
@@ -96,6 +109,8 @@ public static class RateLimitingExtensions
                 options.AddPolicy(ApiRateLimitPolicies.Suggestions, context => PerUser(context, limits => limits.Suggestions));
                 options.AddPolicy(ApiRateLimitPolicies.Bank, context => PerUser(context, limits => limits.Bank));
                 options.AddPolicy(ApiRateLimitPolicies.Invitations, context => PerUser(context, limits => limits.Invitations));
+                options.AddPolicy(ApiRateLimitPolicies.ReceiptUploads, context => PerUser(context, limits => limits.ReceiptUploads));
+                options.AddPolicy(ApiRateLimitPolicies.SupportReports, context => PerUser(context, limits => limits.SupportReports));
             });
 
             return services;

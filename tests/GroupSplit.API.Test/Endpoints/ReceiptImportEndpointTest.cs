@@ -42,7 +42,7 @@ public sealed class ReceiptImportEndpointTest
     private static async Task<ReceiptImportResponse> Import(HttpClient client, byte[] bytes, SaveReceiptRequest? details = null)
     {
         using var form = new MultipartFormDataContent();
-        var file = new ByteArrayContent(bytes);
+        var file = new ByteArrayContent(ReceiptFileBytes.Named("receipt.pdf", bytes));
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         form.Add(file, "file", "receipt.pdf");
         if (details is not null)
