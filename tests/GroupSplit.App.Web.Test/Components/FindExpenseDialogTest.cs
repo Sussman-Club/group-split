@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using GroupSplit.App.Shared.Components;
+using GroupSplit.App.Shared.Services.Users;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,8 @@ public class FindExpenseDialogTest : ComponentTest
         null, null, null, null, null, Pending: false, InboxStatus.New, TransactionId: null, RemovedAt: null,
         "Everyday", "Test Bank");
 
+    private static readonly UserInfo Me = new(Guid.NewGuid(), "Omar", "Silva", "omar@example.com");
+
     private static readonly TransactionResponse Groceries = Expense("Groceries", 42.50m, "usd");
     private static readonly TransactionResponse Fuel = Expense("Fuel", 42.50m, "USD") with { HasBankTransaction = true };
     private static readonly TransactionResponse Museum = Expense("Museum", 42.50m, "EUR");
@@ -37,6 +40,7 @@ public class FindExpenseDialogTest : ComponentTest
         Answer([Groceries, Fuel, Museum]);
 
         Services.AddSingleton(_transactions.Object);
+        Services.AddSingleton(Mock.Of<IUserLogin>(login => login.User == Me));
     }
 
     private static TransactionResponse Expense(string name, decimal amount, string currency) => new()
@@ -47,7 +51,8 @@ public class FindExpenseDialogTest : ComponentTest
         Currency = currency,
         DateTime = new DateTimeOffset(2026, 10, 3, 12, 0, 0, TimeSpan.Zero),
         GroupName = "Flat",
-        PaidByUserName = "Ana"
+        PaidByUserId = Me.Id,
+        PaidByUserName = "Omar"
     };
 
     private void Answer(TransactionResponse[] expenses) =>
@@ -56,15 +61,17 @@ public class FindExpenseDialogTest : ComponentTest
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(),
                 It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PagedResponseOfTransactionResponse(expenses, 1, 20, expenses.Length));
 
     private void Searched(string? search, Times times) =>
         _transactions.Verify(client => client.GetTransactionsAsync(null, null, null, null, null, null, search,
             It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
-            "dateTime", true, 1, 20, It.IsAny<CancellationToken>()), times);
+            "dateTime", true, 1, 20, true, It.IsAny<CancellationToken>()), times);
 
-    private async Task<(IRenderedComponent<MudDialogProvider> Provider, IDialogReference Dialog)> OpenAsync()
+    private async Task<(IRenderedComponent<MudDialogProvider> Provider, IDialogReference Dialog)> OpenAsync(
+        bool forBankRow = true)
     {
         Render<MudPopoverProvider>();
         var provider = Render<MudDialogProvider>();
@@ -74,7 +81,8 @@ public class FindExpenseDialogTest : ComponentTest
             dialog = await Services.GetRequiredService<IDialogService>()
                 .ShowAsync<FindExpenseDialog>("Find another expense", new DialogParameters<FindExpenseDialog>
                 {
-                    { d => d.Row, Row }
+                    { d => d.Row, Row },
+                    { d => d.RequireUnlinkedBank, forBankRow }
                 }));
 
         return (provider, dialog);
@@ -142,6 +150,43 @@ public class FindExpenseDialogTest : ComponentTest
         Assert.False(dialog.Result.IsCompleted);
     }
 
+    /// <summary>
+    /// The search covers every expense the user can read, not only the ones they paid: the
+    /// expense a receipt belongs to is often somebody else's.
+    /// </summary>
+    [Fact]
+    public async Task For_a_receipt_an_expense_somebody_else_paid_can_be_chosen()
+    {
+        var theirs = Expense("Supermarket", 42.50m, "USD") with { PaidByUserId = Guid.NewGuid(), PaidByUserName = "Ana" };
+        Answer([theirs]);
+
+        var (provider, dialog) = await OpenAsync(forBankRow: false);
+
+        await Choice(provider, "Supermarket").ClickAsync(new MouseEventArgs());
+
+        Assert.Equal(theirs.Id, (await dialog.GetReturnValueAsync<TransactionResponse>())!.Id);
+    }
+
+    /// <summary>
+    /// A bank row is the user's own card charge, and the API links it only to an expense they
+    /// paid, so somebody else's is listed but cannot be chosen, and says why.
+    /// </summary>
+    [Fact]
+    public async Task For_a_bank_row_an_expense_somebody_else_paid_is_listed_but_cannot_be_chosen()
+    {
+        var theirs = Expense("Supermarket", 42.50m, "USD") with { PaidByUserId = Guid.NewGuid(), PaidByUserName = "Ana" };
+        Answer([theirs]);
+
+        var (provider, dialog) = await OpenAsync();
+
+        var supermarket = Choice(provider, "Supermarket");
+        Assert.True(supermarket.HasAttribute("disabled"));
+        Assert.Contains("Paid by someone else", supermarket.TextContent, StringComparison.Ordinal);
+
+        await supermarket.ClickAsync(new MouseEventArgs());
+        Assert.False(dialog.Result.IsCompleted);
+    }
+
     [Fact]
     public async Task Searching_asks_for_the_trimmed_text()
     {
@@ -183,6 +228,7 @@ public class FindExpenseDialogTest : ComponentTest
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(),
                 It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("The server could not be reached."));
 
@@ -211,6 +257,7 @@ public class FindExpenseDialogTest : ComponentTest
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(),
                 It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("The server could not be reached."));
 

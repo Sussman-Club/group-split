@@ -136,12 +136,13 @@ public class PageStateRefreshTest
             .Setup(c => c.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(),
                 It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _, bool? personal,
+            .Returns((DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _, bool? personal,
                     string? search, Guid? _, double? _, double? _, string? sortBy, bool? sortDescending, int? page, int? pageSize,
-                    CancellationToken _) =>
-                Page(Scoped(_transactions.Where(t => t.PaidByUserId == Me), personal), from, to, search, sortBy,
-                    sortDescending, page, pageSize));
+                    bool? _, CancellationToken _) =>
+                Task.FromResult(Page(Scoped(_transactions.Where(t => t.PaidByUserId == Me), personal), from, to, search, sortBy,
+                    sortDescending, page, pageSize)));
 
         _transactionsClient
             .Setup(c => c.GetTransactionsSummaryAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
@@ -511,6 +512,7 @@ public class PageStateRefreshTest
         _transactionsClient.Verify(c => c.GetTransactionsAsync(
             It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
             It.IsAny<string?>(), It.IsAny<bool?>(), "din", It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), "amount", true, 2, 1,
+            It.IsAny<bool?>(),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -688,6 +690,7 @@ public class PageStateRefreshTest
         _transactionsClient.Verify(c => c.GetTransactionsAsync(
             bounds.From, bounds.To, It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(),
             It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+            It.IsAny<bool?>(),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -861,6 +864,7 @@ public class PageStateRefreshTest
             .Setup(c => c.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(),
                 It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new ApiException("down", 503, "", new Dictionary<string, IEnumerable<string>>(), null));
 

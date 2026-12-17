@@ -1629,6 +1629,9 @@
   <data name="Allow the install" xml:space="preserve">
     <value>Permita a instalação</value>
   </data>
+  <data name="Paid by someone else" xml:space="preserve">
+    <value>Pago por outra pessoa</value>
+  </data>
   <data name="Already linked to a bank transaction" xml:space="preserve">
     <value>Já associado a um movimento bancário</value>
   </data>
