@@ -279,10 +279,20 @@ public class SettlementService(
         decimal amount, DateTimeOffset? date, string? description, DateOnly? coversThrough,
         CancellationToken cancellationToken)
     {
+        // Somebody outside the group is turned away before anybody's account is locked, as in
+        // SettleUp, and only people the group records money against are locked: naming a
+        // stranger's id held up their writes until the refusal came back (#456).
+        if (!await (await groups.GetGroupById(groupId, cancellationToken)).AnyAsync(cancellationToken))
+        {
+            throw new NotFoundException(ErrorCodes.GroupNotFound, "Group was not found.");
+        }
+
+        var people = await participants.IdsOf(groupId, cancellationToken);
+
         // Both ends of the payment, so a second press waits for the first and then meets
-        // RefuseRepeat below.
-        await using var lease = await accountData.Acquire(userContext.User.Id, [fromUserId, toUserId],
-            cancellationToken);
+        // RefuseRepeat below. An end that is not in the group is refused below, unlocked.
+        await using var lease = await accountData.Acquire(userContext.User.Id,
+            new[] { fromUserId, toUserId }.Where(people.Contains), cancellationToken);
 
         // Scoped to the caller's own groups, as everywhere else: a group they are not in is
         // not found, rather than one they can write repayments into.
@@ -406,10 +416,27 @@ public class SettlementService(
         return new SettlementPlanResponse(owed - youOwe, owed, youOwe, youPay, owedToYou, lastSettled);
     }
 
+    private static ConflictException NothingToSettle(Cutoff? cutoff) =>
+        new(ErrorCodes.SettlementNothingToSettle, cutoff is null
+            ? "There is nothing outstanding between the two of you in that direction."
+            : $"There is nothing outstanding between the two of you in that direction for everything through {cutoff.Through:d MMM yyyy}.");
+
     public async Task<SettleWithPersonResponse> SettleWithPerson(SettleWithPersonRequest request,
         CancellationToken cancellationToken = default)
     {
         var caller = userContext.User;
+
+        // Somebody the caller has nothing outstanding with -- a stranger among them -- is
+        // refused before their account is locked: naming any id held up that person's writes
+        // until the refusal came back (#456). The plan is read again under the lock below.
+        if (request.UserId != caller.Id)
+        {
+            var (paying, owed) = await PlanSides(Cutoff.Of(request.Through, request.UtcOffset), cancellationToken);
+            if (paying.Concat(owed).All(entry => entry.UserId != request.UserId))
+            {
+                throw NothingToSettle(Cutoff.Of(request.Through, request.UtcOffset));
+            }
+        }
 
         // Both ends, as in SettleUp. A second press waits for the first, then finds nothing
         // outstanding when the first paid it all, or meets RefuseRepeat when it paid part.
@@ -434,9 +461,7 @@ public class SettlementService(
         var side = request.Direction is SettlementDirection.YouPaidThem ? youPay : owedToYou;
 
         var person = side.FirstOrDefault(entry => entry.UserId == request.UserId)
-                     ?? throw new ConflictException(ErrorCodes.SettlementNothingToSettle, cutoff is null
-                         ? "There is nothing outstanding between the two of you in that direction."
-                         : $"There is nothing outstanding between the two of you in that direction for everything through {cutoff.Through:d MMM yyyy}.");
+                     ?? throw NothingToSettle(cutoff);
 
         var date = (request.Date ?? clock.GetUtcNow()).ToUniversalTime();
         var description = request.Description?.Trim() is { Length: > 0 } note ? note : null;

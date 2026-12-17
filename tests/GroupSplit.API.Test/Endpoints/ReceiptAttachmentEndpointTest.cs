@@ -352,6 +352,100 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
         _storage.Verify(storage => storage.DeleteObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    /// <summary>
+    /// A file another member added to the expense was linked to the owner's bill, and went
+    /// back with it to the owner's private inbox -- where the owner could read or delete it,
+    /// even after leaving the group (#456). It stays with the group now.
+    /// </summary>
+    [Fact]
+    public async Task Another_members_file_stays_with_the_group_when_the_bill_comes_off()
+    {
+        var (groupId, member) = await AGroupWithAnotherMember();
+        var (receiptId, own, expenseId) = await FileAReceiptInto(groupId);
+        var theirs = await UploadTo(member, expenseId);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"/transactions/{expenseId}/receipt", Ct)).StatusCode);
+
+        var waiting = Assert.Single((await Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
+        Assert.Equal(own, Assert.Single(waiting.Attachments).Id);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await Client.GetAsync($"/receipts/inbox/{receiptId}/files/{theirs}", Ct)).StatusCode);
+        var onExpense = (await member.GetFromJsonAsync<List<ReceiptAttachmentResponse>>(
+            $"/transactions/{expenseId}/receipt-attachments", Json, Ct))!;
+        Assert.Equal(theirs, Assert.Single(onExpense).Id);
+    }
+
+    [Fact]
+    public async Task Another_members_file_does_not_follow_the_bill_when_the_expense_is_deleted()
+    {
+        var (groupId, member) = await AGroupWithAnotherMember();
+        var (receiptId, own, expenseId) = await FileAReceiptInto(groupId);
+        var theirs = await UploadTo(member, expenseId);
+
+        (await member.DeleteAsync($"/transactions/{expenseId}", Ct)).EnsureSuccessStatusCode();
+
+        var waiting = Assert.Single((await Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
+        Assert.Equal(receiptId, waiting.Id);
+        Assert.Equal(own, Assert.Single(waiting.Attachments).Id);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await Client.GetAsync($"/receipts/inbox/{receiptId}/files/{theirs}", Ct)).StatusCode);
+    }
+
+    private async Task<(Guid GroupId, HttpClient Member)> AGroupWithAnotherMember()
+    {
+        var created = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Flat" }, Json, Ct);
+        created.EnsureSuccessStatusCode();
+        var groupId = (await created.Content.ReadFromJsonAsync<JsonElement>(Json, Ct)).GetProperty("id").GetGuid();
+        var member = _host.ClientForAnotherUser();
+        var memberId = (await member.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+
+        await using var scope = _host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Add(new GroupMembership { GroupId = groupId, UserId = memberId, JoinedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync(Ct);
+
+        return (groupId, member);
+    }
+
+    /// <summary>An inbox receipt with one file of the host user's, filed as a new expense in the group.</summary>
+    private async Task<(Guid ReceiptId, Guid AttachmentId, Guid ExpenseId)> FileAReceiptInto(Guid groupId)
+    {
+        var receiptId = Guid.NewGuid();
+        var upload = await Client.PostAsync($"/receipts/inbox/{receiptId}/files", FileContent("receipt.pdf", "application/pdf"), Ct);
+        upload.EnsureSuccessStatusCode();
+        var attachment = (await upload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
+        var details = new SaveReceiptRequest
+        {
+            MerchantName = "Shop",
+            Subtotal = 10m,
+            Total = 10m,
+            Items = [new ReceiptItemInput { Name = "Lunch", UnitPrice = 10m, TotalPrice = 10m }]
+        };
+        (await Client.PutAsJsonAsync($"/receipts/inbox/{receiptId}", new SaveReceiptInboxRequest { Receipt = details }, Json, Ct)).EnsureSuccessStatusCode();
+        var filed = await Client.PostAsJsonAsync($"/receipts/inbox/{receiptId}/file", new FileReceiptInboxRequest
+        {
+            NewExpense = new CreateTransactionRequest
+            {
+                Name = "Lunch",
+                Amount = 10m,
+                Currency = "USD",
+                DateTime = DateTimeOffset.UtcNow,
+                GroupId = groupId
+            }
+        }, Json, Ct);
+        filed.EnsureSuccessStatusCode();
+        var expenseId = (await filed.Content.ReadFromJsonAsync<ReceiptInboxResponse>(Json, Ct))!.ExpenseId!.Value;
+        return (receiptId, attachment.Id, expenseId);
+    }
+
+    private async Task<Guid> UploadTo(HttpClient client, Guid expenseId)
+    {
+        var upload = await client.PostAsync($"/transactions/{expenseId}/receipt-attachments",
+            FileContent("photo.png", "image/png"), Ct);
+        upload.EnsureSuccessStatusCode();
+        return (await upload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!.Id;
+    }
+
     [Fact]
     public async Task Reuploading_a_missing_inbox_file_restores_its_object_without_a_duplicate()
     {

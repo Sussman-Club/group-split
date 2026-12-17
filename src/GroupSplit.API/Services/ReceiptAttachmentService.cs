@@ -288,8 +288,17 @@ public sealed class ReceiptAttachmentService(
             return [];
         }
 
+        // Only what the receipt's owner uploaded goes back to their inbox with it. A file
+        // another member added to the expense was theirs to share with the group, not the
+        // owner's to keep: following the receipt, it landed in a private inbox where the
+        // owner could read or delete it even after leaving the group (#456).
+        var owner = returnReceiptId is null
+            ? null
+            : await db.Set<Receipt>().Where(receipt => receipt.Id == returnReceiptId)
+                .Select(receipt => receipt.OwnerUserId).FirstOrDefaultAsync(ct);
         var returning = attachments
-            .Where(attachment => returnReceiptId is not null && attachment.ReceiptId == returnReceiptId)
+            .Where(attachment => returnReceiptId is not null && attachment.ReceiptId == returnReceiptId
+                                 && attachment.UploadedByUserId == owner)
             .ToList();
 
         foreach (var attachment in returning)

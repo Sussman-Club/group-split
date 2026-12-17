@@ -474,7 +474,17 @@ public class ReceiptService(
             .ToListAsync(ct);
         foreach (var file in files)
         {
-            file.ExpenseId = null;
+            // The owner's own files go back with the bill. Another member's stay on the
+            // expense, where the group can still see them, rather than following the bill
+            // into a private inbox (#456).
+            if (file.UploadedByUserId == receipt.OwnerUserId)
+            {
+                file.ExpenseId = null;
+            }
+            else
+            {
+                file.ReceiptId = null;
+            }
         }
 
         receipt.ExpenseId = null;
