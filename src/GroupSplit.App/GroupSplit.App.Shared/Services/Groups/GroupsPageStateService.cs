@@ -69,8 +69,8 @@ public class GroupsPageStateService : IGroupsPageStateService
         // whichever page the write was made from. A group change reloads the list and,
         // through the selection, the selected group's figures; an expense change reloads
         // just those figures, which is all an expense can move.
-        _changes.GroupsChanged += RefreshGroupsAsync;
-        _changes.TransactionsChanged += RefreshSelectedAsync;
+        _changes.GroupsChanged += GroupsWrittenAsync;
+        _changes.TransactionsChanged += TransactionsWrittenAsync;
 
         // Started here rather than on a pool thread: the events this raises are what
         // components re-render on, and under interactive server rendering those have to
@@ -165,6 +165,37 @@ public class GroupsPageStateService : IGroupsPageStateService
     /// halves have landed, so a caller that awaits it sees the whole picture.
     /// </summary>
     public Task RefreshAsync() => RefreshGroupsAsync();
+
+    /// <summary>
+    /// Whether a write landed while no page was showing any of this, so what is held is
+    /// behind the server. Re-reading it then was a request for a page nobody had open,
+    /// once for every expense written from anywhere else (#593).
+    /// </summary>
+    private bool _stale;
+
+    private bool Watched => OnGroupsChanged is not null || OnTransactionsChanged is not null || OnGroupSelected is not null;
+
+    private Task GroupsWrittenAsync() => Watched ? RefreshGroupsAsync() : MarkStale();
+
+    private Task TransactionsWrittenAsync() => Watched ? RefreshSelectedAsync() : MarkStale();
+
+    private Task MarkStale()
+    {
+        _stale = true;
+        return Task.CompletedTask;
+    }
+
+    public Task CatchUpAsync()
+    {
+        if (!_stale)
+        {
+            return Task.CompletedTask;
+        }
+
+        _stale = false;
+
+        return RefreshGroupsAsync();
+    }
 
     private async Task RefreshGroupsAsync()
     {
@@ -279,7 +310,7 @@ public class GroupsPageStateService : IGroupsPageStateService
             // only end that can order rows it did not send.
             transactions = await _groupsClient.GetGroupTransactionsAsync(
                 group.Id,
-                sortBy: TransactionQuery.DefaultSortBy,
+                sortBy: "dateTime",
                 sortDescending: true,
                 page: 1,
                 pageSize: RecentPageSize);

@@ -126,6 +126,12 @@ public interface IInboxStateService
     Task LoadRowsAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// The page showing the rows has closed. From here on a refresh reads only the counts
+    /// the badge shows, until a page asks for the rows again (#593).
+    /// </summary>
+    void ReleaseRows();
+
+    /// <summary>
     /// Asks for the rows of one filter, span and number of pages, in one read -- what a URL
     /// asks for when the page opens on it.
     /// </summary>
@@ -349,6 +355,9 @@ public sealed class InboxStateService : IInboxStateService, IDisposable
 
         return RefreshAsync(ct);
     }
+
+    /// <inheritdoc />
+    public void ReleaseRows() => _rowsWanted = false;
 
     /// <inheritdoc />
     public Task LoadRowsAsync(InboxStatus status, DateFilter range, int pages, CancellationToken ct = default, string? search = null)

@@ -76,6 +76,13 @@ public interface IGroupsPageStateService
     }
     Task RefreshAsync();
 
+    /// <summary>
+    /// Re-reads what a write left behind while no page was showing it. A page opening on
+    /// the groups calls this once it has subscribed; with nothing written since, it reads
+    /// nothing.
+    /// </summary>
+    Task CatchUpAsync();
+
     Task<bool> CreateGroupAsync(CreateGroupRequest request, CancellationToken cancellationToken = default);
     IAsyncEnumerable<UserInfo> GetGroupMembersAsync(CancellationToken cancellationToken = default);
 

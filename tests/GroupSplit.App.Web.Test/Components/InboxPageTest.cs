@@ -332,4 +332,24 @@ public class InboxPageTest : ComponentTest
             It.IsAny<CancellationToken>()), Times.Once);
         Assert.Contains("Home · Groceries", page.Markup);
     }
+
+    /// <summary>
+    /// Once the inbox had been opened, every write in the app read its rows again, and
+    /// asked about them, for as long as the session lasted (#593). After the page closes
+    /// only the badge's count is read.
+    /// </summary>
+    [Fact]
+    public async Task After_the_page_closes_a_write_reads_only_the_count()
+    {
+        var page = Render<Inbox>();
+        page.WaitForAssertion(() => Assert.Contains("Lidl", page.Markup));
+        await DisposeComponentsAsync();
+        _inbox.Invocations.Clear();
+
+        await Changes.NotifyBankDataChangedAsync();
+        await Changes.NotifyTransactionsChangedAsync();
+
+        Assert.DoesNotContain(_inbox.Invocations, call => call.Method.Name == nameof(IInboxClient.GetInboxAsync));
+        Assert.Equal(2, _inbox.Invocations.Count(call => call.Method.Name == nameof(IInboxClient.GetInboxSummaryAsync)));
+    }
 }

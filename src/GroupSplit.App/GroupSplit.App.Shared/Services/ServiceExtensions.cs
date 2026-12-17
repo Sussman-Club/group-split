@@ -65,9 +65,6 @@ public static class ServiceExtensions
 
             services.TryAddScoped<IDepartedDeleteGuard, DepartedDeleteGuard>();
 
-            services.TryAdd<TransactionsTracker>(sessionLifetime);
-            services.TryAddScoped<ITransactionsPageStateService, TransactionsPageStateService>();
-
             services.TryAdd<GroupsTracker>(sessionLifetime);
             services.TryAddScoped<IGroupsPageStateService, GroupsPageStateService>();
 

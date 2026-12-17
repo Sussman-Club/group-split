@@ -598,6 +598,7 @@
     public async ValueTask DisposeAsync()
     {
         State.OnChanged -= OnChanged;
+        State.ReleaseRows();
         try { if (_selectionBinding is not null) { await _selectionBinding.InvokeVoidAsync("dispose"); await _selectionBinding.DisposeAsync(); } if (_selectionModule is not null) await _selectionModule.DisposeAsync(); }
         catch (JSDisconnectedException) { }
         _selectionReference?.Dispose();
