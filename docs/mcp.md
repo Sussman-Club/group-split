@@ -111,9 +111,17 @@ Configure `mcp:read` and `mcp:write` client scopes, each with an audience mapper
 for that URL. On the realm's Client scopes page, set both to the Optional
 assigned type, so that every new client, registered by hand or by itself, may
 request them. `mcp:read` also needs an audience mapper for the exchange client
-below, and its Scope tab must map the `groupsplit-staff` realm role: a client
-that registers itself has full scope disabled, so its tokens carry only the
-realm roles its client scopes map, and staff tools stay hidden without this.
+below.
+
+A client that registers itself has full scope disabled, so its tokens carry only
+the realm roles its client scopes map, and staff tools stay hidden. Do not map
+`groupsplit-staff` on `mcp:read`: once a client scope maps a role, Keycloak
+applies it only to users who hold one of its roles, and everybody else would
+lose `mcp:read`. Create a client scope `groupsplit-staff-role` instead, of the
+Default type, with Display on consent screen, Include in token scope and
+Include in OpenID Provider Metadata off, and map `groupsplit-staff` on its
+Scope tab. Keycloak adds it to every new client and applies it only for staff.
+
 Configure authorization code with PKCE and exact redirect URIs for each client;
 do not enable password or implicit grants. Consult Keycloak's [MCP integration guide](https://www.keycloak.org/securing-apps/mcp-authz-server)
 for resource indicators and other client registration options. The realm
@@ -132,16 +140,17 @@ well as the read ones.
 
 ### Client registration
 
-ChatGPT, on the web and in the desktop app, registers itself with Keycloak's
-anonymous client registration (RFC 7591), so nobody has to create a client or
-write a config file for it. Keycloak refuses anonymous registration until its
-Trusted Hosts policy names the hosts a registered client may redirect to. In the
-`group-split` realm, open Clients, Client registration, Anonymous access
-policies, Trusted Hosts, and set:
+ChatGPT and Claude, on the web and in their desktop apps, register themselves
+with Keycloak's anonymous client registration (RFC 7591), so nobody has to
+create a client or write a config file for them. Keycloak refuses anonymous
+registration until its Trusted Hosts policy names the hosts a registered client
+may redirect to. In the `group-split` realm, open Clients, Client registration,
+Anonymous access policies, Trusted Hosts, and set:
 
-- Trusted Hosts: `chatgpt.com`, `127.0.0.1` and `localhost`. ChatGPT on the web
-  redirects to `chatgpt.com`; the desktop app redirects to a port on the
-  person's own computer.
+- Trusted Hosts: `chatgpt.com`, `claude.ai`, `claude.com`, `127.0.0.1` and
+  `localhost`. ChatGPT on the web redirects to `chatgpt.com` and Claude to
+  `claude.ai`, which Anthropic says may move to `claude.com`; the ChatGPT
+  desktop app and Claude Code redirect to a port on the person's own computer.
 - Host Sending Client Registration Request Must Match: off. The desktop app
   registers from the person's own address, which no list could hold.
 - Client URIs Must Match: on, so that a registration redirecting anywhere else
@@ -151,14 +160,13 @@ Leave the other anonymous policies as Keycloak creates them. They make every
 registered client ask for consent, disable its full scope, allow it only the
 realm's default and optional client scopes, and refuse registration once the
 realm holds 200 clients. A registration that asks for the `openid` scope is
-refused, because `openid` is not a client scope in Keycloak. Each ChatGPT
-connector or desktop app that signs in registers a client of its own, with a
-generated client ID and the name the app gave it; deleting the unused ones
-frees room.
+refused, because `openid` is not a client scope in Keycloak. Each connector or
+desktop app that signs in registers a client of its own, with a generated
+client ID and the name the app gave it; deleting the unused ones frees room.
 
-Anybody can register a client this way, but only one that redirects to
-`chatgpt.com` or to the computer signing in, and whoever signs in sees its name
-and scopes on the consent screen. Keycloak's Client ID Metadata Document
+Anybody can register a client this way, but only one that redirects to ChatGPT,
+Claude or the computer signing in, and whoever signs in sees its name and
+scopes on the consent screen. Keycloak's Client ID Metadata Document
 support would remove the open registration, but it is experimental and cannot
 read ChatGPT's metadata documents before Keycloak 26.8.4. Enabling it earlier
 would break the sign-in, because ChatGPT prefers it to registration once
@@ -168,11 +176,10 @@ Keycloak advertises it.
 
 In the ChatGPT desktop app, open Connect to a custom MCP, choose Streamable
 HTTP, enter the public `/mcp` URL and leave the bearer token and header fields
-empty. ChatGPT on the web takes the same URL with OAuth authentication. Either
-opens the Keycloak sign-in page and then the consent screen. Claude on the web
-redirects to `claude.ai`, which the list above does not trust, so it still needs
-a client registered by hand. Validate the complete flow in your environment
-before use. Never paste a bearer token into a chat.
+empty. ChatGPT on the web takes the same URL with OAuth authentication, and
+Claude takes it as a custom connector. Each opens the Keycloak sign-in page and
+then the consent screen. Validate the complete flow in your environment before
+use. Never paste a bearer token into a chat.
 
 ## Status
 
