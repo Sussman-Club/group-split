@@ -63,9 +63,9 @@ var cache = builder.AddRedis("cache")
 var accountDeletionSecret = builder.AddAccountDeletionSecret();
 
 var keycloak = builder.AddKeycloak("keycloak")
-    // Aspire 17 defaults to Keycloak 26.8, whose Admin API requires a new client scope.
-    // Keep the previous image until existing realms and the account-deletion client migrate.
-    .WithImageTag("26.6")
+    // Pinned so an Aspire upgrade does not move Keycloak on its own: a minor release can change
+    // what its Admin API accepts, as 26.8.2 did with the kc-admin-api scope (realms.json).
+    .WithImageTag("26.8")
     .WithGoogleSignIn()
     .WithAccountDeletionSecret(accountDeletionSecret)
     .WithPostgres(keycloakDb)

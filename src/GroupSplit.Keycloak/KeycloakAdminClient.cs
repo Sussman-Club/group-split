@@ -146,6 +146,39 @@ public sealed class KeycloakAdminClient(
         string id, string roleClientId, IReadOnlyList<string> roles, CancellationToken ct = default) =>
         MapServiceAccountRolesAsync(HttpMethod.Delete, id, roleClientId, roles, "revoke", ct);
 
+    public async Task<IReadOnlyList<string>> GetDefaultClientScopesAsync(string id, CancellationToken ct = default)
+    {
+        using var request = await AuthorizedAsync(
+            HttpMethod.Get, $"admin/realms/{Realm}/clients/{id}/default-client-scopes", ct);
+        using var response = await http.SendAsync(request, ct);
+
+        await ThrowOnFailure(response, $"read the default client scopes of client {id} on realm {Realm}", ct);
+
+        var scopes = await response.Content.ReadFromJsonAsync<List<JsonObject>>(Json, ct) ?? [];
+
+        return scopes.Select(scope => scope["name"]!.GetValue<string>()).ToList();
+    }
+
+    /// <summary>
+    /// Keycloak links a client scope by its id, so the name is looked up first -- and a name the
+    /// realm has no scope by fails here, saying which.
+    /// </summary>
+    public async Task AddDefaultClientScopeAsync(string id, string scope, CancellationToken ct = default)
+    {
+        using var request = await AuthorizedAsync(HttpMethod.Get, $"admin/realms/{Realm}/client-scopes", ct);
+        using var response = await http.SendAsync(request, ct);
+
+        await ThrowOnFailure(response, $"list the client scopes of realm {Realm}", ct);
+
+        var scopes = await response.Content.ReadFromJsonAsync<List<JsonObject>>(Json, ct) ?? [];
+        var scopeId = scopes.FirstOrDefault(candidate => candidate["name"]?.GetValue<string>() == scope)?["id"]
+                          ?.GetValue<string>()
+                      ?? throw new InvalidOperationException($"Keycloak realm {Realm} has no client scope '{scope}'.");
+
+        await SendAsync(HttpMethod.Put, $"admin/realms/{Realm}/clients/{id}/default-client-scopes/{scopeId}",
+            content: null, $"make {scope} a default client scope of client {id} on realm {Realm}", ct);
+    }
+
     /// <summary>
     /// Adds or removes client roles on a service account. Keycloak takes whole role
     /// representations rather than names, so each named role is read first -- and a name the
