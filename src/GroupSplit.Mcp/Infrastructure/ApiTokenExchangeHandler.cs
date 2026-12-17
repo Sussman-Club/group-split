@@ -7,9 +7,11 @@ using Microsoft.Extensions.Caching.Memory;
 
 /// <summary>Exchanges the current request's user token for an API token on outgoing API requests.</summary>
 /// <remarks>
-/// The API token is reused until shortly before it expires, keyed by a hash of the user token
-/// it was exchanged for, so one conversation's tool calls share an exchange instead of paying
-/// a Keycloak round trip each.
+/// The API token is reused for up to a minute, keyed by a hash of the user token it was
+/// exchanged for, so one conversation's tool calls share an exchange instead of paying a
+/// Keycloak round trip each. A minute rather than the token's whole life: the exchange is
+/// where Keycloak refuses a disabled user or a revoked session, and a token reused for
+/// nearly five minutes kept such a user working for that long.
 /// </remarks>
 public sealed class ApiTokenExchangeHandler(IHttpClientFactory clients, IHttpContextAccessor accessor, IConfiguration config, IMemoryCache cache) : DelegatingHandler
 {
@@ -17,6 +19,16 @@ public sealed class ApiTokenExchangeHandler(IHttpClientFactory clients, IHttpCon
 
     /// <summary>How long before its expiry an API token stops being reused.</summary>
     private static readonly TimeSpan Slack = TimeSpan.FromSeconds(30);
+
+    /// <summary>The longest an API token is reused, however long it has left.</summary>
+    private static readonly TimeSpan Longest = TimeSpan.FromSeconds(60);
+
+    /// <summary>How long an API token that expires in <paramref name="expiresIn"/> seconds is reused.</summary>
+    public static TimeSpan ReuseFor(int? expiresIn)
+    {
+        var left = TimeSpan.FromSeconds(expiresIn ?? 0) - Slack;
+        return left < Longest ? left : Longest;
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -34,7 +46,7 @@ public sealed class ApiTokenExchangeHandler(IHttpClientFactory clients, IHttpCon
         {
             var token = await Exchange(authorization.Parameter, ct);
             apiToken = token.AccessToken;
-            var lifetime = TimeSpan.FromSeconds(token.ExpiresIn ?? 0) - Slack;
+            var lifetime = ReuseFor(token.ExpiresIn);
             if (lifetime > TimeSpan.Zero)
             {
                 cache.Set(key, apiToken, lifetime);
