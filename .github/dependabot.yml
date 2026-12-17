@@ -1,0 +1,26 @@
+# Weekly update pull requests for NuGet packages and GitHub Actions (#333). Each
+# ecosystem's updates come grouped into one pull request, so a week is at most two.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    target-branch: dev
+    groups:
+      nuget:
+        patterns: ["*"]
+    ignore:
+      # The clients pin the JsonPatch preview on purpose: the GA package needs ASP.NET Core.
+      - dependency-name: Microsoft.AspNetCore.JsonPatch.SystemTextJson
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    target-branch: dev
+    groups:
+      actions:
+        patterns: ["*"]
