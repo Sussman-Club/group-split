@@ -14,6 +14,7 @@ public static class McpServiceExtensions
         services.AddHttpClient(ReceiptFiles.ClientName, client => client.Timeout = TimeSpan.FromSeconds(60))
             .RemoveAllResilienceHandlers()
             .ConfigurePrimaryHttpMessageHandler(ReceiptFiles.Handler);
+        services.AddMemoryCache();
         services.AddTransient<ApiTokenExchangeHandler>();
         var apiClient = services.AddHttpClient("api", client =>
             {
