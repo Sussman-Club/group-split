@@ -344,6 +344,18 @@ public class McpHttpTests
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    /// A Keycloak access token lives five minutes, and the exchanged one was reused for all
+    /// but thirty seconds of it. Revoking somebody took that long to reach their tool calls.
+    /// </summary>
+    [Theory]
+    [InlineData(300, 60)]
+    [InlineData(3600, 60)]
+    [InlineData(60, 30)]
+    [InlineData(30, 0)]
+    public void An_api_token_is_reused_for_a_minute_at_most(int expiresIn, int reusedFor) =>
+        Assert.Equal(TimeSpan.FromSeconds(reusedFor), ApiTokenExchangeHandler.ReuseFor(expiresIn));
+
     private static WebApplicationFactory<McpHostMarker> CreateFactory(RsaSecurityKey key, FakeTransport transport) =>
         new WebApplicationFactory<McpHostMarker>().WithWebHostBuilder(web =>
         {
