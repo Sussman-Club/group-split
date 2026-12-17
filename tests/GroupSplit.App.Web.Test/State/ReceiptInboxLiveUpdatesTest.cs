@@ -37,9 +37,10 @@ public sealed class ReceiptInboxLiveUpdatesTest
         }
     }
 
-    private static (ReceiptInboxLiveUpdates Live, Func<int> Reloads) Start(ScriptedChanges changes)
+    private static (ReceiptInboxLiveUpdates Live, Func<int> Reloads) Start(ScriptedChanges changes,
+        DataChangeNotifier? notifier = null)
     {
-        var notifier = new DataChangeNotifier();
+        notifier ??= new DataChangeNotifier();
         var reloads = 0;
         notifier.ReceiptsChanged += () => { Interlocked.Increment(ref reloads); return Task.CompletedTask; };
         var live = new ReceiptInboxLiveUpdates(changes, notifier, NullLogger<ReceiptInboxLiveUpdates>.Instance)
@@ -110,5 +111,48 @@ public sealed class ReceiptInboxLiveUpdatesTest
         await Task.Delay(200, Ct);
 
         Assert.Equal(1, changes.Opened);
+    }
+
+    /// <summary>
+    /// A receipt saved here was reloaded twice: once when the page announced it, and again
+    /// when the stream echoed it back (#593).
+    /// </summary>
+    [Fact]
+    public async Task A_change_the_app_already_announced_is_not_reloaded_again()
+    {
+        var changes = new ScriptedChanges();
+        var notifier = new DataChangeNotifier();
+        var (live, reloads) = Start(changes, notifier);
+        await using var _ = live;
+        var connection = await changes.Connections.Reader.ReadAsync(Ct);
+        await connection.Writer.WriteAsync("ready", Ct);
+
+        await connection.Writer.WriteAsync("changed", Ct);
+        await Task.Delay(10, Ct);
+        await notifier.NotifyReceiptsChangedAsync();
+        await Task.Delay(200, Ct);
+
+        Assert.Equal(1, reloads());
+    }
+
+    /// <summary>
+    /// A message after the app's own announcement may be somebody else's change, which the
+    /// reload before it could not have seen.
+    /// </summary>
+    [Fact]
+    public async Task A_change_heard_after_the_apps_own_announcement_still_reloads()
+    {
+        var changes = new ScriptedChanges();
+        var notifier = new DataChangeNotifier();
+        var (live, reloads) = Start(changes, notifier);
+        await using var _ = live;
+        var connection = await changes.Connections.Reader.ReadAsync(Ct);
+        await connection.Writer.WriteAsync("ready", Ct);
+
+        await notifier.NotifyReceiptsChangedAsync();
+        await Task.Delay(10, Ct);
+        await connection.Writer.WriteAsync("changed", Ct);
+
+        await Eventually(() => reloads() == 2);
     }
 }

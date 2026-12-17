@@ -225,6 +225,7 @@ public class GroupSelectionTest
     {
         var page = Build();
         await page.IsReadyTask;
+        page.OnGroupsChanged += () => { };
 
         var before = page.Transactions;
 

@@ -8,7 +8,6 @@
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @namespace GroupSplit.App.Shared.Components
 @inject IGroupsClient GroupsClient
-@inject ITransactionsPageStateService TransactionsService
 @inject ITransactionCommands Transactions
 @inject IDepartedDeleteGuard DeleteGuard
 @inject IDialogService DialogService
@@ -1041,7 +1040,7 @@
         var request = await dialog.GetReturnValueAsync<JsonPatchDocument<UpdateTransactionRequest>>();
 
         if (request is not null)
-            await TransactionsService.UpdateAsync(original, request);
+            await Transactions.UpdateAsync(original.Id, request, original.Name);
     }
 
     private async Task EditExpenseAsync(GroupLedgerEntryResponse entry)
@@ -1071,7 +1070,7 @@
         var request = await dialog.GetReturnValueAsync<JsonPatchDocument<UpdateTransactionRequest>>();
 
         if (request is not null)
-            await TransactionsService.UpdateAsync(original, request);
+            await Transactions.UpdateAsync(original.Id, request, original.Name);
     }
 
     /// <summary>

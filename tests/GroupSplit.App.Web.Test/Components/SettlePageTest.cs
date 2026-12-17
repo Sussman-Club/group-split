@@ -450,4 +450,32 @@ public class SettlePageTest : ComponentTest
             Assert.DoesNotContain("Show more", page.Markup, StringComparison.Ordinal);
         });
     }
+
+    private int PlanReads => _users.Invocations.Count(call => call.Method.Name == nameof(IUsersClient.GetSettlementPlanAsync));
+
+    private int HistoryReads => _users.Invocations.Count(call => call.Method.Name == nameof(IUsersClient.GetSettlementsAsync));
+
+    /// <summary>
+    /// The plan and the history were read again for every expense saved anywhere, once the
+    /// page had been opened, whether or not it was still open (#593). A write after it
+    /// closes waits for the next time it opens.
+    /// </summary>
+    [Fact]
+    public async Task A_write_after_the_page_closes_is_read_when_it_opens_again()
+    {
+        await Open();
+        await DisposeComponentsAsync();
+        _plan = new SettlementPlanResponse(-25m, 0m, 25m, [DaniInTrip], [], null);
+        var (plans, histories) = (PlanReads, HistoryReads);
+
+        await Changes.NotifyTransactionsChangedAsync();
+        await Changes.NotifyGroupsChangedAsync();
+
+        Assert.Equal((plans, histories), (PlanReads, HistoryReads));
+
+        var (page, _) = await Open();
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll(".gs-settle-row")));
+        Assert.Equal((plans + 1, histories + 1), (PlanReads, HistoryReads));
+    }
 }

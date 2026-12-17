@@ -57,7 +57,6 @@ RenderModeConfig.Initialize(renderModePreference);
 
 builder.Services.AddRazorComponents()
     .RegisterPersistentService<GroupsTracker>(RenderMode.InteractiveAuto)
-    .RegisterPersistentService<TransactionsTracker>(RenderMode.InteractiveAuto)
     // Marked persistent like the others and never registered, so the plan the prerender
     // read was read again by the interactive side on every page, for the nav badge.
     .RegisterPersistentService<SettleTracker>(RenderMode.InteractiveAuto)
