@@ -116,6 +116,11 @@ do, does not cost the uploader their copy. A bill that came from somebody's rece
 goes back there as waiting, with its original file, the same as when the expense itself is
 deleted. Only a bill typed straight onto the expense is removed.
 
+Only the files the uploader added go back with the bill. A file another member added to the
+expense stays on it when the bill comes off, and goes with the expense when it is deleted.
+It used to follow the bill into the uploader's inbox, where they could read or delete it
+after leaving the group.
+
 ## Open points from the access review (#456)
 
 Found while checking the rules above, and left as they are until somebody decides:
@@ -126,8 +131,17 @@ Found while checking the rules above, and left as they are until somebody decide
 - `merchantId` on an expense or inbox receipt only has to exist. Attaching an id that only
   another account had used makes that merchant readable through `GET /merchants/{id}`.
   The ids are random, so this needs one already leaked.
-- `POST /users/me/settle` locks the named person's account before checking that the two
-  share a group. The lock is brief and per request.
+- `POST /merchants` with the name of a place somebody else has been answers with that
+  merchant's row, logo and first-seen date included, rather than with a new one.
+- A receipt line naming another group's split rule version is refused with a different
+  message than one naming a version that does not exist, which says the id is real.
+- A bank row can be filed with somebody else as payer, and any member deleting the expense
+  sends the row back to its owner's inbox, or deletes it if the bank has withdrawn it.
+  Nothing leaks, but another person's action changes the owner's private record.
+- Members see every other member's email, past members' included.
+
+Settling with one person and recording a repayment no longer lock anybody's account before
+checking that the caller may act on them; `StrangerLockTest` covers all three ways in.
 
 ## What a departure fixes in place
 

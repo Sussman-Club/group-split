@@ -361,7 +361,11 @@ public sealed class InboxService(
             return;
         }
 
-        var previous = await dbContext.Set<BankTransaction>().FirstOrDefaultAsync(old => old.Id == previousId, ct);
+        // Only a row of the caller's own. The expense's old row can be another member's --
+        // one they filed naming the caller as payer -- and a link is no licence to change
+        // somebody else's bank data (#456).
+        var previous = await dbContext.Set<BankTransaction>().FirstOrDefaultAsync(
+            old => old.Id == previousId && old.Account.Connection.UserId == userContext.User.Id, ct);
 
         if (previous is null)
         {
