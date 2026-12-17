@@ -6,11 +6,11 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 public sealed class SettlementTools
 {
-    [McpServerTool(Name = "settlement_plan", ReadOnly = true, Destructive = false, Idempotent = true), Description("Preview your settlement plan across groups without recording repayments. Optional through date uses utcOffset minutes.")]
+    [McpServerTool(Name = "settlement_plan", ReadOnly = true), Description("Preview your settlement plan across groups without recording repayments. Optional through date uses utcOffset minutes.")]
     public static Task<SettlementPlanResponse> SettlementPlan(UsersClient client, DateOnly? through = null, int? utcOffset = null, CancellationToken ct = default) =>
         client.GetSettlementPlanAsync(through, utcOffset, ct);
 
-    [McpServerTool(Name = "list_settlements", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your recorded settlements, newest first, 100 per page, optionally within a date range or one group.")]
+    [McpServerTool(Name = "list_settlements", ReadOnly = true), Description("List your recorded settlements, newest first, 100 per page, optionally within a date range or one group.")]
     public static Task<PagedResponseOfSettlementResponse> ListSettlements(UsersClient client, int page = 1, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? groupId = null, CancellationToken ct = default) =>
         client.GetSettlementsAsync(Math.Max(1, page), 100, from, to, groupId, ct);
 
@@ -35,7 +35,7 @@ public sealed class SettlementTools
     [McpServerTool(Name = "create_settlement_request", ReadOnly = false, Destructive = false, Idempotent = false), Description("Create a shareable request for a group repayment. The link is sensitive and must only be shared deliberately.")]
     public static Task<SettlementRequestResponse> CreateSettlementRequest(GroupsClient client, Guid groupId, CreateSettlementRequest request, CancellationToken ct = default) => client.CreateGroupSettlementRequestAsync(groupId, request, ct);
 
-    [McpServerTool(Name = "get_settlement_request", ReadOnly = true, Destructive = false, Idempotent = true), Description("Inspect a settlement request by token before acting on it.")]
+    [McpServerTool(Name = "get_settlement_request", ReadOnly = true), Description("Inspect a settlement request by token before acting on it.")]
     public static Task<SettlementRequestResponse> GetSettlementRequest(Settlement_requestsClient client, string token, CancellationToken ct = default) => client.GetSettlementRequestAsync(token, ct);
 
     [Authorize(Policy = "mcp:write")]
