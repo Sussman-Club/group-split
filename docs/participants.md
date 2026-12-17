@@ -136,6 +136,8 @@ after leaving the group.
 
 Settling with one person and recording a repayment no longer lock anybody's account before
 checking that the caller may act on them; `StrangerLockTest` covers all three ways in.
+A receipt line naming another group's split rule version is refused as not found, the same
+as an id that does not exist.
 
 ## What a departure fixes in place
 

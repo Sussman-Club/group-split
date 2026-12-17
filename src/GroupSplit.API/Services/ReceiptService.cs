@@ -101,7 +101,8 @@ public class ReceiptService(
     private async Task<Receipt> BuildDraft(Expense expense, SaveReceiptRequest request, Receipt? existing,
         IReadOnlyCollection<Guid> members, CancellationToken ct)
     {
-        var versions = await Versions().Where(v => request.Items.Select(i => i.SplitRuleVersionId).Contains(v.Id))
+        var versions = await VersionsIn(expense.GroupId)
+            .Where(v => request.Items.Select(i => i.SplitRuleVersionId).Contains(v.Id))
             .ToListAsync(ct);
         // An id on an incoming line says "this is that stored line, corrected", so it has to
         // name a line of this bill and name it once. One from another bill would move a line
@@ -287,7 +288,7 @@ public class ReceiptService(
         SplitRuleVersion? version = null;
         if (request.SplitRuleVersionId is { } id)
         {
-            version = await Versions().FirstOrDefaultAsync(v => v.Id == id, ct)
+            version = await VersionsIn(expense.GroupId).FirstOrDefaultAsync(v => v.Id == id, ct)
                       ?? throw new ValidationException(ErrorCodes.ReceiptInvalid, "Split rule version not found.");
             ReceiptSplitCalculator.ValidateRule(version, expense.GroupId, await Members(expense, ct), handlers);
         }
@@ -640,6 +641,13 @@ public class ReceiptService(
     private IQueryable<SplitRuleVersion> Versions() => dbContext.Set<SplitRuleVersion>()
         .Include(v => (v as WeightedSplitRuleVersion)!.Participants).Include(v => v.SplitRule)
         .ThenInclude(r => r.Group);
+
+    /// <summary>
+    /// The versions of this group's rules. Another group's version is not found, as an id
+    /// that does not exist is, so the answer does not confirm that it is real (#607).
+    /// </summary>
+    private IQueryable<SplitRuleVersion> VersionsIn(Guid groupId) =>
+        Versions().Where(v => v.SplitRule.Group.Id == groupId);
 
     private IQueryable<Receipt> Loaded() => dbContext.Set<Receipt>()
         .Include(r => r.Items).ThenInclude(i => i.SplitRuleVersion)
