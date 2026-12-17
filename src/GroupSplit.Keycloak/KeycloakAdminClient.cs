@@ -506,6 +506,36 @@ public sealed class KeycloakAdminClient(
         return true;
     }
 
+    public async Task<bool> EnsureRealmRoleGrantedAsync(string id, string role, CancellationToken ct = default)
+    {
+        if (await HasRealmRoleAsync(id, role, ct))
+        {
+            return false;
+        }
+
+        KeycloakRole representation;
+
+        using (var read = await AuthorizedAsync(HttpMethod.Get,
+                   $"admin/realms/{Realm}/roles/{Uri.EscapeDataString(role)}", ct))
+        using (var response = await http.SendAsync(read, ct))
+        {
+            await ThrowOnFailure(response, $"read the realm role {role}", ct);
+
+            representation = await response.Content.ReadFromJsonAsync<KeycloakRole>(Json, ct)
+                ?? throw new InvalidOperationException($"Keycloak returned no representation for role {role}.");
+        }
+
+        using var request = await AuthorizedAsync(HttpMethod.Post,
+            $"admin/realms/{Realm}/users/{Uri.EscapeDataString(id)}/role-mappings/realm", ct);
+        request.Content = JsonContent.Create<IReadOnlyList<KeycloakRole>>([representation], options: Json);
+
+        using var grant = await http.SendAsync(request, ct);
+
+        await ThrowOnFailure(grant, $"grant {role} to user {id}", ct);
+
+        return true;
+    }
+
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
         using var request = await AuthorizedAsync(HttpMethod.Delete, $"admin/realms/{Realm}/users/{id}", ct);

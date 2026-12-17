@@ -29,4 +29,11 @@ public sealed class KeycloakSeedOptions : KeycloakAdminOptions
     /// </summary>
     public bool ReplaceConflictingUsers { get; init; } = true;
 
+    /// <summary>
+    /// Emails of demo accounts the seed data no longer has. Their Keycloak accounts are
+    /// deleted, because a realm lives on a volume and would otherwise keep offering them on
+    /// the sign-in page long after the database stopped knowing them.
+    /// </summary>
+    public IReadOnlyList<string> RetiredEmails { get; init; } = [];
+
 }

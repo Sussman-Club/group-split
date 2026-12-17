@@ -22,7 +22,7 @@ public record GroupJoinLinkResponse(
 /// What a link says about itself to the person who followed it, before they join.
 /// </summary>
 /// <remarks>
-/// Answering with the group's name is what makes the page worth showing: "Join Lisbon" is
+/// Answering with the group's name is what makes the page worth showing: "Join Miami" is
 /// something a person can agree to, and "join a group" is not. Holding the token is what
 /// authorises knowing it, which is the same thing joining is authorised by.
 /// </remarks>

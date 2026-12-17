@@ -32,14 +32,14 @@ public class PageStateRefreshTest
 
     private readonly List<GroupResponse> _groups =
     [
-        new(Trip, "Weekend in Lisbon", 3),
+        new(Trip, "Weekend in Miami", 3),
         new(Flat, "Flat", 2)
     ];
 
     private readonly List<TransactionResponse> _transactions =
     [
-        Expense(Trip, "Weekend in Lisbon", "Dinner", 96m),
-        Expense(Trip, "Weekend in Lisbon", "Taxi", 24m),
+        Expense(Trip, "Weekend in Miami", "Dinner", 96m),
+        Expense(Trip, "Weekend in Miami", "Taxi", 24m),
         Expense(Flat, "Flat", "Groceries", 40m)
     ];
 
@@ -471,15 +471,15 @@ public class PageStateRefreshTest
     {
         await ReadyAsync();
         var patch = new JsonPatchDocument<CreateGroupRequest>();
-        patch.Replace(x => x.Name, "Lisbon 2026");
+        patch.Replace(x => x.Name, "Miami 2026");
 
         var done = await _groupsPage.UpdateGroupAsync(patch);
 
         Assert.True(done);
-        Assert.Equal("Lisbon 2026", _groupsPage.SelectedGroup?.Name);
-        Assert.Equal("Lisbon 2026", Assert.Single(_groupsPage.Groups, g => g.Id == Trip).Name);
+        Assert.Equal("Miami 2026", _groupsPage.SelectedGroup?.Name);
+        Assert.Equal("Miami 2026", Assert.Single(_groupsPage.Groups, g => g.Id == Trip).Name);
         Assert.All(_expensesPage.Page!.Items.Where(t => t.GroupId == Trip),
-            t => Assert.Equal("Lisbon 2026", t.GroupName));
+            t => Assert.Equal("Miami 2026", t.GroupName));
     }
 
     [Fact]
@@ -648,7 +648,7 @@ public class PageStateRefreshTest
 
         for (var i = 0; i < 10; i++)
         {
-            _transactions.Add(Expense(Trip, "Weekend in Lisbon", $"Extra {i}", 5m));
+            _transactions.Add(Expense(Trip, "Weekend in Miami", $"Extra {i}", 5m));
         }
 
         await _changes.NotifyTransactionsChangedAsync();
@@ -824,7 +824,7 @@ public class PageStateRefreshTest
         Assert.False(_groupsPage.SelectedGroup!.IsArchive);
         // The message names the group. "Group unarchived." told somebody who had just
         // pressed a button the one thing they already knew.
-        _snackbar.Verify(sb => sb.Add("Weekend in Lisbon is back in your list.", Severity.Success,
+        _snackbar.Verify(sb => sb.Add("Weekend in Miami is back in your list.", Severity.Success,
             It.IsAny<Action<SnackbarOptions>?>(), It.IsAny<string?>()), Times.Once);
     }
 
