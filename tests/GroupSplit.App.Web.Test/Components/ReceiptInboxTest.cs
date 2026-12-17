@@ -397,7 +397,6 @@ public class ReceiptInboxTest : ComponentTest
         page.Find("input[aria-label='Search merchants or items']").Input("coffee");
         page.WaitForAssertion(() => Assert.Contains("Coffee bar", page.Markup), TimeSpan.FromSeconds(2));
         Assert.DoesNotContain("Store 1<", page.Markup);
-        client.Verify(x => x.ListAddedReceiptInboxAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
     [Fact]
     public void Ignored_filter_shows_restore_and_refreshes_after_restoring()

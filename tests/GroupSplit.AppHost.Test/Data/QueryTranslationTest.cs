@@ -809,7 +809,10 @@ public class QueryTranslationTest(AppHostFixture appHost) : IAsyncLifetime
         {
             await receipts.Page(status, "a", new DateOnly(2020, 1, 1), new DateOnly(2030, 12, 31), new PageRequest(), Ct);
             var page = await receipts.Page(status, null, null, null, new PageRequest(1, 10), Ct);
-            if (status == ReceiptInboxListStatus.Waiting) waiting = page.Items;
+            if (status == ReceiptInboxListStatus.Waiting)
+            {
+                waiting = page.Items;
+            }
         }
 
         await receipts.CountWaiting(Ct);

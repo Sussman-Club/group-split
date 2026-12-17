@@ -26,14 +26,10 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
     public async Task<IReadOnlyList<ReceiptInboxResponse>> List(CancellationToken ct) =>
         await WithDuplicates((await Owned().Where(r => r.ExpenseId == null && !r.IsIgnored).Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant)
             .OrderByDescending(r => r.PurchaseDate).ThenBy(r => r.Id).ToListAsync(ct)), ct, classify: true);
-    public async Task<IReadOnlyList<ReceiptInboxResponse>> ListAdded(CancellationToken ct) =>
-        [.. (await WithReceiptDetails(AddedExpenses()).ToListAsync(ct)).Select(AddedResponse)
-            .OrderByDescending(r => r.Receipt.PurchaseDate).ThenBy(r => r.Id)];
-
     /// <summary>
     /// One page of the waiting, added or ignored receipts, searched and dated on the server
-    /// (#593). The lists used to come back whole for the app and the assistant to cut down,
-    /// and the added one grows with every expense that has a receipt.
+    /// (#593). The added and ignored lists used to come back whole for the app and the
+    /// assistant to cut down, and the added one grows with every expense that has a receipt.
     /// </summary>
     /// <remarks>
     /// The search matches the merchant, the expense's name and the receipt's lines, as the
@@ -145,9 +141,6 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
                 .Select(a => new ReceiptAttachmentResponse(a.Id, a.ExpenseId, null, a.ReceiptId, a.FileName, a.ContentType, a.Length, a.UploadedAt)).ToArray()
         };
     }
-    public async Task<IReadOnlyList<ReceiptInboxResponse>> ListIgnored(CancellationToken ct) =>
-        await WithDuplicates((await Owned().Where(r => r.ExpenseId == null && r.IsIgnored).Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant)
-            .OrderByDescending(r => r.PurchaseDate).ThenBy(r => r.Id).ToListAsync(ct)), ct);
     public async Task<IReadOnlyList<ReceiptInboxSuggestion>> Suggest(ReceiptInboxSuggestionsRequest request, IFilingSuggester suggester, CancellationToken ct)
     {
         if (request.ReceiptIds is null || request.ReceiptIds.Count is 0 or > ReceiptInboxSuggestionsRequest.MaxRows)
