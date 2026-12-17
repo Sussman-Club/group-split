@@ -175,12 +175,12 @@ public class McpHttpTests
         using var deniedSync = await Call(subjectToken, "sync_bank_connection", "{\"connectionId\":\"" + group + "\"}");
         var deniedSyncBody = await deniedSync.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.True(deniedSync.StatusCode == HttpStatusCode.Forbidden || deniedSyncBody.Contains("error", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(exchangesBeforeWrite + 4, transport.ExchangeCount);
+        Assert.Equal(exchangesBeforeWrite + 1, transport.ExchangeCount); // Four writes with one token share one exchange.
         var bankArgs = "{\"bankRowId\":\"" + group + "\",\"request\":{}}";
         using var deniedBankFile = await Call(subjectToken, "file_bank_row", bankArgs);
         var deniedBankBody = await deniedBankFile.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.True(deniedBankFile.StatusCode == HttpStatusCode.Forbidden || deniedBankBody.Contains("error", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(exchangesBeforeWrite + 4, transport.ExchangeCount);
+        Assert.Equal(exchangesBeforeWrite + 1, transport.ExchangeCount);
         using var filed = await Call(Token(TestResource, "mcp:read mcp:write"), "file_bank_row", bankArgs);
         Assert.DoesNotContain("\"isError\":true", await filed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.Equal(HttpMethod.Post, transport.ApiMethod);
@@ -245,6 +245,100 @@ public class McpHttpTests
         Assert.Contains("\"isError\":true", await forbidden.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
+    /// <summary>
+    /// Every API call used to exchange the token with Keycloak again, so each tool call
+    /// waited for an extra round trip (#596). One exchange now serves a token until the
+    /// exchanged one nears its expiry, and another user's token gets its own.
+    /// </summary>
+    [Fact]
+    public async Task One_exchange_serves_a_token_across_tool_calls()
+    {
+        using var rsa = RSA.Create(2048);
+        var key = new RsaSecurityKey(rsa) { KeyId = "test" };
+        var transport = new FakeTransport();
+        await using var factory = CreateFactory(key, transport);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(TestResource) });
+        var alice = Token(key, TestResource, "mcp:read");
+        var bob = Token(key, TestResource, "mcp:read", "bob");
+
+        for (var call = 0; call < 3; call++)
+        {
+            using var listed = await CallTool(client, alice, "list_groups");
+            Assert.DoesNotContain("\"isError\":true", await listed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        }
+
+        Assert.Equal(1, transport.ExchangeCount);
+        Assert.Equal(3, transport.ApiCalls.Count);
+
+        using var bobs = await CallTool(client, bob, "list_groups");
+        Assert.Equal(2, transport.ExchangeCount);
+        Assert.Equal(bob, transport.SubjectToken);
+    }
+
+    /// <summary>
+    /// A receipt came back as base64 text, which a phone screenshot of 200 KB made too large
+    /// for an assistant to read (#596). An image is image content the client can show.
+    /// </summary>
+    [Fact]
+    public async Task A_receipt_image_comes_back_as_image_content()
+    {
+        using var rsa = RSA.Create(2048);
+        var key = new RsaSecurityKey(rsa) { KeyId = "test" };
+        var transport = new FakeTransport();
+        await using var factory = CreateFactory(key, transport);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(TestResource) });
+        const string id = "00000000-0000-0000-0000-000000000001";
+
+        using var downloaded = await CallTool(client, Token(key, TestResource, "mcp:read"), "download_expense_receipt",
+            "{\"expenseId\":\"" + id + "\",\"attachmentId\":\"" + id + "\"}");
+        var body = await downloaded.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain("\"isError\":true", body);
+        Assert.Contains("\"type\":\"image\"", body);
+        Assert.Contains("\"mimeType\":\"image/png\"", body);
+        Assert.Contains("aGVsbG8=", body);
+        Assert.DoesNotContain("contentBase64", body);
+    }
+
+    /// <summary>
+    /// Reading a receipt spends the paid transcription budget, so a client that asks before
+    /// running a tool that is not read-only should ask before these (#596, #461).
+    /// </summary>
+    [Fact]
+    public async Task Transcription_tools_are_not_marked_read_only()
+    {
+        using var rsa = RSA.Create(2048);
+        var key = new RsaSecurityKey(rsa) { KeyId = "test" };
+        await using var factory = CreateFactory(key, new FakeTransport());
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(TestResource) });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(key, TestResource, "mcp:read"));
+        request.Content = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}", Encoding.UTF8, "application/json");
+        using var listed = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        var body = await listed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var json = body[body.IndexOf('{')..(body.LastIndexOf('}') + 1)];
+        var tools = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("result").GetProperty("tools");
+
+        foreach (var name in new[] { "transcribe_expense_receipt", "transcribe_inbox_receipt", "transcribe_receipt_file" })
+        {
+            var tool = tools.EnumerateArray().Single(t => t.GetProperty("name").GetString() == name);
+            Assert.False(tool.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean(), name);
+        }
+    }
+
+    private static async Task<HttpResponseMessage> CallTool(HttpClient client, string token, string name, string arguments = "{}")
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"" + name + "\",\"arguments\":" + arguments + "}}", Encoding.UTF8, "application/json");
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     private static WebApplicationFactory<McpHostMarker> CreateFactory(RsaSecurityKey key, FakeTransport transport) =>
         new WebApplicationFactory<McpHostMarker>().WithWebHostBuilder(web =>
         {
@@ -293,7 +387,7 @@ public class McpHttpTests
                     owner.SubjectToken = pairs["subject_token"];
                     Assert.Equal("api", pairs["audience"]);
                     Assert.Equal("exchange-client", pairs["client_id"]);
-                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"access_token\":\"api-user-token\",\"token_type\":\"Bearer\"}", Encoding.UTF8, "application/json") };
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"access_token\":\"api-user-token\",\"token_type\":\"Bearer\",\"expires_in\":300}", Encoding.UTF8, "application/json") };
                 }
                 owner.ApiBearer = request.Headers.Authorization?.Parameter;
                 owner.ApiPath = request.RequestUri!.PathAndQuery;

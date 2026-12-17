@@ -1,11 +1,22 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Caching.Memory;
 
-/// <summary>Exchanges the current request's user token for each outgoing API request.</summary>
-public sealed class ApiTokenExchangeHandler(IHttpClientFactory clients, IHttpContextAccessor accessor, IConfiguration config) : DelegatingHandler
+/// <summary>Exchanges the current request's user token for an API token on outgoing API requests.</summary>
+/// <remarks>
+/// The API token is reused until shortly before it expires, keyed by a hash of the user token
+/// it was exchanged for, so one conversation's tool calls share an exchange instead of paying
+/// a Keycloak round trip each.
+/// </remarks>
+public sealed class ApiTokenExchangeHandler(IHttpClientFactory clients, IHttpContextAccessor accessor, IConfiguration config, IMemoryCache cache) : DelegatingHandler
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>How long before its expiry an API token stops being reused.</summary>
+    private static readonly TimeSpan Slack = TimeSpan.FromSeconds(30);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -18,6 +29,24 @@ public sealed class ApiTokenExchangeHandler(IHttpClientFactory clients, IHttpCon
             throw new UnauthorizedAccessException("An authenticated bearer token is required.");
         }
 
+        var key = "api-token:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(authorization.Parameter)));
+        if (!cache.TryGetValue(key, out string? apiToken) || apiToken is null)
+        {
+            var token = await Exchange(authorization.Parameter, ct);
+            apiToken = token.AccessToken;
+            var lifetime = TimeSpan.FromSeconds(token.ExpiresIn ?? 0) - Slack;
+            if (lifetime > TimeSpan.Zero)
+            {
+                cache.Set(key, apiToken, lifetime);
+            }
+        }
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+        return await base.SendAsync(request, ct);
+    }
+
+    private async Task<ExchangeResponse> Exchange(string subjectToken, CancellationToken ct)
+    {
         // Keycloak authenticates this confidential client and verifies that the incoming
         // token was issued to it as an audience. Never send that token to the API.
         using var exchange = new HttpRequestMessage(HttpMethod.Post,
@@ -26,7 +55,7 @@ public sealed class ApiTokenExchangeHandler(IHttpClientFactory clients, IHttpCon
         {
             ["grant_type"] = "urn:ietf:params:oauth:grant-type:token-exchange",
             ["subject_token_type"] = "urn:ietf:params:oauth:token-type:access_token",
-            ["subject_token"] = authorization.Parameter,
+            ["subject_token"] = subjectToken,
             ["audience"] = "api",
             ["client_id"] = config["Mcp:ExchangeClientId"]!,
             ["client_secret"] = config["Mcp:ExchangeClientSecret"]!
@@ -41,11 +70,10 @@ public sealed class ApiTokenExchangeHandler(IHttpClientFactory clients, IHttpCon
         {
             throw new InvalidOperationException("Keycloak returned an invalid exchange response.");
         }
-
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
-        return await base.SendAsync(request, ct);
+        return token;
     }
 
     private sealed record ExchangeResponse([property: JsonPropertyName("access_token")] string AccessToken,
-        [property: JsonPropertyName("token_type")] string TokenType);
+        [property: JsonPropertyName("token_type")] string TokenType,
+        [property: JsonPropertyName("expires_in")] int? ExpiresIn);
 }
