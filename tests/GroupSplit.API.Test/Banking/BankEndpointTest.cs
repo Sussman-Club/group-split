@@ -166,6 +166,37 @@ public class BankEndpointTest : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// A bank row is one person's card charge. Filing used to accept another member as the
+    /// payer, which wrote the owner's charge down as somebody else's payment (#607).
+    /// </summary>
+    [Fact]
+    public async Task A_filed_row_is_always_paid_by_its_owner()
+    {
+        var connection = await LinkAsync();
+        var row = await RowAsync(connection, providerId: "owner-pays");
+
+        var created = await _host.Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Flat" }, Json, Ct);
+        created.EnsureSuccessStatusCode();
+        var group = (await created.Content.ReadFromJsonAsync<JsonElement>(Json, Ct)).GetProperty("id").GetGuid();
+        using var member = _host.ClientForAnotherUser();
+        var memberId = (await member.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+        var ownerId = (await _host.Client.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+        using (var scope = _host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Add(new GroupMembership { GroupId = group, UserId = memberId, JoinedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        // What an older client, or an assistant, still sends.
+        var filing = await _host.Client.PostAsJsonAsync($"/inbox/{row.Id}/file",
+            new { groupId = group, paidByUserId = memberId }, Json, Ct);
+        filing.EnsureSuccessStatusCode();
+
+        Assert.Equal(ownerId, (await filing.Content.ReadFromJsonAsync<TransactionResponse>(Json, Ct))!.PaidByUserId);
+    }
+
     [Fact]
     public async Task The_webhook_route_is_reachable_without_a_token_and_refuses_an_unknown_provider()
     {

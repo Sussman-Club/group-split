@@ -412,6 +412,31 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
             (await Client.GetAsync($"/receipts/inbox/{receiptId}/files/{theirs}", Ct)).StatusCode);
     }
 
+    /// <summary>
+    /// The uploader of a receipt filed onto somebody else's expense kept reading it, with
+    /// the group's later edits, after leaving the group (#607).
+    /// </summary>
+    [Fact]
+    public async Task A_filed_receipt_is_hidden_from_its_uploader_once_they_cannot_read_the_expense()
+    {
+        var (groupId, member) = await AGroupWithAnotherMember();
+        var memberId = (await member.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+        var meId = (await Client.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+        var (receiptId, _, _) = await FileAReceiptInto(groupId, paidBy: memberId);
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync($"/receipts/inbox/{receiptId}", Ct)).StatusCode);
+
+        await using (var scope = _host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var mine = await db.Set<GroupMembership>().SingleAsync(m => m.GroupId == groupId && m.UserId == meId, Ct);
+            mine.LeftAt = DateTimeOffset.UtcNow;
+            mine.LeftReason = LeftReason.Left;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync($"/receipts/inbox/{receiptId}", Ct)).StatusCode);
+    }
+
     private async Task<(Guid GroupId, HttpClient Member)> AGroupWithAnotherMember()
     {
         var created = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Flat" }, Json, Ct);
@@ -429,7 +454,7 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
     }
 
     /// <summary>An inbox receipt with one file of the host user's, filed as a new expense in the group.</summary>
-    private async Task<(Guid ReceiptId, Guid AttachmentId, Guid ExpenseId)> FileAReceiptInto(Guid groupId)
+    private async Task<(Guid ReceiptId, Guid AttachmentId, Guid ExpenseId)> FileAReceiptInto(Guid groupId, Guid? paidBy = null)
     {
         var receiptId = Guid.NewGuid();
         var upload = await Client.PostAsync($"/receipts/inbox/{receiptId}/files", FileContent("receipt.pdf", "application/pdf"), Ct);
@@ -451,7 +476,8 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
                 Amount = 10m,
                 Currency = "USD",
                 DateTime = DateTimeOffset.UtcNow,
-                GroupId = groupId
+                GroupId = groupId,
+                PaidByUserId = paidBy
             }
         }, Json, Ct);
         filed.EnsureSuccessStatusCode();
