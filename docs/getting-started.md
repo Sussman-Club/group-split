@@ -105,7 +105,13 @@ are moved forward by whole months when the seeder runs, so the latest expenses a
 the current month. The receipt photos go to the same storage bucket the API reads, so a run
 without storage seeds everything except the photos.
 
-The seeder is additive. Use "Reset databases and seed" to see the data as written.
+`anabel@test.com` also holds the `groupsplit-staff` realm role, so the staff console is
+there to try locally. A seed entry grants realm roles with `RealmRoles`.
+
+The seeder is additive. Use "Reset databases and seed" to see the data as written. The reset
+empties the app database but not the realm, so the seeder deletes the Keycloak accounts of
+demo users it no longer has, listed in `Keycloak:RetiredEmails` in its
+`appsettings.Development.json`.
 
 The password is `Keycloak:DefaultPassword` in the seeder's `appsettings.json`; a seed entry
 may name its own instead.

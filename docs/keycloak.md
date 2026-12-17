@@ -643,7 +643,8 @@ merchant directory and triages support tickets, with status history and staff-on
 Ordinary accounts keep their existing merchant and report visibility.
 
 The first-boot realm import and the realm reconciliation worker ensure the
-`groupsplit-staff` realm role exists, with no automatic user grants.
+`groupsplit-staff` realm role exists, with no automatic user grants. Locally the seeder grants
+it to `anabel@test.com`; nothing grants it in a deployment.
 Assign it only to staff through **Users → Role mapping → Assign role**. Do not add it to
 default roles. Ensure the clients' standard `roles` scope includes realm roles in the
 access token (`realm_access.roles`). Sign out and back in to acquire the new grant.

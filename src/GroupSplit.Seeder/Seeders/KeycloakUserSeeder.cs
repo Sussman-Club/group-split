@@ -52,6 +52,7 @@ public sealed class KeycloakUserSeeder(
         var created = 0;
         var repaired = 0;
         var skipped = 0;
+        var granted = 0;
 
         await foreach (var dto in source.ReadAsync(ct))
         {
@@ -64,7 +65,9 @@ public sealed class KeycloakUserSeeder(
                 continue;
             }
 
-            switch (await SeedUserAsync(dto, ct))
+            var outcome = await SeedUserAsync(dto, ct);
+
+            switch (outcome)
             {
                 case SeedOutcome.Created:
                     created++;
@@ -76,12 +79,38 @@ public sealed class KeycloakUserSeeder(
                     skipped++;
                     break;
             }
+
+            // Only for an account under the seeded id: one left alone under another id is not
+            // the account the app database is linked to.
+            if (outcome is not SeedOutcome.Conflicting)
+            {
+                foreach (var role in dto.RealmRoles)
+                {
+                    if (await keycloak.EnsureRealmRoleGrantedAsync(dto.ExternalUserId, role, ct))
+                    {
+                        logger.LogInformation("Granted {Role} to the Keycloak account for {Email}.", role, dto.Email);
+                        granted++;
+                    }
+                }
+            }
+        }
+
+        var removed = 0;
+
+        foreach (var email in _options.RetiredEmails)
+        {
+            if (await keycloak.FindByEmailAsync(email, ct) is { } retired)
+            {
+                await keycloak.DeleteAsync(retired.Id, ct);
+                logger.LogInformation("Deleted the retired demo account {Email} from Keycloak.", email);
+                removed++;
+            }
         }
 
         logger.LogInformation(
             "Seeded {Created} Keycloak accounts in realm {Realm}, repaired the roles of {Repaired}, "
-            + "{Skipped} left as they were.",
-            created, keycloak.Realm, repaired, skipped);
+            + "{Skipped} left as they were, granted {Granted} app roles, deleted {Removed} retired accounts.",
+            created, keycloak.Realm, repaired, skipped, granted, removed);
     }
 
     /// <summary>What a run did about one seed entry.</summary>
@@ -94,7 +123,10 @@ public sealed class KeycloakUserSeeder(
         Created,
 
         /// <summary>The account was already there and something about it was put right.</summary>
-        Repaired
+        Repaired,
+
+        /// <summary>The email belongs to another account, which was left alone.</summary>
+        Conflicting
     }
 
     private async Task<SeedOutcome> SeedUserAsync(UserSeedDto dto, CancellationToken ct)
@@ -130,7 +162,7 @@ public sealed class KeycloakUserSeeder(
                     + "console, or turn on Keycloak:ReplaceConflictingUsers to have the seeder replace it.",
                     dto.Email, conflicting.Id, dto.ExternalUserId);
 
-                return SeedOutcome.Skipped;
+                return SeedOutcome.Conflicting;
             }
 
             // Replaced rather than left alone: an account under the wrong id is exactly the
