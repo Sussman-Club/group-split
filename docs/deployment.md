@@ -785,6 +785,15 @@ subject and never on the address, because the deployment trusts `X-Forwarded-For
 whoever sends it. They are counted in the API's memory, so a deploy resets them, and a second
 API instance would keep its own count.
 
+Those limits bound one account. The model calls Azure bills for also have a cap per UTC day
+across every account, counted in PostgreSQL so a deploy does not reset it:
+`receipt-transcription` (2,000) and `decision` (20,000). Change them with
+`PaidOperations:DailyLimits:<operation>`; 0 lets nothing through. Staff can stop either one
+at once with the `staff_set_paid_operation` MCP tool (`PUT /staff/paid-operations/{operation}`)
+and read today's count with `staff_paid_operations`. A stopped or used-up transcription is
+answered 409 `RECEIPT_TRANSCRIPTION_UNAVAILABLE`, and uploading and filing still work. A
+stopped decision model just leaves inbox rows without a suggested group and category.
+
 ## Linking a bank that redirects
 
 Most institutions run their sign-in inside a popup: Plaid Link opens, the person signs in,
