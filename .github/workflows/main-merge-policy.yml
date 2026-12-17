@@ -27,9 +27,17 @@ jobs:
           # Through the environment, not interpolated: a branch name is text somebody else
           # chose, and `${{ }}` is pasted in before bash parses the line.
           HEAD_REF: ${{ github.head_ref }}
+          # A fork's own dev branch has the same name, so the name alone lets it through.
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
+
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::main only takes merges from this repository's dev, and this pull request comes from '${HEAD_REPO}'."
+            exit 1
+          fi
 
           if [ "$HEAD_REF" != "dev" ]; then
             echo "::error::main only takes merges from dev, and this pull request comes from '${HEAD_REF}'. Merge into dev first, then open dev -> main."
