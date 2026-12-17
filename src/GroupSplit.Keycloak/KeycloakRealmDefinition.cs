@@ -243,7 +243,7 @@ public static class KeycloakRealmDefinition
 
     /// <summary>
     /// What the realm worker owns outright and the import never sees: the client scopes MCP
-    /// needs and the anonymous client registration policies.
+    /// needs, the anonymous client registration policies, and the clients to delete.
     /// </summary>
     /// <remarks>
     /// Kept out of <c>realms.json</c> on purpose. An import that finds <c>clientScopes</c> in

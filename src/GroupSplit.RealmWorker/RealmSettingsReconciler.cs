@@ -7,8 +7,8 @@ namespace GroupSplit.RealmWorker;
 /// Brings the allowlisted realm, client and identity provider settings, and the first broker
 /// login flow, back to the checked-in realm export; makes the confidential clients the
 /// application signs in as exist with the secret it was given; makes the client scopes and
-/// the client registration policy MCP needs exist; and, when an admin console address is
-/// configured, points the admin realm at it.
+/// the client registration policy MCP needs exist; deletes the clients the app no longer has;
+/// and, when an admin console address is configured, points the admin realm at it.
 /// </summary>
 /// <param name="environment">
 /// Resolves the <c>${...}</c> placeholders the export carries, from the same variables the
@@ -59,6 +59,11 @@ public sealed class RealmSettingsReconciler(
         foreach (var policy in owned["anonymousClientRegistrationPolicies"]?.AsArray().OfType<JsonObject>() ?? [])
         {
             await ReconcileAnonymousRegistrationPolicyAsync(policy, ct);
+        }
+
+        foreach (var clientId in owned["retiredClients"]?.AsArray().Select(node => node!.GetValue<string>()) ?? [])
+        {
+            await DeleteRetiredClientAsync(clientId, ct);
         }
 
         if (environment(AdminConsoleUrlKey) is { Length: > 0 } adminConsoleUrl)
@@ -672,6 +677,21 @@ public sealed class RealmSettingsReconciler(
         logger.LogInformation(
             "Updated the anonymous client registration policy {Policy} on Keycloak realm {Realm}: {Settings}.",
             providerId, keycloak.Realm, string.Join(", ", changed));
+    }
+
+    /// <summary>
+    /// Deletes a client the application no longer has, so a token or login made through it
+    /// stops working instead of lingering on every realm imported while it existed.
+    /// </summary>
+    private async Task DeleteRetiredClientAsync(string clientId, CancellationToken ct)
+    {
+        if (await keycloak.GetClientAsync(clientId, ct) is not { } retired)
+        {
+            return;
+        }
+
+        await keycloak.DeleteClientAsync(retired["id"]!.GetValue<string>(), ct);
+        logger.LogWarning("Deleted the retired client {ClientId} from Keycloak realm {Realm}.", clientId, keycloak.Realm);
     }
 
     private async Task ReconcileIdentityProviderAsync(

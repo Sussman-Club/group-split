@@ -34,6 +34,9 @@ public interface IKeycloakRealmAdminClient
     /// </summary>
     Task CreateClientAsync(JsonObject client, CancellationToken ct = default);
 
+    /// <summary>Deletes the client whose internal <c>id</c> this is.</summary>
+    Task DeleteClientAsync(string id, CancellationToken ct = default);
+
     /// <summary>Every client scope of the app's realm, each with its protocol mappers.</summary>
     Task<IReadOnlyList<JsonObject>> GetClientScopesAsync(CancellationToken ct = default);
 

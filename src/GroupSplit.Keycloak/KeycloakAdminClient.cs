@@ -111,6 +111,10 @@ public sealed class KeycloakAdminClient(
             $"update protocol mapper {mapper["name"]} of client {clientId} on realm {Realm}", ct);
     }
 
+    public Task DeleteClientAsync(string id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"admin/realms/{Realm}/clients/{id}", null,
+            $"delete client {id} on realm {Realm}", ct);
+
     public Task<IReadOnlyList<JsonObject>> GetClientScopesAsync(CancellationToken ct = default) =>
         ReadListAsync<JsonObject>($"admin/realms/{Realm}/client-scopes", $"read the client scopes of realm {Realm}", ct);
 

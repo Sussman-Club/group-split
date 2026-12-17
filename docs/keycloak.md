@@ -484,10 +484,12 @@ worker a second importer.
 
 ### Retired command-line client
 
-New realms no longer create the old `cli` client. Reconciliation does not delete existing
-clients, so an operator must separately assess and revoke that client in deployed realms
-when existing users have migrated. The MCP connection requires its own OAuth configuration;
-see [mcp.md](mcp.md).
+The `cli` client went with the command-line client in #536. New realms no longer create it,
+and the worker deletes it from a realm that still has it, which ends any session signed in
+through it. `retiredClients` in
+[`realm-managed.json`](../src/GroupSplit.AppHost/Assets/keycloak/realm-managed.json) lists the
+clients it deletes. MCP, which replaced the CLI, signs in through clients of its own; see
+[mcp.md](mcp.md).
 
 ### Which account a first Google sign-in lands in
 
@@ -544,6 +546,9 @@ entries the file names.
 
 The worker reads `MCP_RESOURCE` from the AppHost: the web app's `/mcp` route locally, and the
 `mcp-resource` parameter when deployed.
+
+The same file lists the clients the worker deletes; see
+[Retired command-line client](#retired-command-line-client).
 
 ### The admin realm
 

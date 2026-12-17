@@ -632,8 +632,12 @@ public sealed class RealmSettingsReconcilerTests
         Assert.Equal("true", mapper["config"]!["access.token.claim"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// The command-line client went with the CLI in #536, but every realm imported before
+    /// then still has it, and a login through it would still be accepted.
+    /// </summary>
     [Fact]
-    public async Task A_retired_cli_client_is_not_recreated_or_deleted_by_reconciliation()
+    public async Task The_retired_cli_client_is_deleted_once_and_not_recreated()
     {
         var current = Imported();
         var legacy = (JsonObject)KeycloakRealmDefinition.Client(current, "native")!.DeepClone();
@@ -643,8 +647,12 @@ public sealed class RealmSettingsReconcilerTests
 
         await Reconcile(admin);
 
-        Assert.Contains("cli", admin.Clients.Keys);
-        Assert.DoesNotContain(admin.Writes, write => write.Contains("cli", StringComparison.Ordinal));
+        Assert.DoesNotContain("cli", admin.Clients.Keys);
+        Assert.Equal("delete client cli", Assert.Single(admin.Writes, write => write.Contains("cli", StringComparison.Ordinal)));
+
+        var writes = admin.Writes.Count;
+        await Reconcile(admin);
+        Assert.Equal(writes, admin.Writes.Count);
     }
 
     // ---- the account-deletion client -------------------------------------------------------
@@ -1168,6 +1176,14 @@ public sealed class RealmSettingsReconcilerTests
                 : ScopesOf(copy);
 
             Writes.Add($"create client {clientId}");
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteClientAsync(string id, CancellationToken ct = default)
+        {
+            var clientId = ClientIdOf(id);
+            Clients.Remove(clientId);
+            Writes.Add($"delete client {clientId}");
             return Task.CompletedTask;
         }
 
