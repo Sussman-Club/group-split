@@ -218,14 +218,32 @@ public sealed class RealmDefinitionTests
         Assert.Equal(["realm-management"], account["clientRoles"]!.AsObject().Select(entry => entry.Key));
     }
 
-    /// <summary>The import never runs again on a realm that exists, so the worker has to own it.</summary>
-    [Fact]
-    public void The_account_deletion_client_is_owned_by_the_worker()
+    /// <summary>The import never runs again on a realm that exists, so the worker has to own these.</summary>
+    [Theory]
+    [InlineData("account-deletion", "KEYCLOAK_ACCOUNT_DELETION_SECRET")]
+    [InlineData("groupsplit-mcp-exchange", "MCP_EXCHANGE_CLIENT_SECRET")]
+    public void The_confidential_clients_are_owned_by_the_worker(string clientId, string secretVariable)
     {
-        var service = Assert.Single(KeycloakRealmDefinition.ServiceClients);
+        var service = Assert.Single(KeycloakRealmDefinition.ServiceClients, client => client.ClientId == clientId);
 
-        Assert.Equal("account-deletion", service.ClientId);
-        Assert.Equal("KEYCLOAK_ACCOUNT_DELETION_SECRET", service.SecretVariable);
+        Assert.Equal(secretVariable, service.SecretVariable);
+    }
+
+    /// <summary>
+    /// The client the MCP server trades an assistant's token through. It must do that and
+    /// nothing else: no browser flow, no password grant, and no service account of its own.
+    /// </summary>
+    [Fact]
+    public void The_exchange_client_can_only_exchange_tokens()
+    {
+        var client = KeycloakRealmDefinition.Client(KeycloakRealmDefinition.Load(), "groupsplit-mcp-exchange")!;
+
+        Assert.False(client["publicClient"]!.GetValue<bool>());
+        Assert.False(client["standardFlowEnabled"]!.GetValue<bool>());
+        Assert.False(client["implicitFlowEnabled"]!.GetValue<bool>());
+        Assert.False(client["directAccessGrantsEnabled"]!.GetValue<bool>());
+        Assert.False(client["serviceAccountsEnabled"]!.GetValue<bool>());
+        Assert.Equal("true", client["attributes"]!["standard.token.exchange.enabled"]!.GetValue<string>());
     }
 
     /// <summary>

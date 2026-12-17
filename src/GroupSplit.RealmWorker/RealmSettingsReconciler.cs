@@ -6,8 +6,9 @@ namespace GroupSplit.RealmWorker;
 /// <summary>
 /// Brings the allowlisted realm, client and identity provider settings, and the first broker
 /// login flow, back to the checked-in realm export; makes the confidential clients the
-/// application signs in as exist with the secret it was given; and, when an admin console
-/// address is configured, points the admin realm at it.
+/// application signs in as exist with the secret it was given; makes the client scopes and
+/// the client registration policy MCP needs exist; and, when an admin console address is
+/// configured, points the admin realm at it.
 /// </summary>
 /// <param name="environment">
 /// Resolves the <c>${...}</c> placeholders the export carries, from the same variables the
@@ -46,6 +47,18 @@ public sealed class RealmSettingsReconciler(
         foreach (var managed in KeycloakRealmDefinition.ManagedIdentityProviders)
         {
             await ReconcileIdentityProviderAsync(desired, managed, ct);
+        }
+
+        var owned = (JsonObject)KeycloakPlaceholders.Expand(KeycloakRealmDefinition.LoadManaged(), environment)!;
+
+        foreach (var scope in owned["clientScopes"]?.AsArray().OfType<JsonObject>() ?? [])
+        {
+            await ReconcileClientScopeAsync(scope, ct);
+        }
+
+        foreach (var policy in owned["anonymousClientRegistrationPolicies"]?.AsArray().OfType<JsonObject>() ?? [])
+        {
+            await ReconcileAnonymousRegistrationPolicyAsync(policy, ct);
         }
 
         if (environment(AdminConsoleUrlKey) is { Length: > 0 } adminConsoleUrl)
@@ -141,6 +154,10 @@ public sealed class RealmSettingsReconciler(
                     "defaultClientScopes"]);
 
             picked["clientId"] = service.ClientId;
+            picked["attributes"] = Pick(source["attributes"] as JsonObject ?? [], service.Attributes);
+            picked["protocolMappers"] = new JsonArray(service.ProtocolMappers
+                .Select(name => KeycloakRealmDefinition.ProtocolMapper(source, name)!.DeepClone())
+                .ToArray());
             picked["roles"] = new JsonArray(KeycloakRealmDefinition.ServiceAccountRoles(definition, service.ClientId)
                 .Select(role => (JsonNode?)JsonValue.Create(role)).ToArray());
             serviceClients.Add(picked);
@@ -259,7 +276,7 @@ public sealed class RealmSettingsReconciler(
                 changed.Count, managed.ClientId, keycloak.Realm, string.Join(", ", changed));
         }
 
-        var mappers = await ReconcileProtocolMappersAsync(current, wanted, managed, ct);
+        var mappers = await ReconcileProtocolMappersAsync(current, wanted, managed.ProtocolMappers, managed.ClientId, ct);
 
         if (changed.Count == 0 && mappers == 0)
         {
@@ -280,12 +297,12 @@ public sealed class RealmSettingsReconciler(
     /// </remarks>
     /// <returns>How many mappers were written.</returns>
     private async Task<int> ReconcileProtocolMappersAsync(
-        JsonObject current, JsonObject wanted, ManagedClient managed, CancellationToken ct)
+        JsonObject current, JsonObject wanted, IEnumerable<string> names, string clientName, CancellationToken ct)
     {
         var clientId = current["id"]!.GetValue<string>();
         var written = 0;
 
-        foreach (var name in managed.ProtocolMappers)
+        foreach (var name in names)
         {
             var desired = KeycloakRealmDefinition.ProtocolMapper(wanted, name)!;
             var existing = KeycloakRealmDefinition.ProtocolMapper(current, name);
@@ -295,7 +312,7 @@ public sealed class RealmSettingsReconciler(
                 await keycloak.CreateProtocolMapperAsync(clientId, (JsonObject)desired.DeepClone(), ct);
                 logger.LogInformation(
                     "Added protocol mapper {Mapper} to client {ClientId} of Keycloak realm {Realm}.",
-                    name, managed.ClientId, keycloak.Realm);
+                    name, clientName, keycloak.Realm);
                 written++;
                 continue;
             }
@@ -320,7 +337,7 @@ public sealed class RealmSettingsReconciler(
             await keycloak.UpdateProtocolMapperAsync(clientId, existing, ct);
             logger.LogInformation(
                 "Updated protocol mapper {Mapper} of client {ClientId} on Keycloak realm {Realm}: {Settings}.",
-                name, managed.ClientId, keycloak.Realm, string.Join(", ", changed));
+                name, clientName, keycloak.Realm, string.Join(", ", changed));
             written++;
         }
 
@@ -371,6 +388,17 @@ public sealed class RealmSettingsReconciler(
         {
             var changed = Apply(current, wanted, KeycloakRealmDefinition.ServiceClientProperties);
 
+            if (service.Attributes.Length > 0)
+            {
+                if (current["attributes"] is not JsonObject attributes)
+                {
+                    current["attributes"] = attributes = new JsonObject();
+                }
+
+                changed.AddRange(Apply(attributes, (JsonObject)wanted["attributes"]!, service.Attributes, multiValued: true)
+                    .Select(name => $"attributes.{name}"));
+            }
+
             if (await keycloak.GetClientSecretAsync(Id(current), ct) != secret)
             {
                 current["secret"] = secret;
@@ -407,6 +435,14 @@ public sealed class RealmSettingsReconciler(
                 scope, service.ClientId, keycloak.Realm);
         }
 
+        await ReconcileProtocolMappersAsync(current, wanted, service.ProtocolMappers, service.ClientId, ct);
+
+        // A client that signs in as nobody has no service account to hold roles.
+        if (wanted["serviceAccountsEnabled"]?.GetValue<bool>() != true)
+        {
+            return;
+        }
+
         var held = await keycloak.GetServiceAccountRolesAsync(
             Id(current), KeycloakRealmDefinition.RealmManagementClientId, ct);
         var missing = roles.Except(held, StringComparer.Ordinal).ToList();
@@ -432,6 +468,210 @@ public sealed class RealmSettingsReconciler(
         }
 
         static string Id(JsonObject client) => client["id"]!.GetValue<string>();
+    }
+
+    /// <summary>
+    /// Makes a client scope exist and hold the file's description, attributes, protocol
+    /// mappers and realm roles, and puts it among the realm's default or optional scopes.
+    /// </summary>
+    /// <remarks>
+    /// The realm's default and optional scopes are what a new client is given, including one
+    /// an assistant registers for itself, so that list is what lets ChatGPT and Claude ask
+    /// for <c>mcp:read</c>. A client that already exists keeps the scopes it has. Roles are
+    /// added and never revoked: a scope that maps a role applies only to users holding one,
+    /// so the file's roles are the ones that must be there.
+    /// </remarks>
+    private async Task ReconcileClientScopeAsync(JsonObject wanted, CancellationToken ct)
+    {
+        var name = wanted["name"]!.GetValue<string>();
+        var current = await FindClientScopeAsync(name, ct);
+
+        if (current is null)
+        {
+            var created = (JsonObject)wanted.DeepClone();
+            created.Remove("realmDefault");
+            created.Remove("realmRoles");
+
+            await keycloak.CreateClientScopeAsync(created, ct);
+            logger.LogInformation("Created client scope {Scope} on Keycloak realm {Realm}.", name, keycloak.Realm);
+
+            current = await FindClientScopeAsync(name, ct)
+                ?? throw new InvalidOperationException(
+                    $"Created client scope '{name}' on Keycloak realm {keycloak.Realm}, but it does not read back.");
+        }
+        else
+        {
+            var changed = Apply(current, wanted, ["description", "protocol"]);
+
+            if (current["attributes"] is not JsonObject attributes)
+            {
+                current["attributes"] = attributes = new JsonObject();
+            }
+
+            var desiredAttributes = wanted["attributes"] as JsonObject ?? [];
+
+            changed.AddRange(Apply(attributes, desiredAttributes, desiredAttributes.Select(entry => entry.Key).ToList())
+                .Select(key => $"attributes.{key}"));
+
+            if (changed.Count > 0)
+            {
+                await keycloak.UpdateClientScopeAsync(current, ct);
+                logger.LogInformation(
+                    "Updated {Count} settings on client scope {Scope} of Keycloak realm {Realm}: {Settings}.",
+                    changed.Count, name, keycloak.Realm, string.Join(", ", changed));
+            }
+
+            await ReconcileScopeMappersAsync(current, wanted, ct);
+        }
+
+        var id = current["id"]!.GetValue<string>();
+
+        if (wanted["realmDefault"]?.GetValue<string>() is { } kind)
+        {
+            var other = kind == "default" ? "optional" : "default";
+
+            // A scope is one or the other; Keycloak refuses to add it to both.
+            if ((await keycloak.GetRealmClientScopesAsync(other, ct)).Any(scope => Named(scope, name)))
+            {
+                await keycloak.RemoveRealmClientScopeAsync(other, id, ct);
+            }
+
+            if (!(await keycloak.GetRealmClientScopesAsync(kind, ct)).Any(scope => Named(scope, name)))
+            {
+                await keycloak.AddRealmClientScopeAsync(kind, id, ct);
+                logger.LogInformation("Made {Scope} a realm {Kind} client scope on Keycloak realm {Realm}.",
+                    name, kind, keycloak.Realm);
+            }
+        }
+
+        var roles = wanted["realmRoles"]?.AsArray().Select(role => role!.GetValue<string>()).ToList() ?? [];
+
+        if (roles.Count > 0)
+        {
+            var held = await keycloak.GetClientScopeRealmRolesAsync(id, ct);
+            var missing = roles.Except(held, StringComparer.Ordinal).ToList();
+
+            if (missing.Count > 0)
+            {
+                foreach (var role in missing)
+                {
+                    await keycloak.EnsureRealmRoleAsync(role, ct);
+                }
+
+                await keycloak.AddClientScopeRealmRolesAsync(id, missing, ct);
+                logger.LogInformation("Mapped realm roles [{Roles}] on client scope {Scope} of Keycloak realm {Realm}.",
+                    string.Join(", ", missing), name, keycloak.Realm);
+            }
+        }
+
+        static bool Named(JsonObject scope, string name) => scope["name"]?.GetValue<string>() == name;
+    }
+
+    private async Task<JsonObject?> FindClientScopeAsync(string name, CancellationToken ct) =>
+        (await keycloak.GetClientScopesAsync(ct))
+        .FirstOrDefault(scope => scope["name"]?.GetValue<string>() == name);
+
+    /// <summary>
+    /// The client scope's protocol mappers, held by name as a client's are: created when
+    /// missing, and given the file's type and named config values.
+    /// </summary>
+    private async Task ReconcileScopeMappersAsync(JsonObject current, JsonObject wanted, CancellationToken ct)
+    {
+        var scopeId = current["id"]!.GetValue<string>();
+        var scopeName = wanted["name"]!.GetValue<string>();
+
+        foreach (var desired in wanted["protocolMappers"]?.AsArray().OfType<JsonObject>() ?? [])
+        {
+            var name = desired["name"]!.GetValue<string>();
+            var existing = KeycloakRealmDefinition.ProtocolMapper(current, name);
+
+            if (existing is null)
+            {
+                await keycloak.CreateClientScopeProtocolMapperAsync(scopeId, (JsonObject)desired.DeepClone(), ct);
+                logger.LogInformation("Added protocol mapper {Mapper} to client scope {Scope} of Keycloak realm {Realm}.",
+                    name, scopeName, keycloak.Realm);
+                continue;
+            }
+
+            var changed = Apply(existing, desired, ["protocol", "protocolMapper"]);
+
+            if (existing["config"] is not JsonObject config)
+            {
+                existing["config"] = config = new JsonObject();
+            }
+
+            var desiredConfig = (JsonObject)desired["config"]!;
+
+            changed.AddRange(Apply(config, desiredConfig, desiredConfig.Select(entry => entry.Key).ToList())
+                .Select(key => $"config.{key}"));
+
+            if (changed.Count > 0)
+            {
+                await keycloak.UpdateClientScopeProtocolMapperAsync(scopeId, existing, ct);
+                logger.LogInformation(
+                    "Updated protocol mapper {Mapper} of client scope {Scope} on Keycloak realm {Realm}: {Settings}.",
+                    name, scopeName, keycloak.Realm, string.Join(", ", changed));
+            }
+        }
+    }
+
+    private const string ClientRegistrationPolicyType =
+        "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy";
+
+    /// <summary>
+    /// Holds one of the policies anonymous client registration runs, by provider, to the file's
+    /// config -- Trusted Hosts, which is what lets ChatGPT and Claude register themselves and
+    /// nobody else redirect anywhere.
+    /// </summary>
+    /// <remarks>
+    /// Keycloak gives every realm its default policies as it creates it, so this normally
+    /// updates one. It creates the policy only on a realm somebody stripped of it. Only the
+    /// config entries the file names are compared; the other policies are left as they are.
+    /// </remarks>
+    private async Task ReconcileAnonymousRegistrationPolicyAsync(JsonObject wanted, CancellationToken ct)
+    {
+        var providerId = wanted["providerId"]!.GetValue<string>();
+        var desiredConfig = (JsonObject)wanted["config"]!;
+        var current = (await keycloak.GetComponentsAsync(ClientRegistrationPolicyType, ct))
+            .FirstOrDefault(component => component["subType"]?.GetValue<string>() == "anonymous"
+                                         && component["providerId"]?.GetValue<string>() == providerId);
+
+        if (current is null)
+        {
+            var realm = await keycloak.GetRealmAsync(ct);
+
+            await keycloak.CreateComponentAsync(new JsonObject
+            {
+                ["name"] = providerId,
+                ["providerId"] = providerId,
+                ["providerType"] = ClientRegistrationPolicyType,
+                ["subType"] = "anonymous",
+                ["parentId"] = realm["id"]?.DeepClone(),
+                ["config"] = desiredConfig.DeepClone()
+            }, ct);
+            logger.LogWarning("Keycloak realm {Realm} had no anonymous {Policy} client registration policy; created it.",
+                keycloak.Realm, providerId);
+            return;
+        }
+
+        if (current["config"] is not JsonObject config)
+        {
+            current["config"] = config = new JsonObject();
+        }
+
+        var changed = Apply(config, desiredConfig, desiredConfig.Select(entry => entry.Key).ToList());
+
+        if (changed.Count == 0)
+        {
+            logger.LogInformation("Anonymous client registration policy {Policy} on Keycloak realm {Realm} already matches.",
+                providerId, keycloak.Realm);
+            return;
+        }
+
+        await keycloak.UpdateComponentAsync(current, ct);
+        logger.LogInformation(
+            "Updated the anonymous client registration policy {Policy} on Keycloak realm {Realm}: {Settings}.",
+            providerId, keycloak.Realm, string.Join(", ", changed));
     }
 
     private async Task ReconcileIdentityProviderAsync(

@@ -46,8 +46,9 @@ The admin console is reached through an SSH tunnel; see
 | --- | --- | --- |
 | `web-app` | The web app's server, which holds the tokens on the browser's behalf | Authorization code with PKCE (`S256`), public. Redirects only to `${WEB_HOSTNAME}/signin-oidc`, and back after sign-out only to `${WEB_HOSTNAME}/signout-callback-oidc`. Its tokens carry `api` in the audience. |
 | `account-deletion` | The API, deleting the login of somebody who deleted their account | Client credentials only, confidential. Its service account holds `realm-management`'s `manage-users` and nothing else. See [The Keycloak client it uses](#the-keycloak-client-it-uses). |
+| `groupsplit-mcp-exchange` | The MCP server, trading an assistant's token for one the API accepts | Standard token exchange only, confidential, no service account. Exchanged tokens carry `api` in the audience. See [mcp.md](mcp.md). |
 
-A fourth client, `api`, has every flow switched off. It exists to be the audience: the API
+Another client, `api`, has every flow switched off. It exists to be the audience: the API
 accepts only tokens issued for `api`, which is why both clients people sign in through carry an
 audience mapper for it.
 
@@ -60,7 +61,7 @@ deploy no longer signs people out is
 ### The realm file
 
 [`realms.json`](../src/GroupSplit.AppHost/Assets/keycloak/realms.json) defines the
-`group-split` realm: its settings, the four clients, the Google provider and its first broker
+`group-split` realm: its settings, the clients, the Google provider and its first broker
 login flow, and which events are recorded. It holds no users apart from the `account-deletion`
 service account, because it ships to deployments.
 
@@ -506,12 +507,43 @@ The provider's switch, client ID and secret stay with the container. A realm wit
 `google` provider is not given one: its credentials are the container's, and a realm without
 the provider has nobody signing in through it.
 
-### The account-deletion client
+### The confidential clients
 
-The worker owns one client whole: `account-deletion`. Unlike `web-app` it is created when the
-realm lacks it, and on every run it is held to the file's flows, the deploy secret, exactly
-the file's roles and at least the file's default client scopes. The client, and why the worker holds it this way, are described under
+The worker owns two clients whole: `account-deletion` and `groupsplit-mcp-exchange`. Unlike
+`web-app` they are created when the realm lacks them, and on every run they are held to the
+file's flows, the deploy secret and at least the file's default client scopes.
+`account-deletion` is also held to exactly the file's roles; why is under
 [The Keycloak client it uses](#the-keycloak-client-it-uses).
+`groupsplit-mcp-exchange` has no service account and so no roles, and is held instead to
+standard token exchange being on and to its `api` audience mapper. Its secret is the
+`mcp-exchange-client-secret` parameter, generated locally like the other one.
+
+### What MCP needs
+
+[`realm-managed.json`](../src/GroupSplit.AppHost/Assets/keycloak/realm-managed.json) holds
+what the worker adds to every realm and the import never sees:
+
+- the `mcp:read` and `mcp:write` client scopes, each with an audience mapper for
+  `${MCP_RESOURCE}`, and `mcp:read` with a second one for `groupsplit-mcp-exchange`. Both are
+  realm optional scopes, so a client an assistant registers may ask for them.
+- the `groupsplit-staff-role` client scope, a realm default scope that maps the
+  `groupsplit-staff` role.
+- the anonymous Trusted Hosts client registration policy, which lets ChatGPT and Claude
+  register themselves.
+
+[mcp.md](mcp.md#keycloak-and-clients) explains why each one is set up the way it is.
+
+They live outside `realms.json` because an import that finds `clientScopes` in a realm file
+creates only those, without Keycloak's built-in `profile`, `roles` or `basic`, and one that
+finds client registration policies under `components` creates only those, without the
+defaults. The worker adds them to whatever the import made, so a fresh realm and an old one
+end up the same. It creates a missing scope, holds the description, attributes and named
+mappers of an existing one to the file, moves it into the right realm list, and adds the roles
+it maps. Of the registration policies it touches only Trusted Hosts, and only the config
+entries the file names.
+
+The worker reads `MCP_RESOURCE` from the AppHost: the web app's `/mcp` route locally, and the
+`mcp-resource` parameter when deployed.
 
 ### The admin realm
 
@@ -521,8 +553,9 @@ When it is given `Realm__AdminConsoleUrl`, which only a deployment does, the wor
 
 ### What it does not manage
 
-The worker does not manage SMTP settings, the rest of each client and provider, protocol
-unmanaged mappers, the built-in authentication flows, roles, or users.
+The worker does not manage SMTP settings, the rest of each client and provider, unmanaged
+protocol mappers, other client scopes or registration policies, the clients assistants
+register, the built-in authentication flows, roles, or users.
 Those stay with realm import and the seeder. The allowlists in
 [`KeycloakRealmDefinition`](../src/GroupSplit.Keycloak/KeycloakRealmDefinition.cs) draw that
 line.

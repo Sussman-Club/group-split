@@ -66,9 +66,13 @@ both paths to the MCP service, preserving the public host and bearer token.
 The MCP service accepts only the configured resource host. Browser Origin
 requests are rejected.
 
-Aspire always includes the MCP resource. Set its `mcp-issuer`, `mcp-resource`,
-`mcp-exchange-client-id`, and secret `mcp-exchange-client-secret` parameters;
-they have no defaults. The resource waits for the API and realm reconciliation.
+Aspire always includes the MCP resource, and running it locally needs no
+configuration. The AppHost derives the issuer from Keycloak's endpoint, the
+resource from the web app's, and uses the `groupsplit-mcp-exchange` client, whose
+secret it generates and keeps in user secrets. Deployed, the `mcp-issuer`,
+`mcp-resource` and `mcp-exchange-client-id` parameters and the
+`mcp-exchange-client-secret` secret have no defaults. The resource waits for the
+API and realm reconciliation.
 
 `Mcp__AppUrl` is the web app's origin. Tool results that return an expense, settlement,
 group, receipt inbox item, bank row, join link, guest claim link, settlement request, or
@@ -91,45 +95,44 @@ To obtain the values:
    discovery document. In this deployment it normally has the form
    `https://<web-hostname>/idp/realms/group-split`; verify it against
    `<issuer>/.well-known/openid-configuration`.
-3. In the `group-split` Keycloak realm, create a confidential OpenID Connect
-   client for the MCP server and enable Standard Token Exchange. Set
-   `MCP_EXCHANGE_CLIENT_ID` to its client ID and copy its client secret from
-   its Credentials tab to the GitHub environment secret
-   `MCP_EXCHANGE_CLIENT_SECRET`. Do not put the secret in source control or chat.
+3. Set `MCP_EXCHANGE_CLIENT_ID` to `groupsplit-mcp-exchange` and
+   `MCP_EXCHANGE_CLIENT_SECRET` to a long random string. The realm worker
+   creates that client if it is missing and holds it to the secret, so rotating
+   the secret is changing it here and deploying. Do not put the secret in
+   source control or chat.
 4. In GitHub, open the repository's Settings, Environments, `production`, and
    add the three variables and the one secret above. The existing release
    workflow refuses to start if any is missing.
 
-The values alone are not enough: configure the OAuth client scopes, audiences,
-roles and client registration below, then test the exchange before release.
+The realm worker sets up the client scopes, audiences and client registration
+below on every deploy; see
+[What MCP needs](keycloak.md#what-mcp-needs). Test the exchange before release.
 
 ## Keycloak and clients
 
 Keycloak must issue access tokens with the exact `Mcp__Resource` audience and
-the `mcp:read` scope. For write tools it must also issue `mcp:write`.
-Configure `mcp:read` and `mcp:write` client scopes, each with an audience mapper
-for that URL. On the realm's Client scopes page, set both to the Optional
-assigned type, so that every new client, registered by hand or by itself, may
-request them. `mcp:read` also needs an audience mapper for the exchange client
-below.
+the `mcp:read` scope. For write tools it must also issue `mcp:write`. The
+`mcp:read` and `mcp:write` client scopes each have an audience mapper for that
+URL, and both are realm Optional scopes, so that every new client, registered by
+hand or by itself, may request them. `mcp:read` also has an audience mapper for
+the exchange client below.
 
 A client that registers itself has full scope disabled, so its tokens carry only
 the realm roles its client scopes map, and staff tools stay hidden. Do not map
 `groupsplit-staff` on `mcp:read`: once a client scope maps a role, Keycloak
 applies it only to users who hold one of its roles, and everybody else would
-lose `mcp:read`. Create a client scope `groupsplit-staff-role` instead, of the
-Default type, with Display on consent screen, Include in token scope and
-Include in OpenID Provider Metadata off, and map `groupsplit-staff` on its
-Scope tab. Keycloak adds it to every new client and applies it only for staff.
+lose `mcp:read`. The `groupsplit-staff-role` client scope maps it instead. It
+is a realm Default scope with Display on consent screen, Include in token scope
+and Include in OpenID Provider Metadata off. Keycloak adds it to every new client
+and applies it only for staff.
 
 Configure authorization code with PKCE and exact redirect URIs for each client;
 do not enable password or implicit grants. Consult Keycloak's [MCP integration guide](https://www.keycloak.org/securing-apps/mcp-authz-server)
-for resource indicators and other client registration options. The realm
-export does not yet provision these client scopes or register assistant clients.
-Configure a confidential exchange client with standard token exchange enabled.
-The incoming access token must include that client's ID as an audience as well
-as the MCP resource URL; configure the exchange client to request the `api`
-audience and preserve the user's required role claims. Ensure the client's default
+for resource indicators and other client registration options. The exchange
+client, `groupsplit-mcp-exchange`, is confidential with standard token exchange
+on. The incoming access token must include that client's ID as an audience as
+well as the MCP resource URL, and the client's `api-audience` mapper gives the
+exchanged token the `api` audience. Ensure the client's default
 scopes include a subject (`sub`) mapper and the realm-role mapper; otherwise the
 API cannot identify the user or enforce staff access. Restrict exchange grants
 and enforce the MCP scopes so a read-only caller cannot exercise write tools.
@@ -144,8 +147,8 @@ ChatGPT and Claude, on the web and in their desktop apps, register themselves
 with Keycloak's anonymous client registration (RFC 7591), so nobody has to
 create a client or write a config file for them. Keycloak refuses anonymous
 registration until its Trusted Hosts policy names the hosts a registered client
-may redirect to. In the `group-split` realm, open Clients, Client registration,
-Anonymous access policies, Trusted Hosts, and set:
+may redirect to. The realm worker holds that policy (Clients, Client
+registration, Anonymous access policies, Trusted Hosts) to:
 
 - Trusted Hosts: `chatgpt.com`, `claude.ai`, `claude.com`, `127.0.0.1` and
   `localhost`. ChatGPT on the web redirects to

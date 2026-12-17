@@ -14,5 +14,7 @@
     <ItemGroup>
         <EmbeddedResource Include="..\GroupSplit.AppHost\Assets\keycloak\realms.json"
                           LogicalName="GroupSplit.Keycloak.Assets.realms.json" />
+        <EmbeddedResource Include="..\GroupSplit.AppHost\Assets\keycloak\realm-managed.json"
+                          LogicalName="GroupSplit.Keycloak.Assets.realm-managed.json" />
     </ItemGroup>
 </Project>

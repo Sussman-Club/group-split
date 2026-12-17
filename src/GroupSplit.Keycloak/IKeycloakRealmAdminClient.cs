@@ -34,6 +34,46 @@ public interface IKeycloakRealmAdminClient
     /// </summary>
     Task CreateClientAsync(JsonObject client, CancellationToken ct = default);
 
+    /// <summary>Every client scope of the app's realm, each with its protocol mappers.</summary>
+    Task<IReadOnlyList<JsonObject>> GetClientScopesAsync(CancellationToken ct = default);
+
+    /// <summary>Creates a client scope, protocol mappers included.</summary>
+    Task CreateClientScopeAsync(JsonObject scope, CancellationToken ct = default);
+
+    /// <summary>Replaces the client scope whose <c>id</c> the representation carries.</summary>
+    /// <remarks>Its protocol mappers are left as they are; they have calls of their own.</remarks>
+    Task UpdateClientScopeAsync(JsonObject scope, CancellationToken ct = default);
+
+    /// <summary>Adds a protocol mapper to the client scope with this <c>id</c>.</summary>
+    Task CreateClientScopeProtocolMapperAsync(string scopeId, JsonObject mapper, CancellationToken ct = default);
+
+    /// <summary>Replaces the protocol mapper, of the client scope with this <c>id</c>, that the representation carries.</summary>
+    Task UpdateClientScopeProtocolMapperAsync(string scopeId, JsonObject mapper, CancellationToken ct = default);
+
+    /// <summary>
+    /// The realm's <c>default</c> or <c>optional</c> client scopes, the ones a new client is
+    /// given, each as its <c>id</c> and <c>name</c>.
+    /// </summary>
+    Task<IReadOnlyList<JsonObject>> GetRealmClientScopesAsync(string kind, CancellationToken ct = default);
+
+    /// <summary>Makes the client scope with this <c>id</c> one of the realm's <c>default</c> or <c>optional</c> scopes.</summary>
+    Task AddRealmClientScopeAsync(string kind, string scopeId, CancellationToken ct = default);
+
+    Task RemoveRealmClientScopeAsync(string kind, string scopeId, CancellationToken ct = default);
+
+    /// <summary>The names of the realm roles the client scope with this <c>id</c> maps.</summary>
+    Task<IReadOnlyList<string>> GetClientScopeRealmRolesAsync(string scopeId, CancellationToken ct = default);
+
+    Task AddClientScopeRealmRolesAsync(string scopeId, IReadOnlyList<string> roles, CancellationToken ct = default);
+
+    /// <summary>The app realm's components of this provider type, such as its client registration policies.</summary>
+    Task<IReadOnlyList<JsonObject>> GetComponentsAsync(string type, CancellationToken ct = default);
+
+    Task CreateComponentAsync(JsonObject component, CancellationToken ct = default);
+
+    /// <summary>Replaces the component whose <c>id</c> the representation carries.</summary>
+    Task UpdateComponentAsync(JsonObject component, CancellationToken ct = default);
+
     /// <summary>Adds a protocol mapper to the client with this internal <c>id</c>.</summary>
     Task CreateProtocolMapperAsync(string clientId, JsonObject mapper, CancellationToken ct = default);
 
