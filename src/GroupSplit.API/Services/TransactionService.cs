@@ -166,22 +166,25 @@ public class TransactionService(
     /// because anybody remembered to filter them out -- EF puts the discriminator in the
     /// predicate itself.
     /// </remarks>
-    public Task<IQueryable<Expense>> List(CancellationToken ct = default)
+    public async Task<IQueryable<Expense>> List(CancellationToken ct = default)
     {
         var currentUser = userContext.User;
 
-        var groups = dbContext.Entry(currentUser).Collection(u => u.Groups).Query();
+        // Read first rather than left as a subquery, as in GroupService.GetUserActivity: a
+        // correlated EXISTS on one side of the OR stops Postgres using an index on either,
+        // and every listing and total then reads the whole expenses table.
+        var groupIds = await dbContext.Entry(currentUser).Collection(u => u.Groups).Query()
+            .Select(@group => @group.Id)
+            .ToListAsync(ct);
 
         // Two kinds of expense are the caller's to read: the ones in a group they belong
         // to -- their personal group among them -- and the ones they paid for wherever
         // those are, which is what keeps an expense in a group they have since left in
         // their own listing and totals.
-        var query = from expense in dbContext.Set<Expense>()
-                    where groups.Any(@group => @group.Id == expense.GroupId) ||
-                          expense.UserId == currentUser.Id
-                    select expense;
-
-        return Task.FromResult(query);
+        return from expense in dbContext.Set<Expense>()
+               where groupIds.Contains(expense.GroupId) ||
+                     expense.UserId == currentUser.Id
+               select expense;
     }
 
     public Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default) =>

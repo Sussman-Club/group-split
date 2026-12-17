@@ -44,7 +44,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         var term = string.IsNullOrWhiteSpace(search) ? null : search.Trim().ToLower();
         if (status == ReceiptInboxListStatus.Added)
         {
-            var expenses = AddedExpenses();
+            var expenses = await AddedExpenses(ct);
             if (term is not null)
             {
                 expenses = expenses.Where(e => e.Name.ToLower().Contains(term) ||
@@ -98,11 +98,18 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         return new PagedResponse<ReceiptInboxResponse>(await WithDuplicates(found, ct, classify: !ignored), applied.Page, applied.PageSize, count);
     }
 
-    private IQueryable<Expense> AddedExpenses()
+    /// <remarks>
+    /// The group ids are read first, for the reason <see cref="TransactionService.List"/>
+    /// gives.
+    /// </remarks>
+    private async Task<IQueryable<Expense>> AddedExpenses(CancellationToken ct)
     {
-        var groups = db.Entry(user.User).Collection(u => u.Groups).Query();
+        var groupIds = await db.Entry(user.User).Collection(u => u.Groups).Query()
+            .Select(g => g.Id)
+            .ToListAsync(ct);
+        var me = user.User.Id;
         return db.Set<Expense>().AsNoTracking()
-            .Where(e => (e.UserId == user.User.Id || groups.Any(g => g.Id == e.GroupId)) &&
+            .Where(e => (e.UserId == me || groupIds.Contains(e.GroupId)) &&
                 (e.Receipt != null || e.ReceiptAttachments.Any()));
     }
 
