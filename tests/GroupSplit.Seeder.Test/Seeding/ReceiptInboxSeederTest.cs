@@ -40,10 +40,12 @@ public class ReceiptInboxSeederTest
                 {
                     Id = Guid.NewGuid(),
                     OwnerUserId = owner.Id,
-                    MerchantName = "Bookshop",
+                    MerchantName = "Cafe Central",
                     DaysAgo = 6,
+                    Tax = 1.15m,
+                    Tip = 3.28m,
                     IsIgnored = true,
-                    Items = [new ReceiptItemSeedDto { Name = "Book", Price = 12.50m }]
+                    Items = [new ReceiptItemSeedDto { Name = "Lunch menu", Price = 16.40m }]
                 },
                 // An owner who was never seeded has nobody to keep it for.
                 new InboxReceiptSeedDto
@@ -74,7 +76,11 @@ public class ReceiptInboxSeederTest
         Assert.Equal(1, beans.Position);
         Assert.Equal(6.99m, beans.UnitPrice);
 
-        Assert.True(receipts.Single(receipt => receipt.MerchantName == "Bookshop").IsIgnored);
+        // A meal's receipt totals what the card was charged: tax and the tip on top.
+        var lunch = receipts.Single(receipt => receipt.MerchantName == "Cafe Central");
+        Assert.True(lunch.IsIgnored);
+        Assert.Equal(3.28m, lunch.Tip);
+        Assert.Equal(20.83m, lunch.Total);
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

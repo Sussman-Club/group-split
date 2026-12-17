@@ -31,7 +31,7 @@ public class JoinLinkEndpointTest : IAsyncLifetime
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task<Guid> CreateGroup(string name = "Lisbon")
+    private async Task<Guid> CreateGroup(string name = "Miami")
     {
         var response = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = name }, Json, Ct);
 
@@ -78,7 +78,7 @@ public class JoinLinkEndpointTest : IAsyncLifetime
         var made = await CreateLink(group);
 
         Assert.NotEmpty(made.Token);
-        Assert.Equal("Lisbon", made.GroupName);
+        Assert.Equal("Miami", made.GroupName);
 
         var response = await Client.GetAsync($"/groups/{group}/join-links", Ct);
         var links = await response.Content.ReadFromJsonAsync<GroupJoinLinkResponse[]>(Json, Ct);
@@ -98,7 +98,7 @@ public class JoinLinkEndpointTest : IAsyncLifetime
         var described = await them.GetFromJsonAsync<JoinLinkResponse>($"/invitations/links/{link.Token}", Json, Ct);
 
         Assert.Equal(group, described!.GroupId);
-        Assert.Equal("Lisbon", described.GroupName);
+        Assert.Equal("Miami", described.GroupName);
         Assert.False(described.AlreadyAMember);
 
         var accepted = await them.PostAsync($"/invitations/links/{link.Token}/accept", null, Ct);

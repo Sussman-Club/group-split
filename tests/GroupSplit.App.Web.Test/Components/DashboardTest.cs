@@ -29,7 +29,7 @@ namespace GroupSplit.App.Web.Test.Components;
 /// </remarks>
 public class DashboardTest : ComponentTest
 {
-    private static readonly GroupResponse Lisbon = new(Guid.NewGuid(), "Weekend in Lisbon", 3);
+    private static readonly GroupResponse Miami = new(Guid.NewGuid(), "Weekend in Miami", 3);
     private static readonly GroupResponse Flat = new(Guid.NewGuid(), "The flat", 2);
 
     private static readonly UserInfo Ana = new(Guid.NewGuid(), "Ana", "Ruiz", "ana@example.com");
@@ -43,7 +43,7 @@ public class DashboardTest : ComponentTest
     /// <summary>The cross-group feed, as the server holds it.</summary>
     private List<UserActivityResponse> _feed = [Expense("Groceries")];
 
-    private List<GroupResponse> _groupList = [Lisbon, Flat];
+    private List<GroupResponse> _groupList = [Miami, Flat];
 
     private UserPositionResponse? _position = new(0m, 0m, 0m, []);
 
@@ -92,8 +92,8 @@ public class DashboardTest : ComponentTest
         Amount = 12m,
         DateTime = DateTimeOffset.UtcNow,
         PaidByUserName = "Omar Rivero",
-        GroupId = Lisbon.Id,
-        GroupName = Lisbon.Name
+        GroupId = Miami.Id,
+        GroupName = Miami.Name
     };
 
     private IRenderedComponent<Dashboard> Open() =>
@@ -163,10 +163,10 @@ public class DashboardTest : ComponentTest
     public void The_position_leads_and_names_each_group_that_is_not_settled()
     {
         var settled = new GroupResponse(Guid.NewGuid(), "Book club", 5);
-        _groupList = [Lisbon, Flat, settled];
+        _groupList = [Miami, Flat, settled];
         _position = new UserPositionResponse(15m, 40m, 25m,
         [
-            new GroupPosition(Lisbon.Id, Lisbon.Name, 40m, false),
+            new GroupPosition(Miami.Id, Miami.Name, 40m, false),
             new GroupPosition(Flat.Id, Flat.Name, -25m, false),
             new GroupPosition(settled.Id, settled.Name, 0m, false)
         ]);
@@ -180,7 +180,7 @@ public class DashboardTest : ComponentTest
             StringComparison.Ordinal);
 
         var rows = hero.QuerySelectorAll(".gs-hero-row .who").Select(Text).ToList();
-        Assert.Equal(["Weekend in Lisbon owes you", "The flat you owe"], rows);
+        Assert.Equal(["Weekend in Miami owes you", "The flat you owe"], rows);
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public class DashboardTest : ComponentTest
     [Fact]
     public void Nothing_outstanding_reads_all_settled()
     {
-        _position = new UserPositionResponse(0m, 0m, 0m, [new GroupPosition(Lisbon.Id, Lisbon.Name, 0m, false)]);
+        _position = new UserPositionResponse(0m, 0m, 0m, [new GroupPosition(Miami.Id, Miami.Name, 0m, false)]);
 
         var hero = Open().Find(".gs-hero");
 
@@ -241,14 +241,14 @@ public class DashboardTest : ComponentTest
     public void An_archived_group_leaves_the_list_and_its_balance_stays_in_the_position()
     {
         var archived = new GroupResponse(Guid.NewGuid(), "Ski trip 2024", 4, IsArchive: true);
-        _groupList = [Lisbon, archived];
+        _groupList = [Miami, archived];
         _position = new UserPositionResponse(-30m, 0m, 30m, [new GroupPosition(archived.Id, archived.Name, -30m, true)]);
 
         var page = Open();
 
         Assert.Contains(page.FindAll(".gs-hero-row .who"), who => Text(who) == "Ski trip 2024 you owe");
         Assert.DoesNotContain(page.FindAll(".gs-list .gs-row .title"), title => Text(title) == "Ski trip 2024");
-        Assert.Contains(page.FindAll(".gs-list .gs-row .title"), title => Text(title) == "Weekend in Lisbon");
+        Assert.Contains(page.FindAll(".gs-list .gs-row .title"), title => Text(title) == "Weekend in Miami");
     }
 
     /// <summary>
@@ -259,8 +259,8 @@ public class DashboardTest : ComponentTest
     public void Your_groups_says_where_you_stand_in_each_and_opens_it()
     {
         var mine = new GroupResponse(Ana.Id, "Personal", 1) { IsPersonal = true };
-        _groupList = [Lisbon, Flat, mine];
-        _position = new UserPositionResponse(40m, 40m, 0m, [new GroupPosition(Lisbon.Id, Lisbon.Name, 40m, false)]);
+        _groupList = [Miami, Flat, mine];
+        _position = new UserPositionResponse(40m, 40m, 0m, [new GroupPosition(Miami.Id, Miami.Name, 40m, false)]);
 
         var page = Open();
 
@@ -268,9 +268,9 @@ public class DashboardTest : ComponentTest
         AngleSharp.Dom.IElement Row(string name) =>
             rows.Single(row => row.QuerySelector(".title")!.TextContent.Trim() == name);
 
-        Assert.Equal("3 members", Text(Row("Weekend in Lisbon").QuerySelector(".meta")!));
-        Assert.Equal("+$40.00", Text(Row("Weekend in Lisbon").QuerySelector(".gs-money")!));
-        Assert.Equal("owed to you", Text(Row("Weekend in Lisbon").QuerySelector(".when")!));
+        Assert.Equal("3 members", Text(Row("Weekend in Miami").QuerySelector(".meta")!));
+        Assert.Equal("+$40.00", Text(Row("Weekend in Miami").QuerySelector(".gs-money")!));
+        Assert.Equal("owed to you", Text(Row("Weekend in Miami").QuerySelector(".when")!));
 
         Assert.Equal("$0.00", Text(Row("The flat").QuerySelector(".gs-money")!));
         Assert.Equal("settled", Text(Row("The flat").QuerySelector(".when")!));

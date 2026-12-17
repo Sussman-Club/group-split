@@ -193,7 +193,7 @@ public class RateLimitEndpointTest : IAsyncLifetime
 
     private async Task<Guid> CreateGroup()
     {
-        var response = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Lisbon" }, Json, Ct);
+        var response = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Miami" }, Json, Ct);
 
         response.EnsureSuccessStatusCode();
 

@@ -20,7 +20,7 @@
             "ProviderCategory": "FOOD_AND_DRINK",
             "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
             "PaymentChannel": "in store",
-            "City": "Lisbon"
+            "City": "Miami"
           },
           {
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F611",
@@ -31,7 +31,7 @@
             "ProviderCategory": "FOOD_AND_DRINK",
             "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
             "PaymentChannel": "in store",
-            "City": "Lisbon",
+            "City": "Miami",
             "Pending": true
           },
           {
@@ -64,7 +64,7 @@
             "ProviderCategory": "TRANSPORTATION",
             "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
             "PaymentChannel": "online",
-            "City": "Lisbon"
+            "City": "Miami"
           }
         ]
       },
@@ -89,7 +89,7 @@
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F621",
             "DaysAgo": 5,
             "AuthorizedDaysAgo": 9,
-            "Amount": 46.2,
+            "Amount": 50.8,
             "Description": "TRATTORIA DA ENZO",
             "MerchantName": "Trattoria da Enzo",
             "ProviderCategory": "FOOD_AND_DRINK",
@@ -123,7 +123,7 @@
             "ProviderCategory": "HOME_IMPROVEMENT",
             "ProviderCategoryDetailed": "HOME_IMPROVEMENT_FURNITURE",
             "PaymentChannel": "in store",
-            "City": "Lisbon"
+            "City": "Miami"
           },
           {
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F641",
@@ -134,7 +134,7 @@
             "ProviderCategory": "MEDICAL",
             "ProviderCategoryDetailed": "MEDICAL_PHARMACIES_AND_SUPPLEMENTS",
             "PaymentChannel": "in store",
-            "City": "Lisbon"
+            "City": "Miami"
           },
           {
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F642",
@@ -145,7 +145,7 @@
             "ProviderCategory": "FOOD_AND_DRINK",
             "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
             "PaymentChannel": "in store",
-            "City": "Lisbon"
+            "City": "Miami"
           }
         ]
       }
@@ -172,7 +172,7 @@
             "ProviderCategory": "GENERAL_MERCHANDISE",
             "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_SUPERSTORES",
             "PaymentChannel": "in store",
-            "City": "Lisbon"
+            "City": "Miami"
           },
           {
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F661",
@@ -183,15 +183,15 @@
             "ProviderCategory": "FOOD_AND_DRINK",
             "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
             "PaymentChannel": "in store",
-            "City": "Lisbon",
+            "City": "Miami",
             "Pending": true
           },
           {
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F662",
             "DaysAgo": 3,
             "Amount": 54.99,
-            "Description": "NOS COMUNICACOES",
-            "MerchantName": "NOS Internet",
+            "Description": "COMCAST XFINITY",
+            "MerchantName": "Xfinity Internet",
             "ProviderCategory": "RENT_AND_UTILITIES",
             "ProviderCategoryDetailed": "RENT_AND_UTILITIES_INTERNET_AND_CABLE",
             "PaymentChannel": "online"
@@ -200,8 +200,8 @@
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F663",
             "DaysAgo": 6,
             "Amount": 23.75,
-            "Description": "GLOVO *ORDER",
-            "MerchantName": "Glovo",
+            "Description": "DOORDASH*ORDER",
+            "MerchantName": "DoorDash",
             "ProviderCategory": "FOOD_AND_DRINK",
             "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
             "PaymentChannel": "online",
@@ -211,7 +211,7 @@
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F664",
             "DaysAgo": 9,
             "Amount": -45.0,
-            "Description": "MBWAY FROM ANABEL",
+            "Description": "ZELLE FROM ANABEL",
             "ProviderCategory": "TRANSFER_IN",
             "ProviderCategoryDetailed": "TRANSFER_IN_ACCOUNT_TRANSFER",
             "PaymentChannel": "other"
@@ -241,7 +241,7 @@
             "ProviderCategory": "TRANSPORTATION",
             "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
             "PaymentChannel": "online",
-            "City": "Lisbon"
+            "City": "Miami"
           },
           {
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F681",
@@ -252,17 +252,17 @@
             "ProviderCategory": "FOOD_AND_DRINK",
             "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
             "PaymentChannel": "in store",
-            "City": "Lisbon"
+            "City": "Miami"
           },
           {
             "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F682",
             "DaysAgo": 8,
             "Amount": 64.0,
-            "Description": "PITCH HIRE ESTADIO",
+            "Description": "PITCH HIRE BAYFRONT",
             "ProviderCategory": "ENTERTAINMENT",
             "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
             "PaymentChannel": "in store",
-            "City": "Lisbon"
+            "City": "Miami"
           }
         ]
       },

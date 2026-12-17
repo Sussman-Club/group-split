@@ -28,7 +28,7 @@ public class GroupSchemaIntegrityTest(ApiTestFixture fixture) : ApiUnitTest(fixt
     private CancellationToken Ct => TestContext.Current.CancellationToken;
     private Guid Self => GetService<ICurrentUser>().User.Id;
 
-    private Task<Data.Entities.Group> AGroup(string name = "Lisbon") =>
+    private Task<Data.Entities.Group> AGroup(string name = "Miami") =>
         Groups.CreateGroup(new CreateGroupRequest { Name = name }, Ct).AsTask();
 
     private async Task<(IServiceScope Scope, Data.Entities.User User)> AnotherPerson()

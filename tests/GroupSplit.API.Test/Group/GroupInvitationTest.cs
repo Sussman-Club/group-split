@@ -30,7 +30,7 @@ public class GroupInvitationTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     private IGroupService Groups => GetService<IGroupService>();
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private Task<Data.Entities.Group> AGroup(string name = "Lisbon") =>
+    private Task<Data.Entities.Group> AGroup(string name = "Miami") =>
         Groups.CreateGroup(new CreateGroupRequest { Name = name }, Ct).AsTask();
 
     private static InviteToGroupRequest Asking(params string[] names) =>

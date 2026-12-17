@@ -73,7 +73,7 @@ public class TransactionFilterTest(ApiTestFixture fixture) : ApiUnitTest(fixture
     public async Task A_group_narrows_to_that_group()
     {
         var home = await GroupWithCategory("Home", "Groceries");
-        var trip = await GroupWithCategory("Lisbon", "Lodging");
+        var trip = await GroupWithCategory("Miami", "Lodging");
 
         await Expense(home, "Costco", 20m, DateTimeOffset.UtcNow);
         await Expense(trip, "Hotel", 300m, DateTimeOffset.UtcNow);
@@ -99,7 +99,7 @@ public class TransactionFilterTest(ApiTestFixture fixture) : ApiUnitTest(fixture
     public async Task A_category_is_matched_whatever_its_casing()
     {
         var home = await GroupWithCategory("Home", "Groceries");
-        var trip = await GroupWithCategory("Lisbon", "Lodging");
+        var trip = await GroupWithCategory("Miami", "Lodging");
 
         await Expense(home, "Costco", 20m, DateTimeOffset.UtcNow);
         await Expense(trip, "Hotel", 300m, DateTimeOffset.UtcNow);
@@ -162,7 +162,7 @@ public class TransactionFilterTest(ApiTestFixture fixture) : ApiUnitTest(fixture
     public async Task Search_matches_anywhere_it_is_asked_to(string term, string _)
     {
         var home = await GroupWithCategory("Home", "Groceries");
-        var trip = await GroupWithCategory("Lisbon", "Lodging");
+        var trip = await GroupWithCategory("Miami", "Lodging");
 
         await Expense(home, "Costco", 20m, DateTimeOffset.UtcNow, description: "The weekly shop");
         await Expense(trip, "Hotel", 300m, DateTimeOffset.UtcNow);
@@ -219,7 +219,7 @@ public class TransactionFilterTest(ApiTestFixture fixture) : ApiUnitTest(fixture
     public async Task Filters_narrow_together_rather_than_separately()
     {
         var home = await GroupWithCategory("Home", "Groceries");
-        var trip = await GroupWithCategory("Lisbon", "Lodging");
+        var trip = await GroupWithCategory("Miami", "Lodging");
 
         await Expense(home, "Costco", 20m, DateTimeOffset.UtcNow);
         await Expense(trip, "Costco", 40m, DateTimeOffset.UtcNow);
