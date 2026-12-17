@@ -137,7 +137,8 @@ public sealed class RealmSettingsReconciler(
         {
             var source = KeycloakRealmDefinition.Client(definition, service.ClientId)!;
             var picked = Pick(source,
-                [.. KeycloakRealmDefinition.ServiceClientProperties, "name", "description", "protocol", "secret"]);
+                [.. KeycloakRealmDefinition.ServiceClientProperties, "name", "description", "protocol", "secret",
+                    "defaultClientScopes"]);
 
             picked["clientId"] = service.ClientId;
             picked["roles"] = new JsonArray(KeycloakRealmDefinition.ServiceAccountRoles(definition, service.ClientId)
@@ -328,7 +329,8 @@ public sealed class RealmSettingsReconciler(
 
     /// <summary>
     /// Makes a client the application signs in as exist, and hold exactly what the file says:
-    /// its flows, the secret the deployment gives it, and its service account's roles.
+    /// its flows, the secret the deployment gives it, and its service account's roles -- and at
+    /// least the default client scopes the file gives it.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -388,6 +390,21 @@ public sealed class RealmSettingsReconciler(
                     "Client {ClientId} on Keycloak realm {Realm} already matches the repository settings.",
                     service.ClientId, keycloak.Realm);
             }
+        }
+
+        // At least the file's scopes rather than exactly: Keycloak links default scopes of its
+        // own to a client, service_account among them, and those are left alone. The file's are
+        // the ones the client cannot work without -- since Keycloak 26.8.2 the Admin API answers
+        // 401 to a token without kc-admin-api, and a realm imported earlier has no client with it.
+        var scopes = wanted["defaultClientScopes"]?.AsArray().Select(scope => scope!.GetValue<string>()).ToList() ?? [];
+        var linked = await keycloak.GetDefaultClientScopesAsync(Id(current), ct);
+
+        foreach (var scope in scopes.Except(linked, StringComparer.Ordinal))
+        {
+            await keycloak.AddDefaultClientScopeAsync(Id(current), scope, ct);
+            logger.LogInformation(
+                "Made {Scope} a default client scope of client {ClientId} on Keycloak realm {Realm}.",
+                scope, service.ClientId, keycloak.Realm);
         }
 
         var held = await keycloak.GetServiceAccountRolesAsync(

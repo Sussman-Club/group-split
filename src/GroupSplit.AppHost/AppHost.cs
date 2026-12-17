@@ -63,9 +63,9 @@ var cache = builder.AddRedis("cache")
 var accountDeletionSecret = builder.AddAccountDeletionSecret();
 
 var keycloak = builder.AddKeycloak("keycloak")
-    // Aspire 17 defaults to Keycloak 26.8, whose Admin API requires a new client scope.
-    // Keep the previous image until existing realms and the account-deletion client migrate.
-    .WithImageTag("26.6")
+    // Pinned so an Aspire upgrade does not move Keycloak on its own: a minor release can change
+    // what its Admin API accepts, as 26.8.2 did with the kc-admin-api scope (realms.json).
+    .WithImageTag("26.8")
     .WithGoogleSignIn()
     .WithAccountDeletionSecret(accountDeletionSecret)
     .WithPostgres(keycloakDb)
@@ -142,6 +142,10 @@ var mcp = builder.AddDotnetProject("mcp", "../GroupSplit.Mcp")
     .WaitFor(keycloak)
     .WithHealthEndpoints();
 
+// The API names the client a token was exchanged by to tell what was recorded through MCP:
+// an exchanged token's azp is this client, and nobody else's is.
+api.WithEnvironment("Mcp__ExchangeClientId", mcpExchangeClientId);
+
 var web = builder.AddDotnetProject("web", "../GroupSplit.App/GroupSplit.App.Web")
     .WithReference(keycloak)
     .WithReference(mcp)
@@ -153,6 +157,12 @@ var web = builder.AddDotnetProject("web", "../GroupSplit.App/GroupSplit.App.Web"
     .WithBrowserLogs();
 
 web.WithFirebaseWebPush(api);
+
+// Where the links in MCP results point: the web app this MCP server belongs to.
+if (builder.ExecutionContext.IsRunMode)
+{
+    mcp.WithEnvironment("Mcp__AppUrl", web.GetEndpoint("https"));
+}
 
 // Each browser store (and an unpacked development build) may use a different ID.
 var receiptImporterIds = builder.AddOptionalParameter("receipt-importer-extension-ids", "aaclkbbjgicajpnjoigfjnlmpiocngmp,ajofnofdakhcjkgjijkdenieilgndpeb");
@@ -345,7 +355,8 @@ else
         .WithFirebasePush()
         .WithManagementHealthcheck();
 
-    mcp.WithManagementHealthcheck()
+    mcp.WithEnvironment("Mcp__AppUrl", hostname)
+        .WithManagementHealthcheck()
         .WithRemoteImageTag(deploymentVersion);
 
     dbServer.AsDeployedPostgres();

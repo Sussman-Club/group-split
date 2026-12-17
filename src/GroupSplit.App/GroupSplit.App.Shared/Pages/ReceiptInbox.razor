@@ -120,7 +120,7 @@ else if (_rows is not null)
             <div class="gs-receipt-inbox-thumb">
                 <MerchantMark MerchantName="@(row.MerchantDisplayName ?? row.Receipt.MerchantName)" MerchantLogoUrl="@ReceiptLogo(row)" />
             </div>
-            <div class="gs-receipt-inbox-copy"><strong>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["New receipt"].Value)</strong><span>@(row.Receipt.PurchaseDate?.ToString("MMM d, yyyy") ?? Loc["Add purchase date"].Value) · @(source is null ? Loc["Manual entry"].Value : source.ContentType == "application/pdf" ? "PDF" : Loc["Photo"].Value)</span>@if (_filter == ReceiptFilter.Added && row.ExpenseName is not null) { <span>@Loc["Added to: {0}", row.ExpenseName]</span> }@if (row.PossibleDuplicates.Count > 0) { <span class="gs-receipt-duplicate">@Loc["Possible duplicate receipt"]</span> }</div>
+            <div class="gs-receipt-inbox-copy"><strong>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["New receipt"].Value)</strong><span>@(row.Receipt.PurchaseDate?.ToString("MMM d, yyyy") ?? Loc["Add purchase date"].Value) · @(source is null ? Loc["Manual entry"].Value : source.ContentType == "application/pdf" ? "PDF" : Loc["Photo"].Value)</span>@if (_filter == ReceiptFilter.Added && row.ExpenseName is not null) { <span>@Loc["Added to: {0}", row.ExpenseName]</span> }@if (row.PossibleDuplicates.Count > 0) { <span class="gs-receipt-duplicate">@Loc["Possible duplicate receipt"]</span> }@if (row.ExpenseId is null && ReceiptInboxReview.IsUnread(row)) { <span class="gs-receipt-unread-label">@Loc["Not read yet"]</span> }</div>
             <div class="gs-receipt-inbox-end"><Money Value="@row.Receipt.Total" Currency="@row.Currency" /></div>
         </a>
         @if (_selectMode) { }
@@ -214,6 +214,7 @@ else if (_rows is not null)
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+        Changes.ReceiptsChanged += ReloadAfterChange;
         try { _selectionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/GroupSplit.App.Shared/js/inbox-selection.js"); _selectionReference = DotNetObjectReference.Create(this); _selectionBinding = await _selectionModule.InvokeAsync<IJSObjectReference>("attach", _selectionRoot, _selectionReference); }
         catch (JSException) { }
     }
@@ -499,9 +500,29 @@ else if (_rows is not null)
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
+    /// <summary>Why a reading failed, worded the way the same failure is anywhere else in the app.</summary>
+    private ApiError ReadFailure(ReceiptImportResponse result) => new(ApiErrorKind.Refused, result.ReadFailureCode switch
+    {
+        // Read, but with nothing a bill could hold: no items, or figures out of range.
+        GroupSplit.Shared.Errors.ErrorCodes.ReceiptInvalid => Loc["Nothing usable could be read from it. Enter the details yourself."].Value,
+        { } code when ErrorMessages.Knows(code) => ErrorMessages.For(code),
+        _ => result.ReadFailure ?? ErrorMessages.Generic
+    }, result.ReadFailureCode);
     [JSInvokable] public async Task RefreshImportedReceipts() => await InvokeAsync(async () => { await Load(); StateHasChanged(); });
+    /// <summary>
+    /// Receipts changed somewhere: on another device, through the importer, or by this page.
+    /// While this page is in the middle of something it will reload when that finishes, so a
+    /// reload now would only pull rows out from under it.
+    /// </summary>
+    private Task ReloadAfterChange() => InvokeAsync(async () =>
+    {
+        if (_busy || _uploading) return;
+        await Load();
+        StateHasChanged();
+    });
     public async ValueTask DisposeAsync()
     {
+        Changes.ReceiptsChanged -= ReloadAfterChange;
         _suggestionLoad?.Cancel(); _suggestionLoad?.Dispose();
         try { if (_selectionBinding is not null) { await _selectionBinding.InvokeVoidAsync("dispose"); await _selectionBinding.DisposeAsync(); } if (_selectionModule is not null) await _selectionModule.DisposeAsync(); }
         catch (JSDisconnectedException) { }
@@ -617,40 +638,27 @@ else if (_rows is not null)
             var completed = 0;
             var failed = 0;
             var alreadyImported = 0;
+            var unread = 0;
             Guid? singleReceiptId = null;
             foreach (var file in files)
             {
                 _uploadProgress = Loc["Importing receipt {0} of {1}…", completed + failed + alreadyImported + 1, files.Count].Value;
                 await InvokeAsync(StateHasChanged);
-                var alreadyExists = false;
+                ReceiptImportResponse? result = null;
                 var succeeded = await Errors.TryAsync(async () =>
                 {
-                    var id = Guid.NewGuid();
+                    _uploadProgress = Loc["Reading receipt…"].Value;
+                    await InvokeAsync(StateHasChanged);
                     await using var stream = file.OpenReadStream(10 * 1024 * 1024);
-                    var uploaded = await Client.UploadInboxReceiptFileAsync(id, new FileParameter(stream, file.Name, file.ContentType));
-                    singleReceiptId = uploaded.ReceiptId ?? id;
-                    alreadyExists = singleReceiptId != id;
-                    if (!alreadyExists)
-                    {
-                        _uploadProgress = Loc["Reading receipt…"].Value;
-                        await InvokeAsync(StateHasChanged);
-                        await Errors.TryAsync(async () =>
-                        {
-                            var draft = await Client.TranscribeInboxReceiptAsync(singleReceiptId.Value, uploaded.Id);
-                            try
-                            {
-                                await Client.SaveExtractedInboxReceiptAsync(singleReceiptId.Value, draft.Receipt);
-                            }
-                            catch (Exception exception) when (ApiErrors.IsApiFailure(exception) &&
-                                                              ApiErrors.Read(exception) is { Code: GroupSplit.Shared.Errors.ErrorCodes.ReceiptSourceAlreadyImported } duplicate)
-                            {
-                                // The API removed this copy; open the receipt that was already here.
-                                alreadyExists = true;
-                                singleReceiptId = duplicate.Extension<Guid?>("receiptId");
-                            }
-                        }, Loc["Could not read the receipt. You can review it and enter the details manually."].Value);
-                    }
+                    result = await Client.ImportInboxReceiptAsync(new FileParameter(stream, file.Name, file.ContentType));
                 }, Loc["Could not upload receipt: {0}", file.Name].Value);
+                var alreadyExists = result?.Outcome is ReceiptImportOutcome.AlreadyInInbox or ReceiptImportOutcome.AlreadyInExpense;
+                if (result is not null) singleReceiptId = result.ReceiptId;
+                if (result is { Outcome: ReceiptImportOutcome.AddedUnread } unreadResult)
+                {
+                    unread++;
+                    await Errors.ShowAsync(ReadFailure(unreadResult), Loc["Could not read the receipt. You can review it and enter the details manually."].Value);
+                }
                 if (!succeeded) failed++;
                 else if (alreadyExists) alreadyImported++;
                 else completed++;
@@ -661,6 +669,7 @@ else if (_rows is not null)
                 return;
             }
             _uploadProgress = Loc["Finished: {0} uploaded, {1} already in your inbox, {2} failed.", completed, alreadyImported, failed].Value;
+            if (unread > 0) _uploadProgress += " " + Loc["{0} could not be read. They are marked Not read yet: open one to read it again or enter its details.", unread].Value;
             _filter = ReceiptFilter.Waiting;
             await Load();
         }

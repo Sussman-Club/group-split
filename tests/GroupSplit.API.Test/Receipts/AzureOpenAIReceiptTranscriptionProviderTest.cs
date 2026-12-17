@@ -1,3 +1,4 @@
+using System.ClientModel;
 using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
@@ -336,14 +337,64 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
         Assert.Same(selected, keyed);
     }
 
+    [Fact]
+    public async Task A_fast_failure_is_read_once_more_and_the_second_reading_is_kept()
+    {
+        var client = new StubChatClient("""{"subtotal":10,"tax":0,"tip":0,"total":10,"items":[]}""",
+            new HttpRequestException("Azure is busy"));
+        var provider = new AzureOpenAIReceiptTranscriptionProvider(client, NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+
+        var receipt = await provider.Transcribe(
+            new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(10, receipt.Total);
+        Assert.Equal(2, client.Calls);
+    }
+
+    [Fact]
+    public async Task A_timeout_and_a_refused_request_are_not_read_again()
+    {
+        var timingOut = new StubChatClient(new TaskCanceledException("timed out", new TimeoutException()));
+        var refused = new StubChatClient(new ClientResultException("unsupported file", new StubResponse(400)));
+        foreach (var client in new[] { timingOut, refused })
+        {
+            var provider = new AzureOpenAIReceiptTranscriptionProvider(client, NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            await Assert.ThrowsAsync<BadGatewayException>(() => provider.Transcribe(
+                new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]),
+                TestContext.Current.CancellationToken));
+            Assert.Equal(1, client.Calls);
+        }
+    }
+
+    private sealed class StubResponse(int status) : System.ClientModel.Primitives.PipelineResponse
+    {
+        public override int Status => status;
+        public override string ReasonPhrase => string.Empty;
+        public override Stream? ContentStream { get; set; }
+        public override BinaryData Content => BinaryData.Empty;
+        protected override System.ClientModel.Primitives.PipelineResponseHeaders HeadersCore => throw new NotSupportedException();
+        public override BinaryData BufferContent(CancellationToken cancellationToken = default) => BinaryData.Empty;
+        public override ValueTask<BinaryData> BufferContentAsync(CancellationToken cancellationToken = default) => new(BinaryData.Empty);
+        public override void Dispose()
+        {
+        }
+    }
+
     private sealed class StubChatClient : IChatClient
     {
         private readonly string? response;
         private readonly Exception? failure;
+        private readonly Exception? firstFailure;
 
         public StubChatClient(string response) => this.response = response;
 
         public StubChatClient(Exception failure) => this.failure = failure;
+
+        /// <summary>Fails the first call, then answers.</summary>
+        public StubChatClient(string response, Exception firstFailure) => (this.response, this.firstFailure) = (response, firstFailure);
+
+        public int Calls { get; private set; }
 
         public string Prompt { get; private set; } = string.Empty;
 
@@ -360,9 +411,15 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
                 "\n",
                 message.Contents.OfType<DataContent>().Select(content => content.Name ?? string.Empty));
 
+            Calls++;
             if (failure is not null)
             {
                 throw failure;
+            }
+
+            if (firstFailure is not null && Calls == 1)
+            {
+                throw firstFailure;
             }
 
             var assistant = new ChatMessage(ChatRole.Assistant, response!);

@@ -81,7 +81,7 @@ ship. It has two jobs. How a deploy runs after it is in [deployment.md](deployme
 - restores and builds the five unit suites and the migrations project in Release;
 - runs [`check-css.py`](#the-css-check) over the shared bundle;
 - runs the deploy scripts' own test, `.github/scripts/classify-komodo-failure.test.sh`;
-- checks the plugin manifest and MCP skill tool names;
+- checks that the MCP skills name real tools with the right scopes;
 - builds the web app in Debug, the configuration `aspire do` deploys from, where some build
   steps exist only in Debug;
 - runs the five suites with a TRX report and Cobertura coverage each;

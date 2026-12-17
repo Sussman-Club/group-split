@@ -167,6 +167,52 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
             expenseId, attachment.Id, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// Every route that serves or changes a receipt file, asked by somebody with no claim
+    /// on it. Each is a 404, and none of them touches storage.
+    /// </summary>
+    /// <remarks>
+    /// Transcribing is not asked here: this host mocks the transcription service, and the
+    /// real one reads the file through the same download that is refused below.
+    /// </remarks>
+    [Fact]
+    public async Task A_stranger_can_neither_read_nor_change_another_persons_receipt_files()
+    {
+        var expenseId = await CreateExpense();
+        var upload = await Client.PostAsync(
+            $"/transactions/{expenseId}/receipt-attachments", FileContent("dinner.jpg", "image/jpeg"), Ct);
+        upload.EnsureSuccessStatusCode();
+        var attachment = (await upload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
+
+        var draftId = Guid.NewGuid();
+        var draftUpload = await Client.PostAsync(
+            $"/receipts/inbox/{draftId}/files", FileContent("bill.pdf", "application/pdf"), Ct);
+        draftUpload.EnsureSuccessStatusCode();
+        var draftFile = (await draftUpload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
+
+        _storage.Invocations.Clear();
+        using var other = _host.ClientForAnotherUser();
+
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"/transactions/{expenseId}/receipt-attachments", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"/transactions/{expenseId}/receipt-attachments/{attachment.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.DeleteAsync($"/transactions/{expenseId}/receipt-attachments/{attachment.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"/transactions/{expenseId}/receipt", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await other.GetAsync($"/receipts/inbox/{draftId}/files/{draftFile.Id}", Ct)).StatusCode);
+
+        Assert.Empty(_storage.Invocations);
+
+        // And the owner still has both, so the refusals above were not a broken route.
+        Assert.Equal(HttpStatusCode.OK,
+            (await Client.GetAsync($"/transactions/{expenseId}/receipt-attachments/{attachment.Id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await Client.GetAsync($"/receipts/inbox/{draftId}/files/{draftFile.Id}", Ct)).StatusCode);
+    }
+
     [Fact]
     public async Task Bank_row_receipt_attachment_routes_are_removed()
     {
@@ -251,6 +297,59 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
         using var other = _host.ClientForAnotherUser();
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/receipts/inbox/{receiptId}", Ct)).StatusCode);
         (await Client.PostAsJsonAsync($"/receipts/inbox/{receiptId}/file", file, Json, Ct)).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>
+    /// Taking the bill off an expense, rather than deleting the expense, still leaves the
+    /// uploader their copy: the receipt and its file go back to their inbox as waiting, and
+    /// nothing is removed from storage.
+    /// </summary>
+    [Fact]
+    public async Task Deleting_an_expenses_receipt_returns_it_and_its_file_to_the_inbox()
+    {
+        var receiptId = Guid.NewGuid();
+        var upload = await Client.PostAsync($"/receipts/inbox/{receiptId}/files", FileContent("receipt.pdf", "application/pdf"), Ct);
+        upload.EnsureSuccessStatusCode();
+        var attachment = (await upload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
+        var details = new SaveReceiptRequest
+        {
+            MerchantName = "Shop",
+            Subtotal = 10m,
+            Total = 10m,
+            Items = [new ReceiptItemInput { Name = "Lunch", UnitPrice = 10m, TotalPrice = 10m }]
+        };
+        (await Client.PutAsJsonAsync($"/receipts/inbox/{receiptId}", new SaveReceiptInboxRequest { Receipt = details }, Json, Ct)).EnsureSuccessStatusCode();
+        var file = new FileReceiptInboxRequest
+        {
+            NewExpense = new CreateTransactionRequest
+            {
+                Name = "Lunch",
+                Amount = 10m,
+                Currency = "USD",
+                DateTime = DateTimeOffset.UtcNow
+            }
+        };
+        var filedResponse = await Client.PostAsJsonAsync($"/receipts/inbox/{receiptId}/file", file, Json, Ct);
+        filedResponse.EnsureSuccessStatusCode();
+        var expenseId = (await filedResponse.Content.ReadFromJsonAsync<ReceiptInboxResponse>(Json, Ct))!.ExpenseId;
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"/transactions/{expenseId}/receipt", Ct)).StatusCode);
+
+        var waiting = Assert.Single((await Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
+        Assert.Equal(receiptId, waiting.Id);
+        Assert.Null(waiting.ExpenseId);
+        Assert.Equal("Lunch", Assert.Single(waiting.Receipt.Items).Name);
+        Assert.Equal(attachment.Id, Assert.Single(waiting.Attachments).Id);
+        var download = await Client.GetAsync($"/receipts/inbox/{receiptId}/files/{attachment.Id}", Ct);
+        download.EnsureSuccessStatusCode();
+        Assert.Equal(StoredFile, await download.Content.ReadAsByteArrayAsync(Ct));
+
+        // The expense stays, without the bill or its file.
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync($"/transactions/{expenseId}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync($"/transactions/{expenseId}/receipt", Ct)).StatusCode);
+        Assert.Empty((await Client.GetFromJsonAsync<List<ReceiptAttachmentResponse>>(
+            $"/transactions/{expenseId}/receipt-attachments", Json, Ct))!);
+        _storage.Verify(storage => storage.DeleteObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

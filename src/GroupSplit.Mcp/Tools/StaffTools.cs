@@ -7,7 +7,9 @@ using ModelContextProtocol.Server;
 
 // Staff routes are not included in the generated client. These fixed routes use the
 // same API HttpClient and exchange the caller's token; the API enforces staff roles.
+// The staff policy keeps the tools out of everybody else's tool list.
 [McpServerToolType]
+[Authorize(Policy = "staff")]
 public sealed class StaffTools
 {
     [McpServerTool(Name = "staff_team", ReadOnly = true, Destructive = false, Idempotent = true), Description("List staff available for ticket assignment; requires the API's staff role.")]
@@ -100,7 +102,7 @@ public sealed class StaffTools
         form.Add(file, "file", "logo.png");
         using var client = clients.CreateClient("api");
         using var response = await client.PostAsync("staff/merchant-images", form, ct);
-        response.EnsureSuccessStatusCode();
+        await ApiRefusals.EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
     }
 
@@ -136,7 +138,7 @@ public sealed class StaffTools
         }
 
         using var response = await client.SendAsync(request, ct);
-        response.EnsureSuccessStatusCode();
+        await ApiRefusals.EnsureSuccessAsync(response, ct);
         if (response.StatusCode == System.Net.HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0)
         {
             return null;

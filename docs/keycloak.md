@@ -294,6 +294,8 @@ confidential client in the `group-split` realm:
 - its service account holds `realm-management`'s `manage-users` and nothing else. That covers
   deleting a user and ending their sessions. `view-users` is not granted: the API never reads
   a user, and both calls it makes are `manage-users` operations;
+- `kc-admin-api` is one of its default client scopes. Since Keycloak 26.8.2 the Admin API
+  answers 401 to a token without that scope, whatever roles the caller holds;
 - its secret is the `keycloak-account-deletion-secret` parameter.
 
 It is defined in [`realms.json`](../src/GroupSplit.AppHost/Assets/keycloak/realms.json), so a
@@ -507,8 +509,8 @@ the provider has nobody signing in through it.
 ### The account-deletion client
 
 The worker owns one client whole: `account-deletion`. Unlike `web-app` it is created when the
-realm lacks it, and on every run it is held to the file's flows, the deploy secret and exactly
-the file's roles. The client, and why the worker holds it this way, are described under
+realm lacks it, and on every run it is held to the file's flows, the deploy secret, exactly
+the file's roles and at least the file's default client scopes. The client, and why the worker holds it this way, are described under
 [The Keycloak client it uses](#the-keycloak-client-it-uses).
 
 ### The admin realm

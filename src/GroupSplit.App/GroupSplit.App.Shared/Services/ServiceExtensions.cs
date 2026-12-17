@@ -55,6 +55,7 @@ public static class ServiceExtensions
             // that would each fetch the count.
             services.TryAddScoped<InboxStateService>();
             services.TryAddScoped<InboxOverview>();
+            services.TryAddScoped<ReceiptInboxLiveUpdates>();
             services.TryAddScoped<ReceiptSuggestionCache>();
             services.TryAddScoped<IInboxStateService>(sp => sp.GetRequiredService<InboxStateService>());
             services.TryAddScoped<IBankLinkLauncher, PlaidLinkLauncher>();
@@ -93,6 +94,9 @@ public static class ServiceExtensions
             // response too, on native, browser, and server-side clients alike.
             services.AddApiClient<IReceiptsClient, ReceiptsClient>()
                 .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromMinutes(3));
+            // A stream that stays open for the whole session, so no timeout of its own.
+            services.AddApiClient<ReceiptInboxChangesClient, ReceiptInboxChangesClient>()
+                .ConfigureHttpClient(client => client.Timeout = Timeout.InfiniteTimeSpan);
             services.AddApiClient<IBankConnectionsClient, BankConnectionsClient>();
             services.AddApiClient<IInboxClient, InboxClient>()
                 .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromMinutes(3));

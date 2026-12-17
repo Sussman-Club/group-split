@@ -14,6 +14,13 @@ namespace GroupSplit.API.Services;
 public interface IReceiptAttachmentService
 {
     Task<ReceiptAttachmentResponse> UploadDraft(Guid receiptId, IFormFile file, CancellationToken ct = default, string? importFingerprint = null);
+
+    /// <summary>
+    /// The receipt this file, or this retailer receipt, already became, without storing
+    /// anything: the checks <see cref="UploadDraft"/> makes, asked before a slow reading.
+    /// </summary>
+    /// <returns>Null when neither has been imported.</returns>
+    Task<ReceiptImportResponse?> FindImported(IFormFile file, string? importFingerprint, CancellationToken ct = default);
     Task<ReceiptAttachmentDownload> DownloadDraft(Guid receiptId, Guid attachmentId, CancellationToken ct = default);
     Task<IReadOnlyList<ReceiptAttachmentResponse>> List(Guid expenseId, CancellationToken ct = default);
     Task<ReceiptAttachmentResponse> Upload(Guid expenseId, IFormFile file, CancellationToken ct = default);
@@ -67,6 +74,34 @@ public sealed class ReceiptAttachmentService(
         await Store(attachment, file, ct);
         return ToResponse(attachment);
     }
+
+    public async Task<ReceiptImportResponse?> FindImported(IFormFile file, string? importFingerprint, CancellationToken ct = default)
+    {
+        Validate(file);
+        if (importFingerprint is { Length: 64 } && importFingerprint.All(Uri.IsHexDigit))
+        {
+            importFingerprint = importFingerprint.ToUpperInvariant();
+            var known = await db.Set<Receipt>().AsNoTracking()
+                .Where(r => r.OwnerUserId == currentUser.User.Id && r.ImportFingerprint == importFingerprint)
+                .Select(r => new { r.Id, r.ExpenseId }).FirstOrDefaultAsync(ct);
+            if (known is not null)
+            {
+                return Imported(known.Id, known.ExpenseId);
+            }
+        }
+
+        await using var hashStream = file.OpenReadStream();
+        var hash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(hashStream, ct));
+        var key = $"private/{currentUser.User.Id:N}/{hash}";
+        var existing = await db.Set<ReceiptAttachment>().AsNoTracking()
+            .Where(a => a.ObjectKey == key)
+            .Select(a => new { a.ReceiptId, a.ExpenseId }).FirstOrDefaultAsync(ct);
+        return existing is null ? null : Imported(existing.ReceiptId, existing.ExpenseId);
+    }
+
+    private static ReceiptImportResponse Imported(Guid? receiptId, Guid? expenseId) => expenseId is null
+        ? new ReceiptImportResponse(ReceiptImportOutcome.AlreadyInInbox, receiptId, null)
+        : new ReceiptImportResponse(ReceiptImportOutcome.AlreadyInExpense, null, expenseId);
 
     public async Task<ReceiptAttachmentResponse> UploadDraft(Guid receiptId, IFormFile file, CancellationToken ct = default, string? importFingerprint = null)
     {
@@ -131,7 +166,7 @@ public sealed class ReceiptAttachmentService(
         }
         else if (receipt.OwnerUserId != currentUser.User.Id || receipt.ExpenseId != null)
         {
-            throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+            throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
         }
         // The new draft and attachment are saved together only after storage succeeds.
         var attachment = NewAttachment(file, null, receiptId);
@@ -167,7 +202,7 @@ public sealed class ReceiptAttachmentService(
     {
         if (!await db.Set<Receipt>().AnyAsync(r => r.Id == id && r.OwnerUserId == currentUser.User.Id && r.ExpenseId == null, ct))
         {
-            throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+            throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
         }
     }
     private ReceiptAttachment NewAttachment(IFormFile file, Guid? expenseId, Guid ownerId)

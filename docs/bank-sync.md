@@ -291,7 +291,9 @@ splits-must-sum rule come from there and are not written twice.
 [`InboxService`](../src/GroupSplit.API/Services/Banking/InboxService.cs) adds only the guards
 that make sense for imported money, and then the link:
 
-- A row already filed is `BANK_TRANSACTION_ALREADY_FILED` (409).
+- A row already filed is `BANK_TRANSACTION_ALREADY_FILED` (409). That includes the second of
+  two requests sent at once: filing and linking hold the caller's account lock, so the second
+  waits for the first and then finds the row filed.
 - A credit is `BANK_TRANSACTION_IS_CREDIT` (422).
 - A row in a currency other than the group's is `CURRENCY_MISMATCH` (409), carrying both
   currencies. The person's Personal group takes any currency, since nothing sums it with
@@ -346,9 +348,18 @@ A waiting row can carry a suggested group and category (#437). The suggester is
 which asks a Microsoft-Decision-1 deployment one multiple-choice question per row. The options
 are every unarchived category in the caller's groups whose currency takes the row's (Personal
 takes any), labelled `Group · Category`, plus `cannot tell`. The model judges the merchant, the
-bank's description and categories, the amount and date, the account, what the caller's last
-ten charges from the same merchant were filed under, and the receipt's merchant and item
-names when the client sends them. Member names are not sent.
+bank's description and categories, the amount and date, the account, what the last ten
+expenses at the same merchant in the caller's groups were filed under (whoever paid them: in
+a shared group the other members' filings say as much about a merchant), and the receipt's
+merchant and item names when the client sends them. A receipt in the receipt inbox brings its
+own merchant, so its history counts too. Member names are not sent.
+
+The history goes to the model grouped by destination, with each expense's amount, newest
+first: `Home · Groceries: 7 of the last 10 (amounts 254.03, 175.01, …)`. The amounts let a
+merchant that sells two kinds of thing, fuel and groceries at a warehouse club, be told apart
+by what each usually costs. How many earlier expenses are sent is `FilingSuggestions:HistoryLimit`
+(10). The history is context, not a rule: the instructions are unchanged and the model weighs it
+with everything else, or answers `cannot tell`.
 
 After the categories come the split rules a shared group wrote for itself, labelled
 `Group · rule Name`, for an expense no category fits but one of the group's rules does (a gym
@@ -374,6 +385,13 @@ When there is a suggestion, the row also has a sparkle button naming that destin
 the row with the suggested group and category in one press, so the category's normal split rule
 applies exactly as it would from the dialog. Add to group remains beside it and opens the dialog
 with the same values preselected.
+
+An expense typed in by hand gets the same question (#548). Once the name ("What was it?") or the
+note has rested for 600 ms and no category is chosen, the expense dialog posts the name, note,
+amount, currency and the group (if one is open or picked) to `POST /transactions/suggest-filing`.
+The name stands where a bank row has its description; there is no receipt, date or merchant
+history. The answer is offered on the "Use suggested" button and never filled in, and choosing
+a category stops the asking.
 
 Groups and categories may carry a short optional description. It is shown to Decision-1 with
 the option when present; a blank description leaves the option wording unchanged. Suggestions
@@ -445,13 +463,12 @@ can be recorded twice without a word.
 The rule is `DuplicateMatcher`, in
 [`DuplicateMatching.cs`](../src/GroupSplit.API/Services/Banking/DuplicateMatching.cs), and
 nowhere else. Callers ask for candidates and report what a person chose; none of them knows
-what the window is. Tuning it is editing four constants at the top of that file:
+what the window is. Tuning it is editing the constants at the top of that file:
 
 | Constant | Value | Why |
 | --- | --- | --- |
-| `WindowDays` | 5 | A card charge posts days after the meal, and a weekend one waits until Tuesday. A window that caught only the same day would miss most real duplicates. |
-| `RelativeTolerance` | 25% | A tip added after the receipt was written is the usual reason the amounts differ. Decides nothing on its own; see the shape rule below. |
-| `AbsoluteTolerance` | 1.00 | So a €4 coffee is not held to a tolerance of pennies. Whichever of the two is more generous applies. |
+| `WindowDays` | 2 | A card charge posts days after the meal, and a weekend one waits until Tuesday. Within this the same money is confident on its own. |
+| `FarWindowDays` | 7 | Around a holiday a charge can take most of a week to post: a Thanksgiving shop on the Thursday that the bank dates the following Tuesday. Out to here the same money needs the merchant to agree. |
 | `MostSuggestions` | 3 | Somebody choosing between five candidates is not being helped by any of them. |
 
 Two conditions hold on the sets before those numbers are consulted:
@@ -464,27 +481,27 @@ Two conditions hold on the sets before those numbers are consulted:
   same money arriving twice. Linking the new row to that expense moves the expense across and
   marks the old row superseded by the new one.
 
-Then a pair has to be in the same currency and within the window, measured from the date the
-row shows. Amounts equal to the cent are `Confident`. Otherwise the difference has to be within
-tolerance, have a shape a duplicate could have, and not contradict the merchant, and then it is
-`Possible`.
+Then a pair has to be in the same currency and the same amount to the cent, with the days
+measured from the date the row was authorised where the bank says, and posted otherwise:
 
-The shape rule exists because a tip only ever makes the card charge larger than the figure
-somebody wrote down. Reading the tolerance in both directions cost half of everything the rule
-raised, and both false suggestions the seeded inbox used to produce were a bank charging less
-than the expense it was offered against. Two things do explain a lower charge, and both are
-allowed. An expense on a whole unit may sit above the charge, because people round when they
-type; 12% of real expenses are whole units, so this costs about a third of a percentage point.
-And a pending row is often authorised before the tip is added, so for one of those the lower
-charge is the expected direction.
+| Days apart | Merchants | Grade |
+| --- | --- | --- |
+| 0 to 2 | any | `Confident` |
+| 3 to 7 | both name the same merchant | `Confident` |
+| 3 to 7 | either side names none | `Possible` |
+| 3 to 7 | two different merchants | no match |
+| 8 or more | any | no match |
 
-The merchant is a condition in one direction. Both sides naming a place, and different places,
-rules out a possible match; that alone settles the streaming subscription the seed used to
-offer against a coffee run. It does not rule out a confident one, because one shop can end up
-as two merchants (a chain and its subscription arm, a shop and its parent) and refusing a real
-duplicate is the expensive mistake. One side knowing the place and the other not says nothing,
-since most typed expenses have no merchant and never will. The bank's merchant text is not a
-condition at all: "Dinner" against `SQ *TRATTORIA 4421` is the ordinary case.
+Within two days the merchant is not consulted, because one shop can end up as two merchants (a
+chain and its subscription arm, a shop and its parent) and refusing a real duplicate is the
+expensive mistake. Past two days the amount alone is weaker evidence, so the merchant decides.
+One side knowing the place and the other not says nothing, since most typed expenses have no
+merchant and never will. Amounts that differ, even by a tip, are not suggested.
+
+The receipt inbox uses the same week when it looks for the expense a receipt belongs to: an
+expense with the receipt's total, from two days before the purchase date to seven after, with
+another merchant ruling an expense out past two days and the receipt's own merchant ranked
+first.
 
 Candidates are ranked confident before possible, then the same merchant, then nearest in
 amount, then nearest in date, and last the bank's text reading like the expense's name. The
@@ -679,4 +696,4 @@ charges for review. There is no automatic filing or merchant-wide destination ru
 
 ## MCP and agents
 
-The [MCP server](mcp.md) exposes bank inbox, candidate matching and filing tools. The [inbox review skill](../plugin/skills/inbox-review/SKILL.md) keeps review read-only and explains duplicate handling.
+The [MCP server](mcp.md) exposes bank inbox, candidate matching and filing tools. The [inbox review skill](../src/GroupSplit.Mcp/Skills/inbox-review/SKILL.md) keeps review read-only and explains duplicate handling.

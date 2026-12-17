@@ -322,14 +322,19 @@ function validAppOrigin(value) {
 // Executes only in the explicitly connected GroupSplit tab. The browser sends the
 // existing session cookie; no credentials or access tokens enter the extension.
 async function uploadToInbox(base64, fileName, expectedOrigin, receipt = null, importFingerprint = null) {
+  // Injected into the GroupSplit tab, so it cannot see anything declared outside it.
+  const READ_IT_IN_THE_INBOX = 'Open it in your GroupSplit receipt inbox, where it is marked Not read yet, to read it again or enter the details.';
   if (location.origin !== expectedOrigin || location.pathname !== '/inbox/receipts')
     throw new Error('The GroupSplit tab navigated away.');
   const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
   const body = new FormData();
   body.append('file', new Blob([bytes], { type: 'application/pdf' }), fileName);
   if (importFingerprint) body.append('importFingerprint', importFingerprint);
-  const receiptId = crypto.randomUUID();
-  const response = await fetch(`/api/receipts/inbox/${receiptId}/files`, {
+  // A receipt read from an online order page goes with the file, so GroupSplit does not read it again.
+  if (receipt) body.append('receipt', JSON.stringify(receipt));
+  // One request: GroupSplit checks for a copy, reads the file, and only then adds a receipt,
+  // so a duplicate never shows up in the inbox, not even for a moment.
+  const response = await fetch('/api/receipts/inbox/import', {
     method: 'POST', body, credentials: 'same-origin', redirect: 'error'
   });
   if (!response.ok) {
@@ -337,55 +342,19 @@ async function uploadToInbox(base64, fileName, expectedOrigin, receipt = null, i
     try { const problem = await response.json(); detail = problem.detail || problem.title || ''; } catch { }
     return { ok: false, status: response.status, detail };
   }
-  const attachment = await response.json();
-  if (typeof attachment.receiptId !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attachment.receiptId))
-    return { ok: false, status: response.status, detail: 'Unexpected response from the receipt inbox.' };
-  const alreadyImported = attachment.receiptId.toLowerCase() !== receiptId.toLowerCase();
-  if (!alreadyImported) {
-    if (!receipt) {
-      try {
-        if (typeof attachment.id !== 'string' ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attachment.id))
-          throw new Error('The inbox did not return an attachment ID.');
-        const transcription = await fetch(`/api/receipts/inbox/${receiptId}/files/${attachment.id}/transcribe`, {
-          method: 'POST', credentials: 'same-origin', redirect: 'error'
-        });
-        if (!transcription.ok) {
-          const problem = await transcription.json().catch(() => ({}));
-          throw new Error(problem.detail || problem.title || `Reading receipt failed (${transcription.status}).`);
-        }
-        const draft = await transcription.json();
-        if (!draft.receipt || !Array.isArray(draft.receipt.items))
-          throw new Error('GroupSplit did not return readable receipt details.');
-        receipt = draft.receipt;
-      } catch (error) {
-        return { ok: true, alreadyImported: false, detailsSaved: false,
-          detail: 'Uploaded, but automatic reading failed. ' + error.message };
-      }
-    }
-    try {
-      const saved = await fetch(`/api/receipts/inbox/${receiptId}/extracted`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(receipt), credentials: 'same-origin', redirect: 'error'
-      });
-      if (!saved.ok) {
-        let detail = '';
-        try {
-          const problem = await saved.json();
-          // The receipt's content named an order already imported; GroupSplit removed this copy.
-          if (saved.status === 409 && problem.code === 'RECEIPT_SOURCE_ALREADY_IMPORTED')
-            return { ok: true, alreadyImported: true, detailsSaved: false };
-          detail = problem.detail || problem.title || '';
-        } catch { }
-        return { ok: true, alreadyImported: false, detailsSaved: false, detail: detail || `Saving details failed (${saved.status}).` };
-      }
+  const result = await response.json();
+  switch (result.outcome) {
+    case 'Added':
       return { ok: true, alreadyImported: false, detailsSaved: true };
-    } catch {
-      return { ok: true, alreadyImported: false, detailsSaved: false, detail: 'Could not save receipt details. The source file is in your inbox.' };
-    }
+    case 'AddedUnread':
+      return { ok: true, alreadyImported: false, detailsSaved: false,
+        detail: 'Uploaded, but it could not be read: ' + (result.readFailure || 'no reason given.') + ' ' + READ_IT_IN_THE_INBOX };
+    case 'AlreadyInInbox':
+    case 'AlreadyInExpense':
+      return { ok: true, alreadyImported: true, detailsSaved: false };
+    default:
+      return { ok: false, status: response.status, detail: 'Unexpected response from the receipt inbox.' };
   }
-  return { ok: true, alreadyImported, detailsSaved: false };
 }
 
 // Read only the signed-in user's inbox; use the filenames created by the importer.
@@ -400,13 +369,36 @@ async function readImportedReceiptDates(expectedOrigin) {
   return lists.flatMap(list => list.flatMap(row => (row.attachments || []).map(file => file.fileName)));
 }
 
-// Say only what happened: counts that are zero are left out.
+// Say only what happened: counts that are zero are left out. The failures are listed apart.
 function importSummary(imported, duplicates, failures) {
   const parts = [];
+  if (!imported && duplicates && !failures.length) parts.push('Nothing new to add.');
   if (imported) parts.push(`${imported} added to your inbox.`);
   if (duplicates) parts.push(`${duplicates} already in your inbox, skipped.`);
-  if (failures.length) parts.push(`${failures.length} need${failures.length === 1 ? 's' : ''} attention: ${failures.join(' ')}`);
+  if (failures.length) parts.push(`${failures.length} need${failures.length === 1 ? 's' : ''} attention:`);
   return parts.join(' ') || 'No receipts imported.';
+}
+
+// What to do about a receipt that needs attention, after what went wrong with it.
+const reviewInInbox = 'It is in your inbox; check its details there.';
+const findAgain = 'Find receipts again to retry it.';
+
+// The result of an import on its own, below the progress line: the counts, one line per
+// receipt that needs attention, and the inbox when something reached it.
+function showImportResult(imported, duplicates, failures) {
+  status.textContent = '';
+  $('result-summary').textContent = importSummary(imported, duplicates, failures);
+  $('result-failures').replaceChildren(...failures.map(failure => {
+    const item = document.createElement('li');
+    item.textContent = failure;
+    return item;
+  }));
+  $('open-inbox').hidden = !inbox || imported + duplicates === 0;
+  $('import-result').hidden = false;
+}
+
+function clearImportResult() {
+  $('import-result').hidden = true;
 }
 
 function latestImportedDate(filenames, retailer, todayValue) {
@@ -473,12 +465,17 @@ if (embedded) {
   });
 } else void connectInbox();
 
-$('back-to-inbox').addEventListener('click', async () => {
+async function showInbox() {
   if (inbox) {
     const tab = await chrome.tabs.update(inbox.tabId, { active: true });
     if (Number.isInteger(tab.windowId)) await chrome.windows.update(tab.windowId, { focused: true });
   }
-});
+}
+
+$('back-to-inbox').addEventListener('click', showInbox);
+
+// Embedded, the inbox is the page behind the importer: closing it shows the inbox.
+$('open-inbox').addEventListener('click', () => embedded ? closeCompletedImporter() : showInbox());
 
 $('retailer').addEventListener('change', () => {
   startDateEdited = false;
@@ -494,6 +491,7 @@ $('retailer').addEventListener('change', () => {
   $('buyer-guidance').hidden = $('retailer').value !== 'amazon';
   $('buyer').value = 'all';
   status.textContent = '';
+  clearImportResult();
   $('privacy-note').textContent = $('retailer').value === 'amazon'
     ? 'Amazon PDFs contain the full printable receipt and may include addresses, payment details and order numbers.'
     : costcoPrivacyMessage;
@@ -505,6 +503,7 @@ $('buyer').addEventListener('change', () => {
   selection = null;
   $('receipts').replaceChildren();
   $('download').hidden = true;
+  clearImportResult();
   status.textContent = 'Select Find receipts to apply the recipient filter.';
 });
 
@@ -517,6 +516,7 @@ for (const id of ['from', 'to']) for (const event of ['input', 'change']) $(id).
     updateBuyerOptions([]);
     $('buyer-note').textContent = 'Check recipients to scan the selected dates.';
   }
+  clearImportResult();
   status.textContent = 'Select Find receipts to apply the date range.';
 });
 
@@ -1118,6 +1118,7 @@ $('find').addEventListener('click', async () => {
   selection = null;
   $('download').hidden = true;
   $('receipts').replaceChildren();
+  clearImportResult();
   try {
     const from = $('from').value, to = $('to').value;
     if (!from || !to || from > to) throw new Error('Choose a valid start and end date.');
@@ -1247,7 +1248,7 @@ $('find').addEventListener('click', async () => {
       item.textContent = `Costco receipt ${row.date}`;
       $('receipts').append(item);
     }
-    status.textContent = `${matches.length} warehouse receipt(s) found across ${scanned.length} period(s). ${costcoPrivacyMessage}`;
+    status.textContent = `${matches.length} warehouse receipt(s) found across ${scanned.length} period(s).`;
     $('download').hidden = matches.length === 0;
   } catch (error) { status.textContent = error.message; }
   finally { setImportBusy(false); }
@@ -1279,10 +1280,10 @@ $('download').addEventListener('click', async () => {
           saved++;
           if (result.alreadyImported) duplicates++; else imported++;
           if (!result.alreadyImported && !result.detailsSaved)
-            failures.push(`Order ${i + 1}: ${result.detail || 'The receipt was uploaded, but its details need review.'}`);
-        } catch (error) { failures.push(`Order ${i + 1}: ${error.message}`); }
+            failures.push(`${selection.rows[i].label}: ${result.detail || 'Its details could not be read.'} ${reviewInInbox}`);
+        } catch (error) { failures.push(`${selection.rows[i].label}: ${error.message} ${findAgain}`); }
       }
-      status.textContent = importSummary(imported, duplicates, failures);
+      showImportResult(imported, duplicates, failures);
       if (saved) await chrome.tabs.sendMessage(inbox.tabId, { type: 'receipts-imported' }).catch(() => {});
       selection = null;
       $('download').hidden = true;
@@ -1326,20 +1327,22 @@ $('download').addEventListener('click', async () => {
           saved++;
           if (upload.alreadyImported) duplicates++; else imported++;
           if (!upload.alreadyImported && !upload.detailsSaved)
-            failures.push(`${fileName}: ${upload.detail || 'Uploaded. Receipt details need review.'}`);
-        } catch (error) { failures.push(`${fileName}: ${error.message}`); }
+            failures.push(`Costco receipt ${row.date}: ${upload.detail || 'Its details could not be read.'} ${reviewInInbox}`);
+        } catch (error) { failures.push(`Costco receipt ${row.date}: ${error.message} ${findAgain}`); }
       } finally {
         const cleanup = await execute(tab.id, cleanupReceipt);
         if (cleanup?.closed === false) throw new Error('The Costco receipt did not close. Close it before retrying.');
       }
     }
-    status.textContent = importSummary(imported, duplicates, failures);
+    showImportResult(imported, duplicates, failures);
     if (saved) await chrome.tabs.sendMessage(inbox.tabId, { type: 'receipts-imported' }).catch(() => {});
     selection = null;
     $('download').hidden = true;
     if (saved > 0 && failures.length === 0 && duplicates === 0) closeCompletedImporter();
   } catch (error) {
-    status.textContent = `Stopped after ${saved} receipt(s): ${error.message}`;
+    showImportResult(imported, duplicates,
+      [...failures, `The import stopped: ${error.message} Find receipts again to import the rest.`]);
+    if (saved) await chrome.tabs.sendMessage(inbox.tabId, { type: 'receipts-imported' }).catch(() => {});
     selection = null;
     $('download').hidden = true;
   }

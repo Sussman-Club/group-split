@@ -53,6 +53,12 @@ public interface IKeycloakRealmAdminClient
 
     Task RevokeServiceAccountRolesAsync(string id, string roleClientId, IReadOnlyList<string> roles, CancellationToken ct = default);
 
+    /// <summary>The names of the default client scopes of the client whose internal <c>id</c> this is.</summary>
+    Task<IReadOnlyList<string>> GetDefaultClientScopesAsync(string id, CancellationToken ct = default);
+
+    /// <summary>Makes the realm's client scope with this name a default scope of the client with internal <paramref name="id"/>.</summary>
+    Task AddDefaultClientScopeAsync(string id, string scope, CancellationToken ct = default);
+
     /// <summary>The identity provider with this alias in the app's realm, or null when there is none.</summary>
     /// <remarks>Its client secret comes back masked, and Keycloak keeps the stored one when the mask is sent back.</remarks>
     Task<JsonObject?> GetIdentityProviderAsync(string alias, CancellationToken ct = default);

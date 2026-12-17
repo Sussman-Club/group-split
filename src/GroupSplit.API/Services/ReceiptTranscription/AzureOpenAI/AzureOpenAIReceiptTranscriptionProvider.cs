@@ -84,8 +84,45 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
 
     public string Name => "Azure OpenAI";
 
+    /// <summary>A failure that came back faster than this is worth one more attempt.</summary>
+    internal static readonly TimeSpan FastFailure = TimeSpan.FromSeconds(30);
+
+    /// <summary>The pause before that attempt, so a throttled deployment gets a moment.</summary>
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
+
+    /// <remarks>
+    /// One reading may take the whole budget, so a timeout is never repeated: the person has
+    /// already waited for it. A reading refused, throttled or answered with something that is
+    /// not a receipt usually comes back in seconds and often works the second time, so that
+    /// gets exactly one more attempt before the person is told.
+    /// </remarks>
     public async Task<TranscribedReceipt> Transcribe(
         ReceiptSourceDocument document, CancellationToken ct = default)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            return await TranscribeOnce(document, ct);
+        }
+        catch (BadGatewayException error) when (error.InnerException is { } cause && IsWorthRepeating(cause)
+            && started.Elapsed < FastFailure && !ct.IsCancellationRequested)
+        {
+            logger.LogInformation("Reading receipt attachment {AttachmentId} again after a fast failure.", document.AttachmentId);
+            await Task.Delay(RetryDelay, ct);
+            return await TranscribeOnce(document, ct);
+        }
+    }
+
+    private static bool IsWorthRepeating(Exception error) => error switch
+    {
+        ClientResultException { Status: 408 or 429 or >= 500 or 0 } => true,
+        ClientResultException => false,
+        HttpRequestException or JsonException or InvalidOperationException => true,
+        _ => false
+    };
+
+    private async Task<TranscribedReceipt> TranscribeOnce(
+        ReceiptSourceDocument document, CancellationToken ct)
     {
         var message = new ChatMessage(ChatRole.User, new List<AIContent>
         {

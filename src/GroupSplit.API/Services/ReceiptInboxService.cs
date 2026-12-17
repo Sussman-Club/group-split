@@ -15,7 +15,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
     private IQueryable<Receipt> Owned() => db.Set<Receipt>().Where(r => r.OwnerUserId == user.User.Id);
     private async Task<Receipt> Find(Guid id, CancellationToken ct) =>
         await Owned().Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant).Include(r => r.Expense).FirstOrDefaultAsync(r => r.Id == id, ct)
-        ?? throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+        ?? throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
     private static void Unfiled(Receipt r)
     {
         if (r.ExpenseId != null)
@@ -80,7 +80,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         var receipts = await Owned().Where(r => ids.Contains(r.Id) && r.ExpenseId == null && !r.IsIgnored)
             .Include(r => r.Items).ToListAsync(ct);
         var rows = receipts.Where(r => r.Items.Count > 0).Select(r =>
-            (new FilingInput(r.Id, r.PurchaseDate, r.Total, r.Currency, r.MerchantName ?? "Receipt", r.MerchantName),
+            (new FilingInput(r.Id, r.PurchaseDate, r.Total, r.Currency, r.MerchantName ?? "Receipt", r.MerchantName, r.MerchantId),
              (FilingReceipt?)new FilingReceipt { MerchantName = r.MerchantName, Items = r.Items.OrderBy(i => i.Position).Select(i => i.Name).Take(FilingReceipt.MaxItems).ToArray() })).ToList();
         var suggestions = await suggester.Suggest(rows, ct);
         return suggestions.Select(s => new ReceiptInboxSuggestion(s.SourceId, s.Destination)).ToList();
@@ -163,6 +163,30 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         await using var lease = await guard.Acquire(user.User.Id, ct: ct);
         return await SaveCore(id, request, ct);
     }
+    /// <summary>
+    /// The receipt that a reading's content identity (an order number, a warehouse visit)
+    /// already names, preferring one on an expense.
+    /// </summary>
+    /// <returns>Null when there is no identity or nothing carries it.</returns>
+    public async Task<ReceiptImportResponse?> FindImported(string? observedFingerprint, CancellationToken ct)
+    {
+        if (observedFingerprint is not { Length: 64 } observed || !observed.All(Uri.IsHexDigit))
+        {
+            return null;
+        }
+
+        observed = observed.ToUpperInvariant();
+        var original = await Owned()
+            .Where(r => r.ImportFingerprint == observed || r.ObservedFingerprint == observed)
+            .OrderBy(r => r.ExpenseId == null).ThenBy(r => r.Id)
+            .Select(r => new { r.Id, r.ExpenseId }).FirstOrDefaultAsync(ct);
+        return original switch
+        {
+            null => null,
+            { ExpenseId: null } => new ReceiptImportResponse(ReceiptImportOutcome.AlreadyInInbox, original.Id, null),
+            _ => new ReceiptImportResponse(ReceiptImportOutcome.AlreadyInExpense, null, original.ExpenseId)
+        };
+    }
     public async Task<ReceiptInboxResponse> SaveExtractedIfEmpty(Guid id, SaveReceiptRequest details, CancellationToken ct)
     {
         await using var lease = await guard.Acquire(user.User.Id, ct: ct);
@@ -223,7 +247,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         {
             if (await db.Set<Receipt>().AnyAsync(r => r.Id == id, ct))
             {
-                throw new NotFoundException(ErrorCodes.ReceiptNotFound, "Receipt not found.");
+                throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
             }
 
             r = new Receipt { Id = id, OwnerUserId = user.User.Id, Subtotal = 0, Total = 0 };
@@ -324,22 +348,49 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             return [];
         }
 
-        var start = new DateTimeOffset(day.AddDays(-2).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var end = start.AddDays(5);
+        // The receipt is dated the day of the purchase, and an expense filed from the bank the
+        // day the charge posted, which around a holiday can be most of a week later. Within
+        // NearDays the same total is enough; out to FarDays the merchant must not disagree.
+        var start = new DateTimeOffset(day.AddDays(-NearDays).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(day.AddDays(FarDays + 1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var nearEnd = new DateTimeOffset(day.AddDays(NearDays + 1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var place = r.MerchantId;
         var groups = db.Entry(user.User).Collection(u => u.Groups).Query();
-        return await db.Set<Expense>().Where(e => (e.UserId == user.User.Id || groups.Any(g => g.Id == e.GroupId))
+        var found = await db.Set<Expense>().Where(e => (e.UserId == user.User.Id || groups.Any(g => g.Id == e.GroupId))
                 && e.Currency == r.Currency && e.Amount == r.Total && e.DateTime >= start && e.DateTime < end
+                && (e.DateTime < nearEnd || place == null || e.MerchantId == null || e.MerchantId == place)
                 && !db.Set<ReceiptMatchDismissal>().Any(d => d.ReceiptId == id && d.ExpenseId == e.Id))
-            .OrderByDescending(e => e.DateTime).Take(20)
-            .Select(e => new ReceiptExpenseCandidate(e.Id, e.Name, e.Amount, e.Currency, e.DateTime,
-                db.Set<Receipt>().Any(existing => existing.ExpenseId == e.Id) ||
-                db.Set<ReceiptAttachment>().Any(existing => existing.ExpenseId == e.Id))
+            .Select(e => new
             {
-                GroupName = e.GroupId == e.UserId ? null : e.Group.Name,
-                PaidByUserName = e.User.FirstName == null && e.User.LastName == null
-                    ? e.User.Email : e.User.FirstName + (e.User.LastName != null ? " " + e.User.LastName : "")
+                SamePlace = place != null && e.MerchantId == place,
+                Candidate = new ReceiptExpenseCandidate(e.Id, e.Name, e.Amount, e.Currency, e.DateTime,
+                    db.Set<Receipt>().Any(existing => existing.ExpenseId == e.Id) ||
+                    db.Set<ReceiptAttachment>().Any(existing => existing.ExpenseId == e.Id))
+                {
+                    GroupName = e.GroupId == e.UserId ? null : e.Group.Name,
+                    PaidByUserName = e.User.FirstName == null && e.User.LastName == null
+                        ? e.User.Email : e.User.FirstName + (e.User.LastName != null ? " " + e.User.LastName : "")
+                }
             }).ToListAsync(ct);
+
+        return [.. found
+            .OrderByDescending(match => match.SamePlace)
+            .ThenBy(match => DaysFrom(day, match.Candidate.DateTime))
+            .Take(20)
+            .Select(match => match.Candidate)];
     }
+
+    /// <summary>Days either side of a receipt's purchase date the same total alone is enough.</summary>
+    private const int NearDays = 2;
+
+    /// <summary>
+    /// How long after the purchase an expense can still be its match, when the merchant does
+    /// not say otherwise. The bank-row matcher uses the same week.
+    /// </summary>
+    private const int FarDays = 7;
+
+    private static int DaysFrom(DateOnly day, DateTimeOffset when) =>
+        Math.Abs(DateOnly.FromDateTime(when.UtcDateTime).DayNumber - day.DayNumber);
     public async Task DismissMatch(Guid id, Guid expenseId, CancellationToken ct)
     {
         var receipt = await Find(id, ct);
@@ -423,8 +474,10 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
                     var ids = candidates.Select(c => c.Id).ToArray();
                     var expenses = await db.Set<Expense>().Include(e => e.Group).Include(e => e.User)
                         .Where(e => ids.Contains(e.Id)).ToListAsync(ct);
-                    var matches = expenses.Select(e => new DuplicateMatch(e, 0,
-                        Math.Abs(DateOnly.FromDateTime(e.DateTime.UtcDateTime).DayNumber - r.PurchaseDate!.Value.DayNumber), MatchConfidence.Confident));
+                    // Confident close to the purchase or at the same merchant; otherwise only possible.
+                    var matches = expenses.Select(e => new DuplicateMatch(e, 0, DaysFrom(r.PurchaseDate!.Value, e.DateTime),
+                        DaysFrom(r.PurchaseDate!.Value, e.DateTime) <= NearDays || (r.MerchantId != null && e.MerchantId == r.MerchantId)
+                            ? MatchConfidence.Confident : MatchConfidence.Possible));
                     throw new ConflictException(ErrorCodes.PossibleDuplicateExpense,
                         "Review matching expenses before recording another purchase.")
                         .WithExtension(ProblemDetails.MatchesExtension, matches.ToResponses());
@@ -460,7 +513,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
                 input.Receipt = null;
             }
 
-            expense = await transactions.Create(input, ct);
+            expense = await transactions.Create(input, TransactionSource.Receipt, ct);
             if (expense.Receipt is { } prepared)
             {
                 var sourceItems = r.Items.OrderBy(item => item.Position).ToArray();

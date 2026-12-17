@@ -198,10 +198,20 @@ public static class UserApi
         {
             return group.MapGet("/me/settlements", async (
                     [AsParameters] PageRequest page,
+                    DateTimeOffset? from,
+                    DateTimeOffset? to,
+                    Guid? groupId,
                     ISettlementService settlements,
                     CancellationToken ct) =>
                 {
-                    var history = await settlements.GetHistory(ct);
+                    // UTC before the query, as the expense filter does: Npgsql takes a
+                    // timestamptz parameter only at offset zero.
+                    var after = from?.ToUniversalTime();
+                    var before = to?.ToUniversalTime();
+                    var history = (await settlements.GetHistory(ct))
+                        .Where(settlement => after == null || settlement.DateTime >= after)
+                        .Where(settlement => before == null || settlement.DateTime <= before)
+                        .Where(settlement => groupId == null || settlement.GroupId == groupId);
 
                     return Results.Ok(await history
                         .OrderByDescending(settlement => settlement.DateTime)
@@ -220,11 +230,22 @@ public static class UserApi
         {
             return group.MapGet("/me/activity", async (
                     [AsParameters] PageRequest page,
+                    DateTimeOffset? from,
+                    DateTimeOffset? to,
+                    Guid? groupId,
+                    ActivityKind? kind,
                     ICurrentUser currentUser,
                     IGroupService groups,
                     CancellationToken ct) =>
                 {
-                    var activity = await groups.GetUserActivity(ct);
+                    var after = from?.ToUniversalTime();
+                    var before = to?.ToUniversalTime();
+                    var activity = (await groups.GetUserActivity(ct))
+                        .Where(transaction => after == null || transaction.DateTime >= after)
+                        .Where(transaction => before == null || transaction.DateTime <= before)
+                        .Where(transaction => groupId == null || transaction.GroupId == groupId)
+                        .Where(transaction => kind == null ||
+                            (kind == ActivityKind.Expense ? transaction is Expense : transaction is Transfer));
 
                     return Results.Ok(await activity
                         .OrderByDescending(transaction => transaction.DateTime)

@@ -3,6 +3,7 @@ using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking;
+using GroupSplit.API.Services.Banking.Suggestions;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
@@ -34,6 +35,7 @@ public static class TransactionApi
             group.MapBankMatches();
             group.MapCreate();
             group.MapPreviewSplits();
+            group.MapSuggestFiling();
             group.MapPreviewUpdatedSplits();
             group.MapUpdate();
             group.MapSetDivisionSource();
@@ -54,15 +56,23 @@ public static class TransactionApi
                     [AsParameters] TransactionFilter filter,
                     [AsParameters] SortRequest sort,
                     [AsParameters] PageRequest page,
+                    bool? anyPayer,
                     ICurrentUser currentUser,
                     ITransactionService transactionService,
                     CancellationToken ct) =>
                 {
                     var user = currentUser.User;
                     var transactions = await transactionService.List(ct);
-                    return Results.Ok(await transactions
-                        .Where(x => x.User.Id == user.Id)
-                        .ToTransactionPageAsync(filter, sort, page, ct));
+
+                    // The caller's own by default. anyPayer widens it to every expense they
+                    // can read -- their groups' and their own -- for a search such as the one
+                    // that finds the expense a receipt belongs to, whoever paid it.
+                    if (anyPayer is not true)
+                    {
+                        transactions = transactions.Where(x => x.User.Id == user.Id);
+                    }
+
+                    return Results.Ok(await transactions.ToTransactionPageAsync(filter, sort, page, ct));
                 })
                 .WithName("GetTransactions")
                 .Produces<PagedResponse<TransactionResponse>>()
@@ -113,15 +123,17 @@ public static class TransactionApi
                     [AsParameters] SortRequest sort,
                     [AsParameters] PageRequest page,
                     bool? owedOnly,
+                    Guid? memberId,
                     ICurrentUser currentUser,
                     ITransactionService transactionService,
                     CancellationToken ct) =>
                 {
-                    var shares = await transactionService.Shares(ct);
+                    var userId = memberId ?? currentUser.User.Id;
+                    var shares = await transactionService.SharesOf(userId, ct);
                     var expenses = await transactionService.List(ct);
 
                     return Results.Ok(await shares
-                        .ToSharePageAsync(expenses, filter, sort, page, currentUser.User.Id,
+                        .ToSharePageAsync(expenses, filter, sort, page, userId,
                             owedOnly ?? false, ct));
                 })
                 .WithName("GetTransactionShares")
@@ -138,15 +150,17 @@ public static class TransactionApi
             return group.MapGet("shares/summary", async (
                     [AsParameters] TransactionFilter filter,
                     bool? owedOnly,
+                    Guid? memberId,
                     ICurrentUser currentUser,
                     ITransactionService transactionService,
                     CancellationToken ct) =>
                 {
-                    var shares = await transactionService.Shares(ct);
+                    var userId = memberId ?? currentUser.User.Id;
+                    var shares = await transactionService.SharesOf(userId, ct);
                     var expenses = await transactionService.List(ct);
 
                     return Results.Ok(await shares
-                        .ToShareSummaryAsync(expenses, filter, currentUser.User.Id,
+                        .ToShareSummaryAsync(expenses, filter, userId,
                             owedOnly ?? false, ct));
                 })
                 .WithName("GetTransactionSharesSummary")
@@ -173,9 +187,10 @@ public static class TransactionApi
         {
             return group.MapGet("monthly", async (
                     [AsParameters] TransactionFilter filter,
+                    Guid? memberId,
                     ITransactionService transactionService,
                     CancellationToken ct) =>
-                    Results.Ok(await transactionService.MonthlyExposure(filter, ct)))
+                    Results.Ok(await transactionService.MonthlyExposure(filter, memberId, ct)))
                 .WithName("GetMonthlyExposure")
                 .Produces<MonthlyExposureResponse[]>();
         }
@@ -321,6 +336,24 @@ public static class TransactionApi
                 .ProducesProblem(StatusCodes.Status404NotFound)
                 .ProducesProblem(StatusCodes.Status409Conflict)
                 .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        }
+
+        /// <summary>
+        /// Where an expense being typed by hand probably goes, from its name and note: the
+        /// suggestion a receipt gets from <c>/receipts/suggest-filing</c>, for the dialog to
+        /// offer. Writes nothing; no answer is a null body.
+        /// </summary>
+        private RouteHandlerBuilder MapSuggestFiling()
+        {
+            return group.MapPost("suggest-filing", async (
+                    SuggestExpenseFilingRequest request,
+                    IFilingSuggester suggester,
+                    CancellationToken ct) =>
+                    Results.Ok(await suggester.SuggestExpense(request, ct)))
+                .WithName("SuggestExpenseFiling")
+                .Produces<FilingDestinationSuggestion>()
+                .ProducesValidationProblem()
+                .RateLimitedAs(ApiRateLimitPolicies.Suggestions);
         }
 
         /// <summary>
@@ -488,6 +521,10 @@ public static class TransactionApi
                        PaidByUserId = transaction.User.Id,
                        PaidByUserName = transaction.User.FirstName +
                                         (transaction.User.LastName != null ? " " + transaction.User.LastName : ""),
+                       EnteredByUserId = transaction.EnteredById,
+                       EnteredByUserName = transaction.EnteredBy.FirstName +
+                                           (transaction.EnteredBy.LastName != null ? " " + transaction.EnteredBy.LastName : ""),
+                       Source = transaction.Source,
                        CategoryId = transaction.CategoryId,
                        Category = transaction.Category != null ? transaction.Category.Name : null,
                        MerchantId = transaction.MerchantId,
@@ -526,6 +563,9 @@ public static class TransactionApi
                               ? transaction.GroupId == transaction.UserId
                               : transaction.GroupId != transaction.UserId)) &&
                          (filter.PaidByUserId == null || transaction.User.Id == filter.PaidByUserId) &&
+                         (filter.MerchantId == null || transaction.MerchantId == filter.MerchantId) &&
+                         (filter.MinAmount == null || transaction.Amount >= filter.MinAmount) &&
+                         (filter.MaxAmount == null || transaction.Amount <= filter.MaxAmount) &&
                          (category == null ||
                           (transaction.Category != null && transaction.Category.Name.ToLower() == category)) &&
                          // ToLower().Contains rather than EF.Functions.ILike: the same query has
@@ -537,6 +577,7 @@ public static class TransactionApi
                           (transaction.Description != null && transaction.Description.ToLower().Contains(search)) ||
                           (transaction.Category != null &&
                            transaction.Category.Name.ToLower().Contains(search)) ||
+                          (transaction.Merchant != null && transaction.Merchant.Name.ToLower().Contains(search)) ||
                           (transaction.Group != null && transaction.Group.Name.ToLower().Contains(search)) ||
                           (transaction.User.FirstName != null && transaction.User.FirstName.ToLower().Contains(search)) ||
                           (transaction.User.LastName != null && transaction.User.LastName.ToLower().Contains(search)))
@@ -584,6 +625,60 @@ public static class TransactionApi
                         .Select(row => new CurrencyTotalResponse(row.Currency, row.Count, row.Total))
                 ]
             };
+        }
+
+        /// <summary>
+        /// The same matches as <see cref="ToCategorySpendingAsync"/>, arranged by month, payer
+        /// or merchant instead of category. Grouped on plain columns so each translates as a
+        /// GROUP BY; labels are joined in afterwards from the small materialised result.
+        /// </summary>
+        internal async Task<SpendingBreakdownResponse> ToBreakdownAsync(
+            GroupSpendingFilter filter, SpendingBreakdown by, Guid userId, CancellationToken ct)
+        {
+            var matches = transactions.ApplyFilter(filter.ToTransactionFilter())
+                .Where(expense => filter.CategoryId == null || expense.CategoryId == filter.CategoryId)
+                .Where(expense => filter.Uncategorized != true || expense.CategoryId == null)
+                .Select(expense => new
+                {
+                    expense.Currency,
+                    expense.DateTime.Year,
+                    expense.DateTime.Month,
+                    expense.UserId,
+                    PayerFirst = expense.User.FirstName,
+                    PayerLast = expense.User.LastName,
+                    expense.MerchantId,
+                    MerchantName = expense.Merchant != null ? expense.Merchant.Name : null,
+                    expense.Amount,
+                    Share = expense.Splits.Where(split => split.UserId == userId)
+                        .Select(split => (decimal?)split.Amount).FirstOrDefault() ?? 0m
+                });
+
+            var rows = by switch
+            {
+                SpendingBreakdown.Month => (await matches
+                        .GroupBy(row => new { row.Year, row.Month, row.Currency })
+                        .Select(g => new { g.Key.Year, g.Key.Month, g.Key.Currency, Count = g.Count(), Total = g.Sum(row => row.Amount), Share = g.Sum(row => row.Share) })
+                        .ToListAsync(ct))
+                    .OrderBy(row => row.Year).ThenBy(row => row.Month).ThenBy(row => row.Currency, StringComparer.Ordinal)
+                    .Select(row => new SpendingBreakdownRow($"{row.Year:D4}-{row.Month:D2}", $"{row.Year:D4}-{row.Month:D2}",
+                        row.Currency, row.Count, row.Total, row.Share)),
+                SpendingBreakdown.Payer => (await matches
+                        .GroupBy(row => new { row.UserId, row.PayerFirst, row.PayerLast, row.Currency })
+                        .Select(g => new { g.Key.UserId, g.Key.PayerFirst, g.Key.PayerLast, g.Key.Currency, Count = g.Count(), Total = g.Sum(row => row.Amount), Share = g.Sum(row => row.Share) })
+                        .ToListAsync(ct))
+                    .OrderByDescending(row => row.Total)
+                    .Select(row => new SpendingBreakdownRow(row.UserId.ToString(),
+                        $"{row.PayerFirst} {row.PayerLast}".Trim(), row.Currency, row.Count, row.Total, row.Share)),
+                _ => (await matches
+                        .GroupBy(row => new { row.MerchantId, row.MerchantName, row.Currency })
+                        .Select(g => new { g.Key.MerchantId, g.Key.MerchantName, g.Key.Currency, Count = g.Count(), Total = g.Sum(row => row.Amount), Share = g.Sum(row => row.Share) })
+                        .ToListAsync(ct))
+                    .OrderByDescending(row => row.Total)
+                    .Select(row => new SpendingBreakdownRow(row.MerchantId?.ToString() ?? "",
+                        row.MerchantName ?? "No merchant", row.Currency, row.Count, row.Total, row.Share))
+            };
+
+            return new SpendingBreakdownResponse(by, [.. rows]);
         }
 
         /// <summary>

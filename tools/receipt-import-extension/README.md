@@ -14,7 +14,9 @@ you need to sign in, go to that tab, sign in, and return to the importer.
 For Costco, the importer selects the chosen warehouse or online view when
 you find receipts.
 Review the list before importing receipts as PDFs to the
-inbox. Keep the GroupSplit tab open and signed in.
+inbox. Keep the GroupSplit tab open and signed in. An order already in the
+inbox is skipped, and the result lists each receipt that needs attention with
+what to do about it.
 
 For each store, the suggested start date is the purchase date of the newest
 matching previously imported receipt, including that date. If no matching
@@ -39,8 +41,10 @@ populate the optional “Ship to” filter. Orders with no readable recipient re
 Amazon verifies the order number on the printable receipt, then renders the
 full page as a PDF. It may include addresses, payment details and order
 identifiers. Use **Review printable receipt** to check the source before importing.
-GroupSplit automatically reads new attachments that arrive without extracted
-details. If reading fails, the source file stays available in the inbox.
+Each file goes to GroupSplit in one request. GroupSplit reads it, unless the
+importer already read the order page, and skips it if the same file or purchase
+is already in the inbox or on an expense. If reading fails, the file is still
+added, marked Not read yet, and can be read again or filled in from the inbox.
 Costco Online scans available Costco periods that may overlap the selected dates. It creates a private summary using the order date, item names, quantities, prices and totals. Review item names before importing.
 Neither retailer nor the automatic upload path has
 been validated against a live account. It stops if it cannot identify a

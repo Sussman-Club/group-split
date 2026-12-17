@@ -46,14 +46,31 @@ public interface ITransactionService
     Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default);
 
     /// <summary>
+    /// Another member's shares of the same expenses <see cref="Shares"/> reads: only what the
+    /// caller can already open, whose splits the caller can already see. A member's personal
+    /// expenses are not among them.
+    /// </summary>
+    Task<IQueryable<TransactionSplit>> SharesOf(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
     /// What the caller paid and what their share came to, month by month, over the
     /// expenses <paramref name="filter"/> keeps: the series behind
     /// <c>GET /transactions/monthly</c>.
     /// </summary>
     Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, CancellationToken ct = default);
 
+    /// <summary><see cref="MonthlyExposure(TransactionFilter, CancellationToken)"/> for another member, over the caller's expenses.</summary>
+    Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, Guid? memberId, CancellationToken ct = default);
+
     Task<IQueryable<Expense>> Get(Guid id, CancellationToken ct = default);
     ValueTask<Expense> Create(CreateTransactionRequest request, CancellationToken ct = default);
+
+    /// <summary>
+    /// <see cref="Create(CreateTransactionRequest, CancellationToken)"/>, for a path that files
+    /// something into an expense and says so: a bank row, a receipt.
+    /// </summary>
+    ValueTask<Expense> Create(CreateTransactionRequest request, TransactionSource source,
+        CancellationToken ct = default);
 
     /// <summary>
     /// What <paramref name="request"/> would be divided into if it were saved, without
@@ -137,7 +154,8 @@ public class TransactionService(
     IReceiptService receipts,
     GroupSplit.API.Services.BackgroundJobs.IBackgroundJobQueue backgroundJobs,
     TimeProvider clock,
-    PushNotificationQueue notifications) : ITransactionService
+    PushNotificationQueue notifications,
+    IEntryChannel entryChannel) : ITransactionService
 {
     /// <summary>
     /// The caller's expenses, and only their expenses.
@@ -166,9 +184,11 @@ public class TransactionService(
         return Task.FromResult(query);
     }
 
-    public async Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default)
+    public Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default) =>
+        SharesOf(userContext.User.Id, ct);
+
+    public async Task<IQueryable<TransactionSplit>> SharesOf(Guid userId, CancellationToken ct = default)
     {
-        var currentUser = userContext.User;
         var expenses = await List(ct);
 
         // Joined rather than filtered on the navigation, because the join is also the
@@ -177,7 +197,7 @@ public class TransactionService(
         // and it is a payment rather than something anybody owes a share of.
         return from split in dbContext.Set<TransactionSplit>()
                join expense in expenses on split.TransactionId equals expense.Id
-               where split.UserId == currentUser.Id
+               where split.UserId == userId
                select split;
     }
 
@@ -187,12 +207,15 @@ public class TransactionService(
     /// amount of anything. Its own method rather than the endpoint's body so the real
     /// database can be asked to translate it.
     /// </remarks>
-    public async Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter,
+    public Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter,
+        CancellationToken ct = default) => MonthlyExposure(filter, null, ct);
+
+    public async Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, Guid? memberId,
         CancellationToken ct = default)
     {
         var transactions = (await List(ct)).ApplyFilter(filter);
-        var shares = await Shares(ct);
-        var userId = userContext.User.Id;
+        var userId = memberId ?? userContext.User.Id;
+        var shares = await SharesOf(userId, ct);
 
         var paid = await transactions
             .Where(expense => expense.UserId == userId)
@@ -302,7 +325,10 @@ public class TransactionService(
     /// by it, and otherwise evenly. There is no longer such a thing as a group you cannot
     /// record against, which is what four of the error codes this replaces were for.
     /// </remarks>
-    public async ValueTask<Expense> Create(CreateTransactionRequest request,
+    public ValueTask<Expense> Create(CreateTransactionRequest request, CancellationToken ct = default) =>
+        Create(request, TransactionSource.Manual, ct);
+
+    public async ValueTask<Expense> Create(CreateTransactionRequest request, TransactionSource source,
         CancellationToken ct = default)
     {
         var currentUser = userContext.User;
@@ -338,7 +364,11 @@ public class TransactionService(
             // reaching for the category's. Null is the ordinary expense.
             SplitRuleVersionId = selectedRuleVersionId,
             User = payer,
-            UserId = payer.Id
+            UserId = payer.Id,
+            // The caller, who need not be the payer: PaidByUserId above can name anybody in
+            // the group.
+            EnteredById = currentUser.Id,
+            Source = entryChannel.SourceFor(source)
         };
 
         if (request.Receipt is { } receipt)
@@ -392,7 +422,9 @@ public class TransactionService(
             GroupId = group.Id,
             CategoryId = category?.Id,
             SplitRuleVersionId = selectedRuleVersionId,
-            UserId = payer.Id
+            UserId = payer.Id,
+            EnteredById = currentUser.Id,
+            Source = TransactionSource.Manual
         };
 
         if (request.Receipt is { } receipt)
@@ -542,6 +574,8 @@ public class TransactionService(
             GroupId = group.Id,
             CategoryId = category?.Id,
             UserId = payerId,
+            EnteredById = existing.EnteredById,
+            Source = existing.Source,
 
             SplitRuleVersionId = version,
 
@@ -648,6 +682,7 @@ public class TransactionService(
         // per-member split — while every other read here is scoped and List never shows it.
         var transaction = await ScopedTransaction(id)
             .Include(t => t.User)
+            .Include(t => t.EnteredBy)
             .Include(t => t.Group)
             .Include(t => (t as Expense)!.Category)
             .Include(t => t.Merchant)
@@ -695,6 +730,9 @@ public class TransactionService(
             PaidByIsGuest = guests.Contains(transaction.User.Id),
             PaidToUserId = recipientSplit?.UserId,
             PaidToUserName = recipientSplit?.UserName,
+            EnteredByUserId = transaction.EnteredById,
+            EnteredByUserName = People.Display(transaction.EnteredBy),
+            Source = transaction.Source,
             CategoryId = expense?.CategoryId,
             Category = expense?.Category?.Name,
             MerchantId = transaction.MerchantId,

@@ -9,7 +9,7 @@ namespace GroupSplit.API.Endpoints;
 public static class HouseholdMonthApi
 {
     public static RouteHandlerBuilder MapHouseholdMonth(this RouteGroupBuilder group) =>
-        group.MapGet("{id:guid}/household-month", async (Guid id, int year, int month, string timeZone,
+        group.MapGet("{id:guid}/household-month", async (Guid id, int year, int month, string timeZone, Guid? memberId,
             IGroupService groups, ITransactionService transactions, ICurrentUser currentUser, CancellationToken ct) =>
         {
             if (year is < 2 or > 9998 || month is < 1 or > 12 || string.IsNullOrWhiteSpace(timeZone))
@@ -43,8 +43,11 @@ public static class HouseholdMonthApi
             }
 
             var expenses = (await transactions.InGroup(id, ct)).Where(e => e.DateTime >= from && e.DateTime < until);
-            var spending = await expenses.ToCategorySpendingAsync(new GroupSpendingFilter(), currentUser.User.Id, ct);
-            var paid = await expenses.Where(e => e.UserId == currentUser.User.Id)
+            // Another member's paid and share amounts read the same group's splits, which every
+            // member can already see; the caller's are the default.
+            var userId = memberId ?? currentUser.User.Id;
+            var spending = await expenses.ToCategorySpendingAsync(new GroupSpendingFilter(), userId, ct);
+            var paid = await expenses.Where(e => e.UserId == userId)
                 .GroupBy(e => e.Currency)
                 .Select(g => new { Currency = g.Key, Total = g.Sum(e => e.Amount) }).ToListAsync(ct);
             var categories = spending.OtherCurrencies.Select(c => (c.Currency, c.Categories))

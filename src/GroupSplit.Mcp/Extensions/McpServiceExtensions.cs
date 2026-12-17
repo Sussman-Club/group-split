@@ -1,5 +1,6 @@
 using GroupSplit.Shared;
 using ModelContextProtocol.AspNetCore;
+using ModelContextProtocol.Extensions.Skills;
 
 public static class McpServiceExtensions
 {
@@ -9,9 +10,17 @@ public static class McpServiceExtensions
 #pragma warning disable EXTEXP0001 // Never retry token exchange or financial writes automatically.
         services.AddHttpClient("exchange").RemoveAllResilienceHandlers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        // Files a user attached in the conversation. Public addresses only, no redirects.
+        services.AddHttpClient(ReceiptFiles.ClientName, client => client.Timeout = TimeSpan.FromSeconds(60))
+            .RemoveAllResilienceHandlers()
+            .ConfigurePrimaryHttpMessageHandler(ReceiptFiles.Handler);
         services.AddTransient<ApiTokenExchangeHandler>();
-        var apiClient = services.AddHttpClient("api", client => client.BaseAddress =
-                new Uri(configuration["Mcp:ApiBaseAddress"] ?? "https+http://api/"))
+        var apiClient = services.AddHttpClient("api", client =>
+            {
+                client.BaseAddress = new Uri(configuration["Mcp:ApiBaseAddress"] ?? "https+http://api/");
+                // The API gives a receipt reading two minutes; HttpClient's 100-second default would drop it.
+                client.Timeout = TimeSpan.FromMinutes(3);
+            })
             .RemoveAllResilienceHandlers()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .AddHttpMessageHandler<ApiTokenExchangeHandler>();
@@ -33,8 +42,9 @@ public static class McpServiceExtensions
 
     public static IServiceCollection AddGroupSplitMcpTools(this IServiceCollection services)
     {
-        services.AddMcpServer().WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
+        var mcp = services.AddMcpServer().WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
             .AddAuthorizationFilters()
+            .WithRequestFilters(filters => filters.AddCallToolFilter(ApiRefusals.Filter).AddCallToolFilter(AppLinks.Filter))
             .WithTools<GroupTools>()
             .WithTools<AccountTools>()
             .WithTools<CategoryTools>()
@@ -50,6 +60,9 @@ public static class McpServiceExtensions
             .WithTools<SupportTools>()
             .WithTools<StaffTools>()
             .WithTools<GroupInvitationTools>();
+#pragma warning disable MCPEXP005 // Skills over MCP is experimental in the SDK.
+        mcp.WithSkillsFromSubdirectories(Path.Combine(AppContext.BaseDirectory, "Skills"));
+#pragma warning restore MCPEXP005
         return services;
     }
 }

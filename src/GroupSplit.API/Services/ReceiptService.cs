@@ -451,10 +451,41 @@ public class ReceiptService(
         return expense;
     }
 
+    /// <summary>
+    /// Takes the bill off the expense. A bill that came from somebody's receipt inbox goes
+    /// back there as waiting, with its original file, the way it does when the expense itself
+    /// is deleted: any member may take it off a shared expense, and that should not cost the
+    /// uploader their copy. A bill typed straight onto the expense has nowhere to go back to.
+    /// </summary>
     public async Task DeleteForExpense(Guid expenseId, CancellationToken ct = default)
     {
         await MineToChange(expenseId, ct);
-        dbContext.Remove(await ForExpense(expenseId, ct));
+        var receipt = await ForExpense(expenseId, ct);
+
+        if (receipt.OwnerUserId is null)
+        {
+            dbContext.Remove(receipt);
+            await dbContext.SaveChangesAsync(ct);
+            return;
+        }
+
+        var files = await dbContext.Set<ReceiptAttachment>()
+            .Where(attachment => attachment.ExpenseId == expenseId && attachment.ReceiptId == receipt.Id)
+            .ToListAsync(ct);
+        foreach (var file in files)
+        {
+            file.ExpenseId = null;
+        }
+
+        receipt.ExpenseId = null;
+        receipt.Expense = null;
+        receipt.IsIgnored = false;
+        foreach (var item in receipt.Items)
+        {
+            item.SplitRuleVersionId = null;
+            item.SplitRuleVersion = null;
+        }
+
         await dbContext.SaveChangesAsync(ct);
     }
 

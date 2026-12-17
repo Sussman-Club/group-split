@@ -12,6 +12,9 @@ public static class ReceiptClientPolicies
 #pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is experimental.
         services.AddHttpClient(nameof(IReceiptsClient)).RemoveAllResilienceHandlers();
         services.AddHttpClient(nameof(IInboxClient)).RemoveAllResilienceHandlers();
+        // The change stream is meant to stay open; the standard handler's total timeout would
+        // close it every thirty seconds.
+        services.AddHttpClient(nameof(GroupSplit.App.Shared.Services.ReceiptInboxChangesClient)).RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
         return services;
     }

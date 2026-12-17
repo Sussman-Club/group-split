@@ -85,7 +85,9 @@ public class ReceiptInboxEndpointTest
         var ignored = Guid.NewGuid();
         var foreign = Guid.NewGuid();
         var draft = new SaveReceiptInboxRequest { Receipt = new SaveReceiptRequest { MerchantName = "Store", Total = 1, Subtotal = 1, Items = [new ReceiptItemInput { Name = "Item", UnitPrice = 1, TotalPrice = 1 }] } };
-        (await host.Client.PutAsJsonAsync($"/receipts/inbox/{own}", draft, Json)).EnsureSuccessStatusCode();
+        var store = (await (await host.Client.PostAsJsonAsync("/merchants", new CreateMerchantRequest { Name = "Store" }, Json))
+            .Content.ReadFromJsonAsync<MerchantResponse>(Json))!.Id;
+        (await host.Client.PutAsJsonAsync($"/receipts/inbox/{own}", draft with { UpdateMerchant = true, MerchantId = store }, Json)).EnsureSuccessStatusCode();
         (await host.Client.PutAsJsonAsync($"/receipts/inbox/{ignored}", draft, Json)).EnsureSuccessStatusCode();
         (await host.Client.PostAsync($"/receipts/inbox/{ignored}/ignore", null)).EnsureSuccessStatusCode();
         using var other = host.ClientForAnotherUser();
@@ -93,6 +95,8 @@ public class ReceiptInboxEndpointTest
         var response = await host.Client.PostAsJsonAsync("/receipts/inbox/suggestions", new ReceiptInboxSuggestionsRequest { ReceiptIds = [own, ignored, foreign] }, Json);
         response.EnsureSuccessStatusCode();
         Assert.Equal(own, Assert.Single(asked!).Row.Id);
+        // The receipt's merchant goes with it, so its earlier filings count as evidence.
+        Assert.Equal(store, asked![0].Row.MerchantId);
         Assert.Equal(own, Assert.Single((await response.Content.ReadFromJsonAsync<List<ReceiptInboxSuggestion>>(Json))!).ReceiptId);
         Assert.False((await host.Client.PostAsJsonAsync("/receipts/inbox/suggestions", new ReceiptInboxSuggestionsRequest { ReceiptIds = Enumerable.Range(0, 51).Select(_ => Guid.NewGuid()).ToArray() }, Json)).IsSuccessStatusCode);
     }
@@ -400,7 +404,7 @@ public class ReceiptInboxEndpointTest
     }
 
     [Fact]
-    public async Task Expense_matches_are_limited_to_two_days_either_side()
+    public async Task Expense_matches_reach_two_days_before_the_purchase_and_a_week_after()
     {
         await using var host = await ApiEndpointHost.StartAsync();
         var day = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -416,7 +420,9 @@ public class ReceiptInboxEndpointTest
                 Items = [new ReceiptItemInput { Name = "Item", UnitPrice = 42m, TotalPrice = 42m }]
             }
         }, Json)).EnsureSuccessStatusCode();
-        foreach (var offset in new[] { -3, -2, 2, 3 })
+        // A week after, because an expense filed from the bank carries the day the charge
+        // posted, which around a holiday can be most of a week after the purchase.
+        foreach (var offset in new[] { -3, -2, 2, 3, 7, 8 })
         {
             var result = await host.Client.PostAsJsonAsync("/transactions", new CreateTransactionRequest
             {
@@ -428,7 +434,60 @@ public class ReceiptInboxEndpointTest
             result.EnsureSuccessStatusCode();
         }
         var matches = await host.Client.GetFromJsonAsync<List<ReceiptExpenseCandidate>>($"/receipts/inbox/{id}/matches", Json);
-        Assert.Equal(new[] { "Day -2", "Day 2" }, matches!.Select(match => match.Name).OrderBy(name => name).ToArray());
+        Assert.Equal(new[] { "Day -2", "Day 2", "Day 3", "Day 7" }, matches!.Select(match => match.Name).OrderBy(name => name).ToArray());
+    }
+
+    /// <summary>
+    /// More than two days out the same total is weaker evidence, so another merchant rules an
+    /// expense out and the receipt's own merchant puts it first.
+    /// </summary>
+    [Fact]
+    public async Task Past_two_days_the_merchant_decides_which_expenses_can_match()
+    {
+        await using var host = await ApiEndpointHost.StartAsync();
+        var day = DateOnly.FromDateTime(DateTime.UtcNow);
+        async Task<Guid> Merchant(string name) =>
+            (await (await host.Client.PostAsJsonAsync("/merchants", new CreateMerchantRequest { Name = name }, Json))
+                .Content.ReadFromJsonAsync<MerchantResponse>(Json))!.Id;
+        var walmart = await Merchant("Walmart");
+        var target = await Merchant("Target");
+
+        var id = Guid.NewGuid();
+        (await host.Client.PutAsJsonAsync($"/receipts/inbox/{id}", new SaveReceiptInboxRequest
+        {
+            UpdateMerchant = true,
+            MerchantId = walmart,
+            Receipt = new SaveReceiptRequest
+            {
+                MerchantName = "Walmart",
+                PurchaseDate = day,
+                Subtotal = 147.83m,
+                Total = 147.83m,
+                Items = [new ReceiptItemInput { Name = "Turkey", UnitPrice = 147.83m, TotalPrice = 147.83m }]
+            }
+        }, Json)).EnsureSuccessStatusCode();
+
+        foreach (var (name, offset, merchant) in new (string, int, Guid?)[]
+                 {
+                     ("Typed, five days on", 5, null),
+                     ("Target, next day", 1, target),
+                     ("Target, five days on", 5, target),
+                     ("Walmart, five days on", 5, walmart)
+                 })
+        {
+            (await host.Client.PostAsJsonAsync("/transactions", new CreateTransactionRequest
+            {
+                Name = name,
+                Amount = 147.83m,
+                Currency = "USD",
+                MerchantId = merchant,
+                DateTime = new DateTimeOffset(day.AddDays(offset).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+            }, Json)).EnsureSuccessStatusCode();
+        }
+
+        var matches = await host.Client.GetFromJsonAsync<List<ReceiptExpenseCandidate>>($"/receipts/inbox/{id}/matches", Json);
+        Assert.Equal(["Walmart, five days on", "Target, next day", "Typed, five days on"],
+            matches!.Select(match => match.Name));
     }
 
     [Fact]
@@ -456,7 +515,7 @@ public class ReceiptInboxEndpointTest
         await using var host = await ApiEndpointHost.StartAsync();
         var id = Guid.NewGuid();
         var missing = await host.Client.GetAsync($"/receipts/inbox/{id}");
-        await AssertProblem(missing, HttpStatusCode.NotFound, "RECEIPT_NOT_FOUND");
+        await AssertProblem(missing, HttpStatusCode.NotFound, "INBOX_RECEIPT_NOT_FOUND");
         var invalid = await host.Client.PutAsJsonAsync($"/receipts/inbox/{id}", new
         {
             currency = (string?)null

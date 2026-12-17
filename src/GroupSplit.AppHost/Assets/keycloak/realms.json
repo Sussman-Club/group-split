@@ -194,6 +194,7 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["kc-admin-api"],
       "attributes": {
         "oauth2.device.authorization.grant.enabled": "false"
       }
