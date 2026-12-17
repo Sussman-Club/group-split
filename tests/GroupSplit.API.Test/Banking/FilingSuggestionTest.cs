@@ -367,11 +367,12 @@ public class FilingSuggestionTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     }
 
     /// <summary>
-    /// A merchant's history goes to the model, counted, with what it covers explained. The
-    /// model decides what to make of it.
+    /// A merchant's history goes to the model counted and with each expense's amount, newest
+    /// first, so a merchant that sells two kinds of thing can be told apart by what each
+    /// usually costs. The model decides what to make of it.
     /// </summary>
     [Fact]
-    public async Task A_merchants_history_is_given_to_the_model_as_evidence()
+    public async Task A_merchants_history_is_given_to_the_model_with_its_amounts()
     {
         var (group, groceries) = await Home();
         var lidl = await Merchant("Lidl");
@@ -388,8 +389,7 @@ public class FilingSuggestionTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         Assert.Equal(groceries, suggestion.CategoryId);
         var asked = Assert.Single(_model.Asked);
-        Assert.Contains("Home · Groceries: 3 of the last 3", asked.State);
-        Assert.Contains("including ones other members of a shared group recorded", asked.Instructions);
+        Assert.Contains("Home · Groceries: 3 of the last 3 (amounts 31.00, 22.00, 18.00)", asked.State);
     }
 
     [Fact]
