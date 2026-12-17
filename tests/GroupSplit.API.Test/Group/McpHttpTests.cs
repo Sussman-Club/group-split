@@ -335,6 +335,36 @@ public class McpHttpTests
     }
 
     /// <summary>
+    /// Each optional parameter carried <c>"default": null</c> and a "null" type, on every
+    /// tools/list (#568). Leaving the parameter out means the same, so neither is listed.
+    /// </summary>
+    [Fact]
+    public async Task Optional_parameters_are_listed_without_a_null_default()
+    {
+        using var rsa = RSA.Create(2048);
+        var key = new RsaSecurityKey(rsa) { KeyId = "test" };
+        await using var factory = CreateFactory(key, new FakeTransport());
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(TestResource) });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(key, TestResource, "mcp:read"));
+        request.Content = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{}}", Encoding.UTF8, "application/json");
+        using var listed = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        var body = await listed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var json = body[body.IndexOf('{')..(body.LastIndexOf('}') + 1)];
+        var tools = System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("result").GetProperty("tools");
+
+        Assert.DoesNotContain("\"default\":null", json, StringComparison.Ordinal);
+        var activity = tools.EnumerateArray().Single(t => t.GetProperty("name").GetString() == "group_activity")
+            .GetProperty("inputSchema").GetProperty("properties");
+        Assert.Equal("string", activity.GetProperty("from").GetProperty("type").GetString());
+        Assert.Equal(["Manual", "Bank", "Receipt", "Mcp"], activity.GetProperty("source").GetProperty("enum").EnumerateArray().Select(v => v.GetString()));
+        Assert.Equal(1, activity.GetProperty("page").GetProperty("default").GetInt32());
+    }
+
+    /// <summary>
     /// A refusal the API declares, such as a 422 from saving a receipt, came back as "refused
     /// the call (HTTP 422):" and nothing else (#586). The generated client reads a declared
     /// status into a problem object and leaves the raw text empty, and only the text was

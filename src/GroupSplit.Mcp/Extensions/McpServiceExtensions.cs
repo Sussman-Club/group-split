@@ -1,6 +1,7 @@
 using GroupSplit.Shared;
 using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Extensions.Skills;
+using ModelContextProtocol.Server;
 
 public static class McpServiceExtensions
 {
@@ -64,6 +65,13 @@ public static class McpServiceExtensions
 #pragma warning disable MCPEXP005 // Skills over MCP is experimental in the SDK.
         mcp.WithSkillsFromSubdirectories(Path.Combine(AppContext.BaseDirectory, "Skills"));
 #pragma warning restore MCPEXP005
+        services.PostConfigure<McpServerOptions>(options =>
+        {
+            foreach (var tool in options.ToolCollection ?? [])
+            {
+                tool.ProtocolTool.InputSchema = ToolSchemas.WithoutNullDefaults(tool.ProtocolTool.InputSchema);
+            }
+        });
         return services;
     }
 }
