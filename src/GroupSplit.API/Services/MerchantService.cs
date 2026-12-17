@@ -95,12 +95,12 @@ public partial class MerchantService(ICurrentUser userContext, AppDbContext dbCo
             query = query.Where(merchant => merchant.NormalizedName.Contains(needle));
         }
 
-        return Task.FromResult(Describe(query.OrderBy(merchant => merchant.Name).Take(PageSize)));
+        return Describe(query.OrderBy(merchant => merchant.Name).Take(PageSize), ct);
     }
 
     public async Task<MerchantResponse> Get(Guid id, CancellationToken ct = default) =>
-        await Describe(Mine().Where(merchant => merchant.Id == id || dbContext.Set<MerchantRedirect>()
-            .Any(r => r.Id == id && r.MerchantId == merchant.Id))).FirstOrDefaultAsync(ct)
+        await (await Describe(Mine().Where(merchant => merchant.Id == id || dbContext.Set<MerchantRedirect>()
+            .Any(r => r.Id == id && r.MerchantId == merchant.Id)), ct)).FirstOrDefaultAsync(ct)
         // The same answer for a place that does not exist and one the caller has nothing
         // at: whether somebody else has spent there is not theirs to learn.
         ?? throw new NotFoundException(ErrorCodes.MerchantNotFound, "Merchant not found.");
@@ -139,7 +139,7 @@ public partial class MerchantService(ICurrentUser userContext, AppDbContext dbCo
 
         // Not through Mine(): nothing points at it yet, which is the ordinary state of a
         // place somebody has just named and is about to record an expense at.
-        return await Describe(dbContext.Set<Merchant>().Where(row => row.Id == merchant.Id)).FirstAsync(ct);
+        return await (await Describe(dbContext.Set<Merchant>().Where(row => row.Id == merchant.Id), ct)).FirstAsync(ct);
     }
 
     // Refused before anything is read, so the answer is the same whether the merchant
@@ -160,13 +160,19 @@ public partial class MerchantService(ICurrentUser userContext, AppDbContext dbCo
     /// their groups, the ones they paid for wherever those are, and their own bank's rows.
     /// The same reach <see cref="TransactionService.List"/> has.
     /// </summary>
-    private IQueryable<Transaction> Transactions()
+    /// <remarks>
+    /// The group ids are read first, for the reason <see cref="TransactionService.List"/>
+    /// gives.
+    /// </remarks>
+    private async Task<IQueryable<Transaction>> Transactions(CancellationToken ct)
     {
         var currentUser = userContext.User;
-        var groups = dbContext.Entry(currentUser).Collection(user => user.Groups).Query();
+        var groupIds = await dbContext.Entry(currentUser).Collection(user => user.Groups).Query()
+            .Select(group => group.Id)
+            .ToListAsync(ct);
 
         return dbContext.Set<Transaction>().Where(transaction =>
-            groups.Any(group => group.Id == transaction.GroupId) || transaction.UserId == currentUser.Id);
+            groupIds.Contains(transaction.GroupId) || transaction.UserId == currentUser.Id);
     }
 
     /// <summary>
@@ -215,9 +221,9 @@ public partial class MerchantService(ICurrentUser userContext, AppDbContext dbCo
     /// transactions there, not everybody's: how much other people spend at a place is no
     /// more theirs to learn than which places those are.
     /// </summary>
-    private IQueryable<MerchantResponse> Describe(IQueryable<Merchant> merchants)
+    private async Task<IQueryable<MerchantResponse>> Describe(IQueryable<Merchant> merchants, CancellationToken ct)
     {
-        var transactions = Transactions();
+        var transactions = await Transactions(ct);
 
         return from merchant in merchants
                orderby merchant.Name
