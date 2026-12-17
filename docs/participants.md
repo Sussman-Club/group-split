@@ -111,6 +111,11 @@ gets a 404, except where the table says otherwise:
 A receipt file on an expense follows the expense: whoever can read the expense can list
 and download it, and only current members can add or delete one.
 
+Taking the bill off an expense (`DELETE /transactions/{id}/receipt`), which any member may
+do, does not cost the uploader their copy. A bill that came from somebody's receipt inbox
+goes back there as waiting, with its original file, the same as when the expense itself is
+deleted. Only a bill typed straight onto the expense is removed.
+
 ## Open points from the access review (#456)
 
 Found while checking the rules above, and left as they are until somebody decides:
@@ -121,9 +126,6 @@ Found while checking the rules above, and left as they are until somebody decide
 - `merchantId` on an expense or inbox receipt only has to exist. Attaching an id that only
   another account had used makes that merchant readable through `GET /merchants/{id}`.
   The ids are random, so this needs one already leaked.
-- Any member can delete the receipt on a shared expense (`DELETE /transactions/{id}/receipt`),
-  which also deletes the uploader's inbox copy. Deleting the whole expense hands it back
-  to their inbox instead.
 - `POST /users/me/settle` locks the named person's account before checking that the two
   share a group. The lock is brief and per request.
 
