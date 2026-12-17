@@ -29,7 +29,7 @@ namespace GroupSplit.Seeder.Seeders;
 [DependsOn(typeof(ReceiptInboxSeeder))]
 public sealed class ReceiptPhotoSeeder(
     AppDbContext db,
-    IAmazonS3 storage,
+    IServiceProvider services,
     IConfiguration configuration,
     IOptions<ReceiptStorageOptions> storageOptions,
     IOptions<SeederOptions> seederOptions,
@@ -49,6 +49,9 @@ public sealed class ReceiptPhotoSeeder(
             return;
         }
 
+        // Resolved only now: without a connection string the client cannot find credentials,
+        // and building it would fail the run instead of skipping the photos.
+        var storage = services.GetRequiredService<IAmazonS3>();
         var count = 0;
 
         await foreach (var dto in expenses.ReadAsync(ct))
@@ -68,7 +71,7 @@ public sealed class ReceiptPhotoSeeder(
                 continue;
             }
 
-            var attachment = await Upload($"{expense.Id:N}/{Guid.NewGuid():N}", photo, expense.UserId,
+            var attachment = await Upload(storage, $"{expense.Id:N}/{Guid.NewGuid():N}", photo, expense.UserId,
                 expense.DateTime, ct);
             attachment.ExpenseId = expense.Id;
             attachment.ReceiptId = expense.Receipt?.Id;
@@ -90,7 +93,7 @@ public sealed class ReceiptPhotoSeeder(
                 ? new DateTimeOffset(bought.ToDateTime(new TimeOnly(19, 0)), TimeSpan.Zero)
                 : clock.GetUtcNow();
 
-            var attachment = await Upload($"private/{dto.OwnerUserId:N}/{hash}", photo, dto.OwnerUserId,
+            var attachment = await Upload(storage, $"private/{dto.OwnerUserId:N}/{hash}", photo, dto.OwnerUserId,
                 uploadedAt, ct);
             attachment.ReceiptId = receipt.Id;
             db.Add(attachment);
@@ -104,7 +107,7 @@ public sealed class ReceiptPhotoSeeder(
 
     private string PathOf(string photo) => Path.Combine(seederOptions.Value.Paths.ReceiptPhotos, photo);
 
-    private async Task<ReceiptAttachment> Upload(string key, string photo, Guid uploadedBy,
+    private async Task<ReceiptAttachment> Upload(IAmazonS3 storage, string key, string photo, Guid uploadedBy,
         DateTimeOffset uploadedAt, CancellationToken ct)
     {
         var path = PathOf(photo);

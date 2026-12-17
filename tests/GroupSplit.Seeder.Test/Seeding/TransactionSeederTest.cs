@@ -12,8 +12,8 @@ namespace GroupSplit.Seeder.Test.Seeding;
 /// The day a seeded expense is recorded against.
 /// </summary>
 /// <remarks>
-/// Two kinds of seeded expense want two different answers. The history wants fixed dates --
-/// three years of them, on the days things happened. The handful that have to sit beside a
+/// Two kinds of seeded expense want two different answers. The history is written with fixed
+/// dates and moved by whole months so it ends in the month of the run. The handful that have to sit beside a
 /// seeded bank row want a relative one, because those rows are dated from the run so that a
 /// database seeded months ago still reads as this week's. An expense on a fixed date stops
 /// being the same money as one of them after a week, and a demo where nothing is ever a
@@ -23,18 +23,33 @@ public class TransactionSeederTest
 {
     private static readonly DateTimeOffset Now = new(2026, 9, 9, 11, 0, 0, TimeSpan.Zero);
 
+    /// <summary>
+    /// The seed files end in December 2026; a run in September 2026 moves everything back
+    /// three months, keeping the day of the month.
+    /// </summary>
     [Fact]
-    public void An_expense_with_a_date_is_recorded_on_it()
+    public void A_history_date_moves_by_whole_months_to_the_month_of_the_run()
     {
-        var on = new DateTimeOffset(2025, 3, 6, 12, 0, 0, TimeSpan.Zero);
-
-        Assert.Equal(on, When(new()
+        Assert.Equal(new DateTimeOffset(2024, 12, 6, 12, 0, 0, TimeSpan.Zero), When(new()
         {
             Id = Guid.NewGuid(),
             PayerId = Guid.NewGuid(),
             Amount = 14.02m,
             Name = "Coffee",
-            DateTime = on
+            DateTime = new DateTimeOffset(2025, 3, 6, 12, 0, 0, TimeSpan.Zero)
+        }));
+    }
+
+    [Fact]
+    public void A_history_date_that_moves_past_the_run_is_not_seeded()
+    {
+        Assert.Null(When(new()
+        {
+            Id = Guid.NewGuid(),
+            PayerId = Guid.NewGuid(),
+            Amount = 14.02m,
+            Name = "Coffee",
+            DateTime = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero)
         }));
     }
 
@@ -48,7 +63,7 @@ public class TransactionSeederTest
             Amount = 40m,
             Name = "Dinner",
             DaysAgo = 9
-        });
+        })!.Value;
 
         Assert.Equal(new DateOnly(2026, 8, 31), DateOnly.FromDateTime(when.UtcDateTime));
 
@@ -72,7 +87,7 @@ public class TransactionSeederTest
             Name = "Dinner",
             DateTime = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero),
             DaysAgo = 1
-        });
+        })!.Value;
 
         Assert.Equal(new DateOnly(2026, 9, 8), DateOnly.FromDateTime(when.UtcDateTime));
     }
@@ -97,7 +112,7 @@ public class TransactionSeederTest
         Assert.Contains(dto.Id.ToString(), refusal.Message);
     }
 
-    private static DateTimeOffset When(TransactionSeedDto dto) =>
+    private static DateTimeOffset? When(TransactionSeedDto dto) =>
         new Probe(new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().Options),
             new FixedClock(Now),
             new FakeSource([dto])).On(dto);
@@ -110,7 +125,7 @@ public class TransactionSeederTest
     private sealed class Probe(AppDbContext db, TimeProvider clock, ISeedDataSource<TransactionSeedDto> source)
         : TransactionSeeder(db, NullLogger<TransactionSeeder>.Instance, null!, null!, clock, source)
     {
-        public DateTimeOffset On(TransactionSeedDto dto) => When(dto);
+        public DateTimeOffset? On(TransactionSeedDto dto) => When(dto);
     }
 
     /// <summary>A clock that does not move, so a relative date is a fixed expectation.</summary>
