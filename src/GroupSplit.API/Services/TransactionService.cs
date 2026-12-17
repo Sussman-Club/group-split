@@ -490,6 +490,11 @@ public class TransactionService(
             .ThenInclude(item => item.SplitRuleVersion)
             .ThenInclude(version => version!.SplitRule)
             .ThenInclude(rule => rule.Group)
+            // In separate reads. The splits and the bill's lines are sibling collections, so
+            // one joined read returned every split once for every line and rule participant:
+            // four people and a thirty-line bill came back as hundreds of rows.
+            .AsSplitQuery()
+            .OrderBy(expense => expense.Id)
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.TransactionNotFound, "Transaction not found.");
 

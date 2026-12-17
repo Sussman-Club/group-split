@@ -192,10 +192,26 @@ public sealed class ReceiptAttachmentService(
         }
         using (response)
         {
-            await using var buffer = new MemoryStream();
-            await response.ResponseStream.CopyToAsync(buffer, ct);
-            return new(buffer.ToArray(), attachment.ContentType, attachment.FileName);
+            return new(await ReadAll(response, attachment, ct), attachment.ContentType, attachment.FileName);
         }
+    }
+
+    /// <summary>
+    /// The stored object's bytes, read once into a buffer sized from the length recorded at
+    /// upload. That buffer is handed over as it is when the object is exactly that long.
+    /// </summary>
+    /// <remarks>
+    /// A <see cref="MemoryStream"/> copied out with <c>ToArray</c> held every file twice. The
+    /// one with no starting size also grew by doubling, so it copied the file several more
+    /// times on the way.
+    /// </remarks>
+    private static async Task<byte[]> ReadAll(GetObjectResponse response, ReceiptAttachment attachment,
+        CancellationToken ct)
+    {
+        await using var buffer = new MemoryStream(checked((int)attachment.Length));
+        await response.ResponseStream.CopyToAsync(buffer, ct);
+
+        return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
     }
 
     private async Task FindDraft(Guid id, CancellationToken ct)
@@ -258,9 +274,8 @@ public sealed class ReceiptAttachmentService(
         await VisibleExpense(expenseId, ct);
         var attachment = await FindAttachment(expenseId, attachmentId, ct);
         using var response = await storage.GetObjectAsync(storageOptions.Value.BucketName, attachment.ObjectKey, ct);
-        await using var buffer = new MemoryStream(checked((int)attachment.Length));
-        await response.ResponseStream.CopyToAsync(buffer, ct);
-        return new ReceiptAttachmentDownload(buffer.ToArray(), attachment.ContentType, attachment.FileName);
+        return new ReceiptAttachmentDownload(await ReadAll(response, attachment, ct), attachment.ContentType,
+            attachment.FileName);
     }
 
     public async Task Delete(Guid expenseId, Guid attachmentId, CancellationToken ct = default)
