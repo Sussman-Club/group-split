@@ -80,7 +80,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         var receipts = await Owned().Where(r => ids.Contains(r.Id) && r.ExpenseId == null && !r.IsIgnored)
             .Include(r => r.Items).ToListAsync(ct);
         var rows = receipts.Where(r => r.Items.Count > 0).Select(r =>
-            (new FilingInput(r.Id, r.PurchaseDate, r.Total, r.Currency, r.MerchantName ?? "Receipt", r.MerchantName),
+            (new FilingInput(r.Id, r.PurchaseDate, r.Total, r.Currency, r.MerchantName ?? "Receipt", r.MerchantName, r.MerchantId),
              (FilingReceipt?)new FilingReceipt { MerchantName = r.MerchantName, Items = r.Items.OrderBy(i => i.Position).Select(i => i.Name).Take(FilingReceipt.MaxItems).ToArray() })).ToList();
         var suggestions = await suggester.Suggest(rows, ct);
         return suggestions.Select(s => new ReceiptInboxSuggestion(s.SourceId, s.Destination)).ToList();

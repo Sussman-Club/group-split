@@ -348,9 +348,18 @@ A waiting row can carry a suggested group and category (#437). The suggester is
 which asks a Microsoft-Decision-1 deployment one multiple-choice question per row. The options
 are every unarchived category in the caller's groups whose currency takes the row's (Personal
 takes any), labelled `Group · Category`, plus `cannot tell`. The model judges the merchant, the
-bank's description and categories, the amount and date, the account, what the caller's last
-ten charges from the same merchant were filed under, and the receipt's merchant and item
-names when the client sends them. Member names are not sent.
+bank's description and categories, the amount and date, the account, what the last ten
+expenses at the same merchant in the caller's groups were filed under (whoever paid them: in
+a shared group the other members' filings say as much about a merchant), and the receipt's
+merchant and item names when the client sends them. A receipt in the receipt inbox brings its
+own merchant, so its history counts too. Member names are not sent.
+
+The history goes to the model grouped by destination, with each expense's amount, newest
+first: `Home · Groceries: 7 of the last 10 (amounts 254.03, 175.01, …)`. The amounts let a
+merchant that sells two kinds of thing, fuel and groceries at a warehouse club, be told apart
+by what each usually costs. How many earlier expenses are sent is `FilingSuggestions:HistoryLimit`
+(10). The history is context, not a rule: the instructions are unchanged and the model weighs it
+with everything else, or answers `cannot tell`.
 
 After the categories come the split rules a shared group wrote for itself, labelled
 `Group · rule Name`, for an expense no category fits but one of the group's rules does (a gym
