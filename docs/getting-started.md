@@ -100,7 +100,9 @@ password:
 | `omar@test.com` | `GroupSplit123!` |
 
 Each of them has shared groups, personal expenses, a linked demo bank, receipts in the inbox
-and photos of receipts on some expenses. The history covers about two years: its fixed dates
+and photos of receipts on some expenses. The bank has this week's rows waiting in the inbox,
+and three months of rows behind them that were already filed as expenses or set aside. A
+filed row takes its date and amount from its expense, so the two move together. The history covers about two years: its fixed dates
 are moved forward by whole months when the seeder runs, so the latest expenses always fall in
 the current month. The receipt photos go to the same storage bucket the API reads, so a run
 without storage seeds everything except the photos.

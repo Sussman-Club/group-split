@@ -65,6 +65,95 @@
             "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
             "PaymentChannel": "online",
             "City": "Miami"
+          },
+          {
+            "Id": "84A074C3-ED37-5E5D-9233-C2BA45B64FF2",
+            "ExpenseId": "5E000001-0100-4000-8000-000000000100",
+            "Description": "NETFLIX.COM",
+            "MerchantName": "Netflix",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_TV_AND_MOVIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "F908A907-5498-55EF-89F7-1BB471CBD97C",
+            "ExpenseId": "5E000001-0103-4000-8000-000000000103",
+            "Description": "T-MOBILE AUTOPAY",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_TELEPHONE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "3582577C-ED74-5CD8-B149-32182C677487",
+            "ExpenseId": "E000021E-0000-4000-8000-00000000021E",
+            "Description": "ATT*BILL PAYMENT",
+            "MerchantName": "AT&T Fiber",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_INTERNET_AND_CABLE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "369CAA2A-8DCA-573A-BA38-DAB3C5352D75",
+            "ExpenseId": "5E000001-010B-4000-8000-00000000010B",
+            "Description": "NETFLIX.COM",
+            "MerchantName": "Netflix",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_TV_AND_MOVIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "4A98AE31-EE22-5511-A985-560AEF9BFDC6",
+            "ExpenseId": "5E000001-010F-4000-8000-00000000010F",
+            "Description": "T-MOBILE AUTOPAY",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_TELEPHONE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "5EE3885B-A484-51AB-8C39-878948656060",
+            "ExpenseId": "E0000240-0000-4000-8000-000000000240",
+            "Description": "COMCAST XFINITY",
+            "MerchantName": "Xfinity Internet",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_INTERNET_AND_CABLE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "8AD279CC-3331-51EC-9C06-1390F15A9200",
+            "ExpenseId": "E0000260-0000-4000-8000-000000000260",
+            "Description": "ZELLE TO BRICKELL PROPERTY MGMT",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_RENT",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "172026AD-E06C-58C1-AE29-A0E032BADAC5",
+            "ExpenseId": "5E000001-0114-4000-8000-000000000114",
+            "Description": "NETFLIX.COM",
+            "MerchantName": "Netflix",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_TV_AND_MOVIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "4775A20C-D2D5-5F22-9171-5B6AA51FF006",
+            "DaysAgo": 24,
+            "Amount": 500.0,
+            "Description": "ONLINE TRANSFER TO SAVINGS",
+            "ProviderCategory": "TRANSFER_OUT",
+            "ProviderCategoryDetailed": "TRANSFER_OUT_SAVINGS",
+            "PaymentChannel": "other",
+            "IsIgnored": true
+          },
+          {
+            "Id": "FF70AD4F-F35D-5100-96A5-3CC9BC2C056B",
+            "DaysAgo": 53,
+            "Amount": 250.0,
+            "Description": "ATM WITHDRAWAL 1420 BRICKELL AVE",
+            "ProviderCategory": "TRANSFER_OUT",
+            "ProviderCategoryDetailed": "TRANSFER_OUT_WITHDRAWAL",
+            "PaymentChannel": "other",
+            "IsIgnored": true
           }
         ]
       },
@@ -95,7 +184,334 @@
             "ProviderCategory": "FOOD_AND_DRINK",
             "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
             "PaymentChannel": "in store",
-            "City": "Rome"
+            "City": "Miami"
+          },
+          {
+            "Id": "3ECD076C-B6F2-5582-B484-0B603BA72901",
+            "ExpenseId": "E0000219-0000-4000-8000-000000000219",
+            "Description": "COSTCO WHOLESALE 118",
+            "MerchantName": "Costco",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "14E0E624-ACE2-5DE5-9486-E99726B51D8C",
+            "ExpenseId": "5E000001-00FE-4000-8000-0000000000FE",
+            "Description": "AMAZON MKTPLACE",
+            "MerchantName": "Amazon",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "586FCCFC-39E7-5C77-8008-ABE1436A7A38",
+            "ExpenseId": "5E000001-00FF-4000-8000-0000000000FF",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "FBA93E61-8E9E-5182-A8EA-163B403F3C01",
+            "ExpenseId": "E000022B-0000-4000-8000-00000000022B",
+            "Description": "FH* BISCAYNE BAY TOURS",
+            "ProviderCategory": "TRAVEL",
+            "ProviderCategoryDetailed": "TRAVEL_OTHER_TRAVEL",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "9AA27FC3-46B2-598B-87EE-271E35A17A56",
+            "ExpenseId": "E000022D-0000-4000-8000-00000000022D",
+            "Description": "SQ *SOUTH BEACH SURF",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "8E148B91-2CF7-5B22-9C1B-C479CE530621",
+            "ExpenseId": "E000021F-0000-4000-8000-00000000021F",
+            "Description": "TARGET 00027",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_SUPERSTORES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "C50ADD51-1D31-5573-9C59-8A42BE2B32D5",
+            "ExpenseId": "5E000001-0101-4000-8000-000000000101",
+            "Description": "PUBLIX #1342",
+            "MerchantName": "Publix",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "C4DDE9FB-B7B3-58F4-B731-1246BFF23EED",
+            "ExpenseId": "5E000001-0102-4000-8000-000000000102",
+            "Description": "UBER *TRIP",
+            "MerchantName": "Uber",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "3812530C-E65A-54F9-9767-7C6FF2904CA0",
+            "ExpenseId": "E0000231-0000-4000-8000-000000000231",
+            "Description": "SHAKE SHACK #1121",
+            "MerchantName": "Shake Shack",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_FAST_FOOD",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "14B820FA-7314-57D4-BF93-C334A2932436",
+            "ExpenseId": "E000022E-0000-4000-8000-00000000022E",
+            "Description": "SQ *SOUTH BEACH SURF",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "3AD648E1-A138-5E52-AD7F-3458953863DD",
+            "ExpenseId": "5E000001-0104-4000-8000-000000000104",
+            "Description": "PUBLIX #1342",
+            "MerchantName": "Publix",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "9B694075-0735-524A-8C41-82D7698322DD",
+            "ExpenseId": "5E000001-0105-4000-8000-000000000105",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "6A2706DB-9461-5344-A1E7-D69A26DB430C",
+            "ExpenseId": "5E000001-0106-4000-8000-000000000106",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "0B144955-C6D4-50F4-89B8-9B902E5F6A0D",
+            "ExpenseId": "5E000001-0107-4000-8000-000000000107",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "27EB0FE6-2665-5BB8-B349-0D89DEAA4618",
+            "ExpenseId": "5E000001-0108-4000-8000-000000000108",
+            "Description": "PUBLIX #1342",
+            "MerchantName": "Publix",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "F16870A5-4081-5CDD-831D-4ED9B8DF8E67",
+            "ExpenseId": "E000023E-0000-4000-8000-00000000023E",
+            "Description": "COSTCO WHOLESALE 118",
+            "MerchantName": "Costco",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "49C1E577-8083-5D8C-8E1B-6953D3DBF8CC",
+            "ExpenseId": "5E000001-0109-4000-8000-000000000109",
+            "Description": "PUBLIX #1342",
+            "MerchantName": "Publix",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "DAD24D4C-2C41-5F9D-A853-593CAC347C67",
+            "ExpenseId": "E000025A-0000-4000-8000-00000000025A",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "D4475C94-FDAD-52AC-9E01-5FCC89C468E0",
+            "ExpenseId": "5E000001-010A-4000-8000-00000000010A",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "10C8F11A-21F1-5DE8-9ABB-354727DB37EC",
+            "ExpenseId": "E0000247-0000-4000-8000-000000000247",
+            "Description": "UBER *TRIP",
+            "MerchantName": "Uber",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "680C5E7A-5428-5DDC-9A34-14475E598E56",
+            "ExpenseId": "5E000001-010C-4000-8000-00000000010C",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "84E597E1-B4A7-5C19-9B58-3F03BD23E556",
+            "ExpenseId": "5E000001-010D-4000-8000-00000000010D",
+            "Description": "PUBLIX #1342",
+            "MerchantName": "Publix",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "16A123C9-1216-52CB-95FF-8E354658DA9C",
+            "ExpenseId": "5E000001-010E-4000-8000-00000000010E",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "B49ABF04-88B7-5D61-AAF1-55CBE7A6DB98",
+            "ExpenseId": "5E000001-0110-4000-8000-000000000110",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "97B6C08B-4B1E-5E5D-8E2C-7FEB1838D607",
+            "ExpenseId": "5E000001-0111-4000-8000-000000000111",
+            "Description": "PUBLIX #1342",
+            "MerchantName": "Publix",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "D32A012C-D7AD-5524-873E-6091B7853181",
+            "ExpenseId": "E0000242-0000-4000-8000-000000000242",
+            "Description": "DOORDASH*ORDER",
+            "MerchantName": "DoorDash",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "D0DE350A-14D3-508E-88D1-00E7C2F8E532",
+            "ExpenseId": "E0000248-0000-4000-8000-000000000248",
+            "Description": "TST* GREEN STREET CAFE",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "4B5E5B0B-EBB8-5991-AD04-1D5184F69B4E",
+            "ExpenseId": "5E000001-0113-4000-8000-000000000113",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "EFBE3D5D-9FC4-5B97-AE90-C527D18B40BE",
+            "ExpenseId": "5E000001-0112-4000-8000-000000000112",
+            "Description": "AMAZON MKTPLACE",
+            "MerchantName": "Amazon",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "BE4F989D-89F7-5AEF-9A94-0CF7A2342AA7",
+            "ExpenseId": "5E000001-0115-4000-8000-000000000115",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "1CE7E217-72FA-590B-AB0C-285467E6AAFC",
+            "ExpenseId": "E0000271-0000-4000-8000-000000000271",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "AA50F21B-82A9-57DE-8393-87E744183875",
+            "ExpenseId": "E000025D-0000-4000-8000-00000000025D",
+            "Description": "TRADER JOE'S #742",
+            "MerchantName": "Trader Joe's",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "361CC402-4D16-51CD-96BE-4FC0DD4AAE99",
+            "ExpenseId": "E0000262-0000-4000-8000-000000000262",
+            "Description": "TARGET 00027",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_SUPERSTORES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "E5B57EC9-1586-505D-9231-E91DD48562F3",
+            "ExpenseId": "5E000001-0116-4000-8000-000000000116",
+            "Description": "CVS/PHARMACY #06812",
+            "ProviderCategory": "MEDICAL",
+            "ProviderCategoryDetailed": "MEDICAL_PHARMACIES_AND_SUPPLEMENTS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
           }
         ]
       }
@@ -146,6 +562,317 @@
             "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
             "PaymentChannel": "in store",
             "City": "Miami"
+          },
+          {
+            "Id": "ECB87B0D-54EA-5B1C-99C3-6451F2A4B45C",
+            "ExpenseId": "E0000224-0000-4000-8000-000000000224",
+            "Description": "ENTERPRISE RENT-A-CAR",
+            "ProviderCategory": "TRAVEL",
+            "ProviderCategoryDetailed": "TRAVEL_RENTAL_CARS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "E4B3E5E5-1EC8-55E3-B7EB-28F2EDDFF320",
+            "ExpenseId": "E0000221-0000-4000-8000-000000000221",
+            "Description": "DOORDASH*ORDER",
+            "MerchantName": "DoorDash",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "00F56445-B677-5CEA-A8A8-70A2335BF6E1",
+            "ExpenseId": "E000022C-0000-4000-8000-00000000022C",
+            "Description": "PEREZ ART MUSEUM MIAMI",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "0D949EA2-B8D1-5346-BEB6-CBECD253FBBF",
+            "ExpenseId": "E0000230-0000-4000-8000-000000000230",
+            "Description": "SQ *KIT SHOP",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "B08273E9-388F-5E58-B7F6-FAF03D97D9AC",
+            "ExpenseId": "E000021A-0000-4000-8000-00000000021A",
+            "Description": "TRADER JOE'S #742",
+            "MerchantName": "Trader Joe's",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "41BC7AD3-38A6-596C-8D4A-FCA958478638",
+            "ExpenseId": "E000023B-0000-4000-8000-00000000023B",
+            "Description": "T-MOBILE AUTOPAY",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_TELEPHONE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "C1D0E753-37ED-5D0B-8368-C2FE9DF8BBDA",
+            "ExpenseId": "E0000220-0000-4000-8000-000000000220",
+            "Description": "IKEA STORE 402",
+            "MerchantName": "IKEA",
+            "ProviderCategory": "HOME_IMPROVEMENT",
+            "ProviderCategoryDetailed": "HOME_IMPROVEMENT_FURNITURE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "7FF22B6D-4F38-5C3E-9F13-F79B31EEA818",
+            "ExpenseId": "E0000218-0000-4000-8000-000000000218",
+            "Description": "LIDL 4412",
+            "MerchantName": "Lidl",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "7EC244F5-3BD3-5E7C-A10E-E8455B1DB9C0",
+            "ExpenseId": "E0000237-0000-4000-8000-000000000237",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "6F4A758F-D450-5951-8A3F-6B567D94452D",
+            "ExpenseId": "E000022F-0000-4000-8000-00000000022F",
+            "Description": "PITCH HIRE BAYFRONT",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "99A92AFA-DE6D-57F5-A0BE-F1B7AEEC93B2",
+            "ExpenseId": "E0000228-0000-4000-8000-000000000228",
+            "Description": "TST* GREEN STREET CAFE",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "D2C1217F-5B8A-54ED-9D5D-E01BC362B902",
+            "ExpenseId": "1EE70004-0000-4000-8000-000000000004",
+            "Description": "TST* VERSAILLES RESTAURANT",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "CA34E387-E8DE-554B-B0EC-F61B0DC38A71",
+            "ExpenseId": "E0000233-0000-4000-8000-000000000233",
+            "Description": "LEMONADE INSURANCE",
+            "ProviderCategory": "LOAN_PAYMENTS",
+            "ProviderCategoryDetailed": "LOAN_PAYMENTS_OTHER_PAYMENT",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "18DAD1DB-6288-571A-AD25-B49E1F41F042",
+            "ExpenseId": "E000023A-0000-4000-8000-00000000023A",
+            "Description": "BRIGHTLINE TRAINS",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_PUBLIC_TRANSIT",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "A2FCCDF4-7732-5E22-A23F-B5FE3C2CF4E9",
+            "ExpenseId": "E0000259-0000-4000-8000-000000000259",
+            "Description": "TST* SUSHI GARAGE",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "5F239A17-977F-5FB8-B730-209F26404B6C",
+            "ExpenseId": "E000025B-0000-4000-8000-00000000025B",
+            "Description": "BOOKS AND BOOKS",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "AF26416B-11F5-501C-B614-E7925566AAAF",
+            "ExpenseId": "E0000255-0000-4000-8000-000000000255",
+            "Description": "ZELLE TO MARIA LOPEZ",
+            "ProviderCategory": "GENERAL_SERVICES",
+            "ProviderCategoryDetailed": "GENERAL_SERVICES_OTHER_GENERAL_SERVICES",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "E75DD2D1-44C5-50EC-952E-8B02F962F7E1",
+            "ExpenseId": "E000024A-0000-4000-8000-00000000024A",
+            "Description": "TST* VERSAILLES RESTAURANT",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "DEF28EE7-195A-553E-A0BF-D1C57AD66780",
+            "ExpenseId": "E0000257-0000-4000-8000-000000000257",
+            "Description": "SQ *OFFICE CANTEEN",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "4565DDC4-6707-50ED-A118-49935C0E0978",
+            "ExpenseId": "E0000252-0000-4000-8000-000000000252",
+            "Description": "TST* THE PUB AT BAYFRONT",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_BEER_WINE_AND_LIQUOR",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "5E7847BA-CF46-57F3-ABBC-EA467EECDB86",
+            "ExpenseId": "E000023F-0000-4000-8000-00000000023F",
+            "Description": "ZELLE TO BRICKELL PROPERTY MGMT",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_RENT",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "0D7F8FAA-1427-53A8-8167-B489F64DE46A",
+            "ExpenseId": "E0000251-0000-4000-8000-000000000251",
+            "Description": "SHAKE SHACK #1121",
+            "MerchantName": "Shake Shack",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_FAST_FOOD",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "516A5CDE-00A1-52D6-B607-FA27390AE952",
+            "ExpenseId": "E000024E-0000-4000-8000-00000000024E",
+            "Description": "PITCH HIRE BAYFRONT",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "E2510EB7-82F6-5CCC-A3F8-34A5A06E3441",
+            "ExpenseId": "E000025C-0000-4000-8000-00000000025C",
+            "Description": "EQUINOX BRICKELL",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "9A09019C-C3A4-5C39-8003-97DC2E699DC0",
+            "ExpenseId": "E0000270-0000-4000-8000-000000000270",
+            "Description": "STARBUCKS STORE 08812",
+            "MerchantName": "Starbucks",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "248F9182-2E93-5FB9-8794-1BE4ECE60FAC",
+            "ExpenseId": "E0000273-0000-4000-8000-000000000273",
+            "Description": "T-MOBILE AUTOPAY",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_TELEPHONE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "BFBBF108-A22B-5671-83FF-D833C4952528",
+            "ExpenseId": "E000026E-0000-4000-8000-00000000026E",
+            "Description": "SQ *BISCAYNE PLUMBING",
+            "ProviderCategory": "HOME_IMPROVEMENT",
+            "ProviderCategoryDetailed": "HOME_IMPROVEMENT_REPAIR_AND_MAINTENANCE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "67BAA328-FC4C-5D5B-A1A3-9979EC715378",
+            "ExpenseId": "E000025E-0000-4000-8000-00000000025E",
+            "Description": "COSTCO WHOLESALE 118",
+            "MerchantName": "Costco",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "D875F5DD-9BF0-58BB-86C9-56B70D9497EA",
+            "ExpenseId": "E0000274-0000-4000-8000-000000000274",
+            "Description": "SQ *MIAMI BIKE SHOP",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_SPORTING_GOODS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "B415FC40-365C-5909-BB82-5D683FFE5EDF",
+            "ExpenseId": "E000026B-0000-4000-8000-00000000026B",
+            "Description": "ZELLE TO BRICKELL PROPERTY MGMT",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_RENT",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "C622FBA4-0F3C-51FF-BAF1-4CF469B56781",
+            "ExpenseId": "E000026D-0000-4000-8000-00000000026D",
+            "Description": "ZELLE TO MARIA LOPEZ",
+            "ProviderCategory": "GENERAL_SERVICES",
+            "ProviderCategoryDetailed": "GENERAL_SERVICES_OTHER_GENERAL_SERVICES",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "3CA3A6D4-CE6B-56E5-BF46-288C3AD3EDA5",
+            "ExpenseId": "E0000268-0000-4000-8000-000000000268",
+            "Description": "DICK'S SPORTING GOODS",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_SPORTING_GOODS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "C4140782-8E7F-57D1-86C9-0ABEBABBC346",
+            "ExpenseId": "E000026A-0000-4000-8000-00000000026A",
+            "Description": "SHAKE SHACK #1121",
+            "MerchantName": "Shake Shack",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_FAST_FOOD",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "4EA2AA0E-A62E-5B27-B995-97D2A12156A8",
+            "DaysAgo": 24,
+            "Amount": 500.0,
+            "Description": "ONLINE TRANSFER TO SAVINGS",
+            "ProviderCategory": "TRANSFER_OUT",
+            "ProviderCategoryDetailed": "TRANSFER_OUT_SAVINGS",
+            "PaymentChannel": "other",
+            "IsIgnored": true
+          },
+          {
+            "Id": "1F61C155-1673-550C-A631-EA21289B6F05",
+            "DaysAgo": 53,
+            "Amount": 250.0,
+            "Description": "ATM WITHDRAWAL 1420 BRICKELL AVE",
+            "ProviderCategory": "TRANSFER_OUT",
+            "ProviderCategoryDetailed": "TRANSFER_OUT_WITHDRAWAL",
+            "PaymentChannel": "other",
+            "IsIgnored": true
           }
         ]
       }
@@ -158,7 +885,7 @@
     "Accounts": [
       {
         "Id": "3F2A1B4C-5D6E-4F70-8A91-B2C3D4E5F651",
-        "Name": "Current Account",
+        "Name": "Checking",
         "Mask": "7731",
         "Type": "depository",
         "Subtype": "checking",
@@ -215,6 +942,474 @@
             "ProviderCategory": "TRANSFER_IN",
             "ProviderCategoryDetailed": "TRANSFER_IN_ACCOUNT_TRANSFER",
             "PaymentChannel": "other"
+          },
+          {
+            "Id": "DF9F52C9-5AD4-55A4-8691-53A4BC7F486F",
+            "ExpenseId": "E0000223-0000-4000-8000-000000000223",
+            "Description": "UBER *TRIP",
+            "MerchantName": "Uber",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "73F7C296-F94F-5822-900E-A87B7D6600E5",
+            "ExpenseId": "5E000002-00F6-4000-8000-0000000000F6",
+            "Description": "SQ *BARBER CO",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_HAIR_AND_BEAUTY",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "B20E77DF-48FA-5005-BCFB-6A14F34267E2",
+            "ExpenseId": "5E000002-00F7-4000-8000-0000000000F7",
+            "Description": "EQUINOX BRICKELL",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "2617FD83-3EFA-5E5E-A51C-12552598D929",
+            "ExpenseId": "5E000002-00F8-4000-8000-0000000000F8",
+            "Description": "NETFLIX.COM",
+            "MerchantName": "Netflix",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_TV_AND_MOVIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "23D6B945-9103-5719-B087-5E5B0AB1B379",
+            "ExpenseId": "5E000002-00F9-4000-8000-0000000000F9",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "1651CEF4-C547-5291-AE51-854C22DDD021",
+            "ExpenseId": "5E000002-00FA-4000-8000-0000000000FA",
+            "Description": "BOOKS AND BOOKS",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "5EA7FB41-62A0-5DDE-82A9-0A4D98C10475",
+            "ExpenseId": "5E000002-00FB-4000-8000-0000000000FB",
+            "Description": "WHOLE FOODS MKT 10372",
+            "MerchantName": "Whole Foods",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "3851D855-0C0F-5F0C-8883-3EAE94F1E56B",
+            "ExpenseId": "E000021B-0000-4000-8000-00000000021B",
+            "Description": "AIRBNB * HMXQ4",
+            "ProviderCategory": "TRAVEL",
+            "ProviderCategoryDetailed": "TRAVEL_LODGING",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "4F74F8B7-BB0B-5850-9A98-D5E33851D96C",
+            "ExpenseId": "5E000002-00FC-4000-8000-0000000000FC",
+            "Description": "STARBUCKS STORE 11420",
+            "MerchantName": "Starbucks",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "B9C1CDFD-42DC-5BBF-BC70-F85A8707A2F4",
+            "ExpenseId": "E0000226-0000-4000-8000-000000000226",
+            "Description": "SQ *LITTLE HAVANA MARKET",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "9113C604-AB83-59C5-8729-6812D112DE57",
+            "ExpenseId": "5E000002-00FD-4000-8000-0000000000FD",
+            "Description": "AMC THEATRES 2361",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_TV_AND_MOVIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "D72D8F6B-FD6A-5467-9CE5-D5BBB2A15579",
+            "ExpenseId": "E0000222-0000-4000-8000-000000000222",
+            "Description": "DOMINO'S 5571",
+            "MerchantName": "Domino's",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_FAST_FOOD",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "1EE54263-BB28-5FE2-9FA9-8E82BC6328F4",
+            "ExpenseId": "5E000002-00FE-4000-8000-0000000000FE",
+            "Description": "STARBUCKS STORE 11420",
+            "MerchantName": "Starbucks",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "A43D29C0-28FB-5B45-B182-01FE362D288D",
+            "ExpenseId": "E0000227-0000-4000-8000-000000000227",
+            "Description": "SQ *LITTLE HAVANA MARKET",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "20CCE377-F6FB-5F2E-980D-33473E8749C4",
+            "ExpenseId": "5E000002-00FF-4000-8000-0000000000FF",
+            "Description": "UBER *TRIP",
+            "MerchantName": "Uber",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "E10708B9-0ADC-5CEB-8342-1607384748FF",
+            "ExpenseId": "5E000002-0100-4000-8000-000000000100",
+            "Description": "WHOLE FOODS MKT 10372",
+            "MerchantName": "Whole Foods",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "397582D3-766D-55F0-B7F5-5FCF42420AD9",
+            "ExpenseId": "E0000232-0000-4000-8000-000000000232",
+            "Description": "ZELLE TO BRICKELL PROPERTY MGMT",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_RENT",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "63D1F772-CBA6-5DD2-8AD6-3330DBBCB679",
+            "ExpenseId": "E000021C-0000-4000-8000-00000000021C",
+            "Description": "FPL ELECTRIC",
+            "MerchantName": "City Power & Light",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "3C0164D0-2726-5349-AAEB-ADC41735B2CD",
+            "ExpenseId": "5E000002-0101-4000-8000-000000000101",
+            "Description": "STARBUCKS STORE 11420",
+            "MerchantName": "Starbucks",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "AD53A563-E759-5D07-B250-8D3AD518BCE8",
+            "ExpenseId": "5E000002-0102-4000-8000-000000000102",
+            "Description": "WHOLE FOODS MKT 10372",
+            "MerchantName": "Whole Foods",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "F1759EEE-3A0E-5AD9-8081-A6A5FDDF19CD",
+            "ExpenseId": "5E000002-0104-4000-8000-000000000104",
+            "Description": "CVS/PHARMACY #06812",
+            "ProviderCategory": "MEDICAL",
+            "ProviderCategoryDetailed": "MEDICAL_PHARMACIES_AND_SUPPLEMENTS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "54FCD625-4322-5B23-B0B7-E7659706C9EE",
+            "ExpenseId": "5E000002-0103-4000-8000-000000000103",
+            "Description": "WHOLE FOODS MKT 10372",
+            "MerchantName": "Whole Foods",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "9969D689-4197-50BB-9F96-265907150A23",
+            "ExpenseId": "5E000002-0105-4000-8000-000000000105",
+            "Description": "EQUINOX BRICKELL",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "1EDD3E8C-AF21-58CD-9937-396E82EB2FD2",
+            "ExpenseId": "5E000002-0106-4000-8000-000000000106",
+            "Description": "UBER *TRIP",
+            "MerchantName": "Uber",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "2C66AD6A-346F-59D7-9332-FF53E828A435",
+            "ExpenseId": "E0000241-0000-4000-8000-000000000241",
+            "Description": "THE HOME DEPOT #6311",
+            "ProviderCategory": "HOME_IMPROVEMENT",
+            "ProviderCategoryDetailed": "HOME_IMPROVEMENT_HARDWARE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "E252DE60-2187-50B3-BCF7-2205B50A26C8",
+            "ExpenseId": "5E000002-0107-4000-8000-000000000107",
+            "Description": "NETFLIX.COM",
+            "MerchantName": "Netflix",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_TV_AND_MOVIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "4B4DEF26-1B67-5642-A475-B4BACE4229D3",
+            "ExpenseId": "5E000002-0108-4000-8000-000000000108",
+            "Description": "WHOLE FOODS MKT 10372",
+            "MerchantName": "Whole Foods",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "F45A9502-A799-5A88-9D44-7F29195F9795",
+            "ExpenseId": "E0000258-0000-4000-8000-000000000258",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "8E72FDB2-BDE5-5947-8AEA-24D315BD44A4",
+            "ExpenseId": "E0000250-0000-4000-8000-000000000250",
+            "Description": "SQ *KIT SHOP",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "6BA6A275-89D8-59A1-8714-AF5939E14EB1",
+            "ExpenseId": "E000024F-0000-4000-8000-00000000024F",
+            "Description": "SQ *KIT SHOP",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "64F51A92-5F9A-5EDD-AD7E-01E96E930BE1",
+            "ExpenseId": "5E000002-0109-4000-8000-000000000109",
+            "Description": "SQ *BARBER CO",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_HAIR_AND_BEAUTY",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "06919EB3-7B13-5AC7-A585-454746ECA6DA",
+            "ExpenseId": "E000024B-0000-4000-8000-00000000024B",
+            "Description": "SQ *SOUTH BEACH SURF",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "918E88FC-B0D6-5290-B073-E4189E500F23",
+            "ExpenseId": "E0000246-0000-4000-8000-000000000246",
+            "Description": "SHELL OIL 57444",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_GAS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "B8C311E0-8384-5FD6-BD41-165ADB053014",
+            "ExpenseId": "5E000002-010A-4000-8000-00000000010A",
+            "Description": "STARBUCKS STORE 11420",
+            "MerchantName": "Starbucks",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "6543C74C-E0DA-5A8C-9AC7-4590D574FBE3",
+            "ExpenseId": "5E000002-010B-4000-8000-00000000010B",
+            "Description": "STARBUCKS STORE 11420",
+            "MerchantName": "Starbucks",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "C229DB80-DB81-52FB-A613-29E6912C27BF",
+            "ExpenseId": "5E000002-010C-4000-8000-00000000010C",
+            "Description": "STARBUCKS STORE 11420",
+            "MerchantName": "Starbucks",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "0355E3A3-E24F-5844-8808-3C0F28DFA181",
+            "ExpenseId": "E0000254-0000-4000-8000-000000000254",
+            "Description": "MIAMI-DADE WASD",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_WATER",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "9407183D-5C87-5C32-AB51-500E818FF7F5",
+            "ExpenseId": "5E000002-010D-4000-8000-00000000010D",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "4E0CA43D-334F-552B-A967-097F2DA4BE89",
+            "ExpenseId": "5E000002-010E-4000-8000-00000000010E",
+            "Description": "WHOLE FOODS MKT 10372",
+            "MerchantName": "Whole Foods",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "33351F76-8F75-548D-BECB-DADCC4E67ED8",
+            "ExpenseId": "5E000002-010F-4000-8000-00000000010F",
+            "Description": "EQUINOX BRICKELL",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "1EE4620A-8388-51E9-A6D8-7FB773E39B4F",
+            "ExpenseId": "E0000263-0000-4000-8000-000000000263",
+            "Description": "DOORDASH*ORDER",
+            "MerchantName": "DoorDash",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "0CDCB85E-FDD7-56DE-AE8D-FFA85D76BEBF",
+            "ExpenseId": "5E000002-0110-4000-8000-000000000110",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "F815C439-65AD-52E5-AE41-EA68C5FAE23B",
+            "ExpenseId": "5E000002-0111-4000-8000-000000000111",
+            "Description": "NETFLIX.COM",
+            "MerchantName": "Netflix",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_TV_AND_MOVIES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "A981D456-F6F6-5D06-9CE3-233825ECE8F0",
+            "ExpenseId": "E0000266-0000-4000-8000-000000000266",
+            "Description": "PITCH HIRE BAYFRONT",
+            "ProviderCategory": "ENTERTAINMENT",
+            "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "33E1B9F8-8CBE-58E2-8AEE-492BD1B57E40",
+            "ExpenseId": "E000026F-0000-4000-8000-00000000026F",
+            "Description": "SQ *OFFICE CANTEEN",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "694D6E1B-DF33-5F1F-B7DE-932529EFD423",
+            "ExpenseId": "E0000267-0000-4000-8000-000000000267",
+            "Description": "DICK'S SPORTING GOODS",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_SPORTING_GOODS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "E7EEDAD7-A838-5585-9EC6-D41F7C01915B",
+            "ExpenseId": "E0000261-0000-4000-8000-000000000261",
+            "Description": "ATT*BILL PAYMENT",
+            "MerchantName": "AT&T Fiber",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_INTERNET_AND_CABLE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "95ABA214-0C9D-5C73-90F8-0C69150E667B",
+            "ExpenseId": "E000026C-0000-4000-8000-00000000026C",
+            "Description": "MIAMI-DADE WASD",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_WATER",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "2B69D9C2-0455-56B7-9565-5483594BE893",
+            "ExpenseId": "5E000002-0112-4000-8000-000000000112",
+            "Description": "WHOLE FOODS MKT 10372",
+            "MerchantName": "Whole Foods",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "705932F5-0ACE-5837-8A64-8DE09B153EEC",
+            "DaysAgo": 24,
+            "Amount": 500.0,
+            "Description": "ONLINE TRANSFER TO SAVINGS",
+            "ProviderCategory": "TRANSFER_OUT",
+            "ProviderCategoryDetailed": "TRANSFER_OUT_SAVINGS",
+            "PaymentChannel": "other",
+            "IsIgnored": true
+          },
+          {
+            "Id": "DE9EA917-15C9-5BCB-A77B-03D5B4B586AB",
+            "DaysAgo": 53,
+            "Amount": 250.0,
+            "Description": "ATM WITHDRAWAL 1420 BRICKELL AVE",
+            "ProviderCategory": "TRANSFER_OUT",
+            "ProviderCategoryDetailed": "TRANSFER_OUT_WITHDRAWAL",
+            "PaymentChannel": "other",
+            "IsIgnored": true
           }
         ]
       }
@@ -263,6 +1458,443 @@
             "ProviderCategoryDetailed": "ENTERTAINMENT_SPORTING_EVENTS_AMUSEMENT_PARKS_AND_MUSEUMS",
             "PaymentChannel": "in store",
             "City": "Miami"
+          },
+          {
+            "Id": "75ECC477-028E-5B16-A222-EFC5D8CFE5AC",
+            "ExpenseId": "E0000238-0000-4000-8000-000000000238",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "6B5BF4B2-4594-58AB-8391-12899792DC19",
+            "ExpenseId": "5E000003-00F4-4000-8000-0000000000F4",
+            "Description": "EQUINOX BRICKELL",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "4E74DCAE-AF54-528C-ADA0-17309CEB8D14",
+            "ExpenseId": "E0000234-0000-4000-8000-000000000234",
+            "Description": "ZELLE TO MARIA LOPEZ",
+            "ProviderCategory": "GENERAL_SERVICES",
+            "ProviderCategoryDetailed": "GENERAL_SERVICES_OTHER_GENERAL_SERVICES",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "ACAEE0E7-3CE6-5DD4-9729-220FA246944B",
+            "ExpenseId": "E0000236-0000-4000-8000-000000000236",
+            "Description": "TST* SUSHI GARAGE",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "25E1B810-3583-55D1-B210-0961AEC422E6",
+            "ExpenseId": "5E000003-00F5-4000-8000-0000000000F5",
+            "Description": "AMAZON MKTPLACE",
+            "MerchantName": "Amazon",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "E0A498B2-0EF2-57F1-AEAE-179BACFDE5A3",
+            "ExpenseId": "5E000003-00F7-4000-8000-0000000000F7",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "CB8B24C8-A3C8-5156-8AC0-14E4FA6F4C2F",
+            "ExpenseId": "E0000239-0000-4000-8000-000000000239",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "F4C80151-FCF8-597C-8375-31E8E9459021",
+            "ExpenseId": "5E000003-00F6-4000-8000-0000000000F6",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "0B5FB028-FB85-5060-8FEE-D01D58F8980E",
+            "ExpenseId": "5E000003-00F8-4000-8000-0000000000F8",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "CF887002-AA86-573C-98D9-6F91E1798B00",
+            "ExpenseId": "E0000235-0000-4000-8000-000000000235",
+            "Description": "SQ *BISCAYNE PLUMBING",
+            "ProviderCategory": "HOME_IMPROVEMENT",
+            "ProviderCategoryDetailed": "HOME_IMPROVEMENT_REPAIR_AND_MAINTENANCE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "65B1360A-64E5-585B-8BCA-B16E45661F79",
+            "ExpenseId": "5E000003-00F9-4000-8000-0000000000F9",
+            "Description": "CVS/PHARMACY #06812",
+            "ProviderCategory": "MEDICAL",
+            "ProviderCategoryDetailed": "MEDICAL_PHARMACIES_AND_SUPPLEMENTS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "7EE49D00-0AAE-597C-8641-59ACBD98A647",
+            "ExpenseId": "5E000003-00FA-4000-8000-0000000000FA",
+            "Description": "T-MOBILE AUTOPAY",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_TELEPHONE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "BB2BFA96-7F0A-50C7-BC77-112107809398",
+            "ExpenseId": "E000021D-0000-4000-8000-00000000021D",
+            "Description": "ZELLE TO BRICKELL PROPERTY MGMT",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_RENT",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "22D3D3D4-8B8A-5A3A-B005-5E0D6609D99D",
+            "ExpenseId": "5E000003-00FB-4000-8000-0000000000FB",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "2CF701CA-4B17-547F-B43A-DF72D947CC93",
+            "ExpenseId": "E0000225-0000-4000-8000-000000000225",
+            "Description": "TST* GREEN STREET CAFE",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "F0FC3A79-F1B3-5EFC-9578-9E320508F986",
+            "ExpenseId": "5E000003-00FC-4000-8000-0000000000FC",
+            "Description": "ALDI 2231",
+            "MerchantName": "Aldi",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "0958E790-FBC6-52D2-AE47-35E9B68B93C7",
+            "ExpenseId": "5E000003-00FD-4000-8000-0000000000FD",
+            "Description": "SQ *BARBER CO",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_HAIR_AND_BEAUTY",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "4E26AFC8-0036-57A1-BC72-BFDB5C2C69AC",
+            "ExpenseId": "5E000003-00FE-4000-8000-0000000000FE",
+            "Description": "ALDI 2231",
+            "MerchantName": "Aldi",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "6C364673-4ECD-57D8-A4CC-E5678FC8021E",
+            "ExpenseId": "5E000003-00FF-4000-8000-0000000000FF",
+            "Description": "ALDI 2231",
+            "MerchantName": "Aldi",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "15B6A5AB-4E9E-52EC-9183-A589A6D3C81F",
+            "ExpenseId": "5E000003-0100-4000-8000-000000000100",
+            "Description": "ALDI 2231",
+            "MerchantName": "Aldi",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "C5E6ACB7-C07A-5781-A4E1-5A716CED36B2",
+            "ExpenseId": "5E000003-0101-4000-8000-000000000101",
+            "Description": "EQUINOX BRICKELL",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "606AB327-E5A8-52B3-A5D6-C457982B4053",
+            "ExpenseId": "5E000003-0102-4000-8000-000000000102",
+            "Description": "AMAZON MKTPLACE",
+            "MerchantName": "Amazon",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "17106F8D-42FF-53F0-B431-1E64E5136242",
+            "ExpenseId": "5E000003-0103-4000-8000-000000000103",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "E8E811D1-8AF7-51CF-B4BD-9FA39C6229DE",
+            "ExpenseId": "5E000003-0104-4000-8000-000000000104",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "386E2FC1-4E4E-5B45-BF55-D94AEBD0128B",
+            "ExpenseId": "5E000003-0105-4000-8000-000000000105",
+            "Description": "BOOKS AND BOOKS",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_BOOKSTORES_AND_NEWSSTANDS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "D6DA12EE-0FD8-5E02-97D3-140851A747FA",
+            "ExpenseId": "5E000003-0106-4000-8000-000000000106",
+            "Description": "T-MOBILE AUTOPAY",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_TELEPHONE",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "E5BE1BDE-7174-5D39-9860-E969F96C4168",
+            "ExpenseId": "5E000003-0107-4000-8000-000000000107",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "4A6E197C-78A9-5068-B56D-F2A133E56367",
+            "ExpenseId": "E0000249-0000-4000-8000-000000000249",
+            "Description": "SQ *LITTLE HAVANA MARKET",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "96E7359E-9B83-54CE-9765-9094CB00F8DA",
+            "ExpenseId": "E0000243-0000-4000-8000-000000000243",
+            "Description": "UBER *EATS",
+            "MerchantName": "Uber",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_FAST_FOOD",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "B2B46C81-588C-5F47-9CFE-7FE9497D3D4B",
+            "ExpenseId": "E0000256-0000-4000-8000-000000000256",
+            "Description": "SQ *POP-A-LOCK MIAMI",
+            "ProviderCategory": "HOME_IMPROVEMENT",
+            "ProviderCategoryDetailed": "HOME_IMPROVEMENT_REPAIR_AND_MAINTENANCE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "1FA4ECF5-9591-53B8-9637-D1A27077D898",
+            "ExpenseId": "E0000244-0000-4000-8000-000000000244",
+            "Description": "TST* THAI HOUSE",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "2897B38B-BCF6-5E15-A337-6B6C03CE2491",
+            "ExpenseId": "E000023D-0000-4000-8000-00000000023D",
+            "Description": "ALDI 2231",
+            "MerchantName": "Aldi",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "9008B9AD-2438-5351-8346-526F7786CC8A",
+            "ExpenseId": "5E000003-0108-4000-8000-000000000108",
+            "Description": "ALDI 2231",
+            "MerchantName": "Aldi",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "B9DB6BD3-5354-5A4C-8F1A-4C4466C1448D",
+            "ExpenseId": "5E000003-0109-4000-8000-000000000109",
+            "Description": "UBER *TRIP",
+            "MerchantName": "Uber",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "C6F44777-906F-5483-BA4E-2899AAB6AB59",
+            "ExpenseId": "5E000003-010A-4000-8000-00000000010A",
+            "Description": "ALDI 2231",
+            "MerchantName": "Aldi",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "F0921F97-3E1B-598D-91F2-85273372E19F",
+            "ExpenseId": "E000023C-0000-4000-8000-00000000023C",
+            "Description": "PUBLIX #1342",
+            "MerchantName": "Publix",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "65591781-EABD-51F1-B1A8-B6F2539E7290",
+            "ExpenseId": "E0000253-0000-4000-8000-000000000253",
+            "Description": "ZELLE TO BRICKELL PROPERTY MGMT",
+            "ProviderCategory": "RENT_AND_UTILITIES",
+            "ProviderCategoryDetailed": "RENT_AND_UTILITIES_RENT",
+            "PaymentChannel": "other"
+          },
+          {
+            "Id": "06449CB7-2456-5A04-B60E-5EABE3288DD5",
+            "ExpenseId": "5E000003-010B-4000-8000-00000000010B",
+            "Description": "SWEETGREEN BRICKELL",
+            "MerchantName": "Sweetgreen",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "E7F07013-3BBF-5912-B230-FEBA5DF45604",
+            "ExpenseId": "5E000003-010C-4000-8000-00000000010C",
+            "Description": "EQUINOX BRICKELL",
+            "ProviderCategory": "PERSONAL_CARE",
+            "ProviderCategoryDetailed": "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "526FC52A-FDCB-5BCC-8BAB-708C4FB25F84",
+            "ExpenseId": "5E000003-010D-4000-8000-00000000010D",
+            "Description": "UBER *TRIP",
+            "MerchantName": "Uber",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "3DE80628-B878-5345-A2F3-B29466BE803A",
+            "ExpenseId": "E000025F-0000-4000-8000-00000000025F",
+            "Description": "ALDI 2231",
+            "MerchantName": "Aldi",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "1D5B0E65-DFD1-5881-BE8A-2B339BF2C881",
+            "ExpenseId": "E0000272-0000-4000-8000-000000000272",
+            "Description": "SQ *BLUE BOTTLE",
+            "MerchantName": "Blue Bottle Coffee",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_COFFEE",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "D657869E-842F-58D6-B147-1B3114905A97",
+            "ExpenseId": "E0000269-0000-4000-8000-000000000269",
+            "Description": "DICK'S SPORTING GOODS",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_SPORTING_GOODS",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "79963B70-2223-5E35-9CBE-33DB88B31E84",
+            "ExpenseId": "E0000264-0000-4000-8000-000000000264",
+            "Description": "SQ *LITTLE HAVANA MARKET",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_GROCERIES",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "298A1A90-752E-51CD-8DD6-AB2A7A47274A",
+            "ExpenseId": "5E000003-010E-4000-8000-00000000010E",
+            "Description": "AMAZON MKTPLACE",
+            "MerchantName": "Amazon",
+            "ProviderCategory": "GENERAL_MERCHANDISE",
+            "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "5074BC3E-C91D-549B-B8A7-962F6B6D8072",
+            "DaysAgo": 24,
+            "Amount": 500.0,
+            "Description": "ONLINE TRANSFER TO SAVINGS",
+            "ProviderCategory": "TRANSFER_OUT",
+            "ProviderCategoryDetailed": "TRANSFER_OUT_SAVINGS",
+            "PaymentChannel": "other",
+            "IsIgnored": true
+          },
+          {
+            "Id": "96AE46A9-5735-5366-8F45-8385F85A8107",
+            "DaysAgo": 53,
+            "Amount": 250.0,
+            "Description": "ATM WITHDRAWAL 1420 BRICKELL AVE",
+            "ProviderCategory": "TRANSFER_OUT",
+            "ProviderCategoryDetailed": "TRANSFER_OUT_WITHDRAWAL",
+            "PaymentChannel": "other",
+            "IsIgnored": true
           }
         ]
       },
@@ -293,6 +1925,48 @@
             "ProviderCategoryDetailed": "GENERAL_MERCHANDISE_ONLINE_MARKETPLACES",
             "PaymentChannel": "online",
             "Pending": true
+          },
+          {
+            "Id": "8A350554-9F97-5954-8771-8869F01C8811",
+            "ExpenseId": "E0000229-0000-4000-8000-000000000229",
+            "Description": "TST* GARCIA'S SEAFOOD",
+            "ProviderCategory": "FOOD_AND_DRINK",
+            "ProviderCategoryDetailed": "FOOD_AND_DRINK_RESTAURANT",
+            "PaymentChannel": "in store",
+            "City": "Miami"
+          },
+          {
+            "Id": "58850256-6D73-50EB-9BFC-F369DD4017A1",
+            "ExpenseId": "E000022A-0000-4000-8000-00000000022A",
+            "Description": "FH* LITTLE HAVANA TOURS",
+            "ProviderCategory": "TRAVEL",
+            "ProviderCategoryDetailed": "TRAVEL_OTHER_TRAVEL",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "90B410DB-195A-501F-8557-968239B8F954",
+            "ExpenseId": "E000024D-0000-4000-8000-00000000024D",
+            "Description": "FH* BISCAYNE BAY TOURS",
+            "ProviderCategory": "TRAVEL",
+            "ProviderCategoryDetailed": "TRAVEL_OTHER_TRAVEL",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "FB76A85A-A1C5-5005-AA23-A7A331E0B5B0",
+            "ExpenseId": "E0000245-0000-4000-8000-000000000245",
+            "Description": "UBER *TRIP",
+            "MerchantName": "Uber",
+            "ProviderCategory": "TRANSPORTATION",
+            "ProviderCategoryDetailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES",
+            "PaymentChannel": "online"
+          },
+          {
+            "Id": "9DC086F3-AEEA-5F81-87CC-4B9D5ED63C15",
+            "ExpenseId": "E000024C-0000-4000-8000-00000000024C",
+            "Description": "FH* LITTLE HAVANA TOURS",
+            "ProviderCategory": "TRAVEL",
+            "ProviderCategoryDetailed": "TRAVEL_OTHER_TRAVEL",
+            "PaymentChannel": "online"
           }
         ]
       }
