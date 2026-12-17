@@ -222,6 +222,14 @@ public class GroupMemberDelete(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         Assert.DoesNotContain(balances, balance => balance.UserId == leaving.Id);
         Assert.Equal(0m, balances.Sum(balance => balance.Balance));
+
+        // Listed among the past members by name, without the email: somebody who left is no
+        // longer the others' contact (#607).
+        var past = await groupService.DescribePastMembers(
+            await groupService.GetGroupPastMembers(group.Id, ct), group.Id).ToListAsync(ct);
+        var gone = Assert.Single(past, person => person.Id == leaving.Id);
+        Assert.Equal(leaving.FirstName, gone.FirstName);
+        Assert.Null(gone.Email);
     }
 
     /// <summary>

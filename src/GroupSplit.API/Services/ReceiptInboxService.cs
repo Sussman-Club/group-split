@@ -13,9 +13,21 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
     ITransactionService transactions, IReceiptFiles files, IMerchantService merchants, IReceiptDuplicateDiscriminator duplicateDiscriminator)
 {
     private IQueryable<Receipt> Owned() => db.Set<Receipt>().Where(r => r.OwnerUserId == user.User.Id);
-    private async Task<Receipt> Find(Guid id, CancellationToken ct) =>
-        await Owned().Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant).Include(r => r.Expense).FirstOrDefaultAsync(r => r.Id == id, ct)
-        ?? throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
+    /// <remarks>
+    /// A filed receipt is part of its expense, so its uploader reads it only while they can
+    /// read the expense: they paid it, or they are still in its group. After leaving, it
+    /// used to stay readable here with every later edit the group made to it (#607).
+    /// </remarks>
+    private async Task<Receipt> Find(Guid id, CancellationToken ct)
+    {
+        var receipt = await Owned().Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant).Include(r => r.Expense).FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (receipt?.Expense is { } expense && expense.UserId != user.User.Id &&
+            !await db.Set<GroupMembership>().AnyAsync(m => m.GroupId == expense.GroupId && m.UserId == user.User.Id, ct))
+        {
+            receipt = null;
+        }
+        return receipt ?? throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
+    }
     private static void Unfiled(Receipt r)
     {
         if (r.ExpenseId != null)
