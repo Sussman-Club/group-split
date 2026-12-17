@@ -94,13 +94,19 @@ public class QueryTranslationTest(AppHostFixture appHost) : IAsyncLifetime
         }
     }
 
+    /// <summary>The seeded "Home" group, the shared group with the most seeded expenses.</summary>
+    private static readonly Guid SeededHome = Guid.Parse("12345678-9ABC-DEF0-1234-56789ABCDEF0");
+
+    /// <remarks>
+    /// A seeded group, by id. Any shared group of theirs used to do, unordered, and that
+    /// could be one another test had just made for itself: the guest added here once landed
+    /// in DoubleSubmitTest's group, which then split its dinner three ways (#612).
+    /// </remarks>
     private async Task<Guid> AGroupOfTheirs()
     {
         var groups = await Service<IGroupService>().GetAllGroups(Ct);
-        var me = Service<ICurrentUser>().User.Id;
 
-        // A shared one: the personal group has no invitations, guests or balances to read.
-        return await groups.Where(group => group.Id != me).Select(group => group.Id).FirstAsync(Ct);
+        return await groups.Where(group => group.Id == SeededHome).Select(group => group.Id).SingleAsync(Ct);
     }
 
     [Fact(Timeout = 120_000)]
