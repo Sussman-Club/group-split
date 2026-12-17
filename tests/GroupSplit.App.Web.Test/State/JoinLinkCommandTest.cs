@@ -52,7 +52,7 @@ public class JoinLinkCommandTest
     }
 
     private static GroupJoinLinkResponse ALink(string token) =>
-        new(Guid.NewGuid(), Trip, "Weekend in Lisbon", token, "Daniel Rivero",
+        new(Guid.NewGuid(), Trip, "Weekend in Miami", token, "Daniel Rivero",
             DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddDays(14));
 
     /// <summary>A refusal shaped the way the generated client hands one over.</summary>
@@ -85,7 +85,7 @@ public class JoinLinkCommandTest
         var announced = false;
         _changes.GroupsChanged += () => { announced = true; return Task.CompletedTask; };
 
-        var made = await _commands.CreateJoinLinkAsync(Trip, "Weekend in Lisbon");
+        var made = await _commands.CreateJoinLinkAsync(Trip, "Weekend in Miami");
 
         Assert.Equal("abc", made?.Token);
         Assert.True(announced);
@@ -93,7 +93,7 @@ public class JoinLinkCommandTest
         var (message, severity) = Assert.Single(_said);
 
         Assert.Equal(Severity.Success, severity);
-        Assert.Contains("Weekend in Lisbon", message, StringComparison.Ordinal);
+        Assert.Contains("Weekend in Miami", message, StringComparison.Ordinal);
 
         // The part a person cannot see for themselves: pressing this quietly killed the URL
         // they may already have pasted somewhere.
@@ -110,7 +110,7 @@ public class JoinLinkCommandTest
         var announced = false;
         _changes.GroupsChanged += () => { announced = true; return Task.CompletedTask; };
 
-        Assert.True(await _commands.RevokeJoinLinkAsync(Trip, "Weekend in Lisbon"));
+        Assert.True(await _commands.RevokeJoinLinkAsync(Trip, "Weekend in Miami"));
         Assert.True(announced);
 
         var (message, severity) = Assert.Single(_said);
@@ -124,7 +124,7 @@ public class JoinLinkCommandTest
     {
         _invitations
             .Setup(c => c.AcceptJoinLinkAsync("abc", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new JoinedGroupResponse(Trip, "Weekend in Lisbon", 4, false));
+            .ReturnsAsync(new JoinedGroupResponse(Trip, "Weekend in Miami", 4, false));
 
         var joined = await _commands.JoinByLinkAsync("abc");
 
@@ -133,7 +133,7 @@ public class JoinLinkCommandTest
         var (message, severity) = Assert.Single(_said);
 
         Assert.Equal(Severity.Success, severity);
-        Assert.Equal("You have joined Weekend in Lisbon.", message);
+        Assert.Equal("You have joined Weekend in Miami.", message);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class JoinLinkCommandTest
     {
         _invitations
             .Setup(c => c.AcceptJoinLinkAsync("abc", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new JoinedGroupResponse(Trip, "Weekend in Lisbon", 4, true));
+            .ReturnsAsync(new JoinedGroupResponse(Trip, "Weekend in Miami", 4, true));
 
         var joined = await _commands.JoinByLinkAsync("abc");
 
@@ -152,7 +152,7 @@ public class JoinLinkCommandTest
         var (message, severity) = Assert.Single(_said);
 
         Assert.Equal(Severity.Info, severity);
-        Assert.Equal("You are already in Weekend in Lisbon.", message);
+        Assert.Equal("You are already in Weekend in Miami.", message);
     }
 
     [Fact]

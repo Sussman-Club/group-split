@@ -72,6 +72,7 @@
     "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "MerchantName": "IKEA",
     "DaysAgo": 2,
+    "Tax": 2.09,
     "Items": [
       {
         "Name": "Kitchen storage",
@@ -85,6 +86,8 @@
     "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "MerchantName": "Cafe Central",
     "DaysAgo": 4,
+    "Tax": 1.15,
+    "Tip": 3.28,
     "Items": [
       {
         "Name": "Lunch menu",
@@ -102,6 +105,7 @@
     "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "MerchantName": "Bookshop",
     "DaysAgo": 6,
+    "Tax": 0.88,
     "IsIgnored": true,
     "Items": [
       {
@@ -200,14 +204,15 @@
     "OwnerUserId": "94F67FC0-F549-46ED-AD81-D6DF79225396",
     "MerchantName": "Blue Bottle Coffee",
     "DaysAgo": 2,
+    "Tax": 0.34,
     "Items": [
       {
         "Name": "Flat white",
-        "Price": 3.7
+        "Price": 3.46
       },
       {
         "Name": "Croissant",
-        "Price": 1.5
+        "Price": 1.4
       }
     ],
     "Photo": "IMG_4943.jpg"
@@ -217,6 +222,7 @@
     "OwnerUserId": "94F67FC0-F549-46ED-AD81-D6DF79225396",
     "MerchantName": "Trattoria da Enzo",
     "DaysAgo": 9,
+    "Tax": 2.8,
     "Items": [
       {
         "Name": "Margherita",
@@ -296,16 +302,18 @@
   {
     "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF0C",
     "OwnerUserId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
-    "MerchantName": "Glovo",
+    "MerchantName": "DoorDash",
     "DaysAgo": 7,
+    "Tax": 1.2,
+    "Tip": 2.56,
     "Items": [
       {
         "Name": "Poke bowl",
-        "Price": 13.9
+        "Price": 11.39
       },
       {
         "Name": "Gyoza x6",
-        "Price": 6.95
+        "Price": 5.7
       },
       {
         "Name": "Delivery",
@@ -317,8 +325,9 @@
   {
     "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF0D",
     "OwnerUserId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
-    "MerchantName": "Farmacia Central",
+    "MerchantName": "Central Pharmacy",
     "DaysAgo": 2,
+    "Tax": 0.78,
     "Items": [
       {
         "Name": "Sun cream",
@@ -412,7 +421,7 @@
   {
     "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF11",
     "OwnerUserId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
-    "MerchantName": "Pitch Hire Estadio",
+    "MerchantName": "Pitch Hire Bayfront",
     "DaysAgo": 8,
     "Items": [
       {
@@ -427,14 +436,15 @@
     "OwnerUserId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
     "MerchantName": "Amazon",
     "DaysAgo": 3,
+    "Tax": 2.7,
     "Items": [
       {
         "Name": "Football",
-        "Price": 24.9
+        "Price": 23.27
       },
       {
         "Name": "Shin pads",
-        "Price": 16.4
+        "Price": 15.33
       }
     ]
   }

@@ -406,6 +406,53 @@ public class TransactionSplitPatchTest : IAsyncLifetime
     }
 
     /// <summary>
+    /// 0.005 and 99.995 sum to 100 exactly, so the sum check passed them, and each share was
+    /// then stored to the cent: 0.01 and 100.00, a division of 100.01 that left the group a
+    /// cent out for good (#594). Create refused them; the patch now does too.
+    /// </summary>
+    [Fact]
+    public async Task Shares_with_fractions_of_a_cent_are_refused()
+    {
+        var (transactionId, me, other) = await AnEvenlySplitExpense();
+
+        var response = await Client.PatchAsync($"/transactions/{transactionId}",
+            PatchBody(("replace", "/splits", new[]
+            {
+                new { userId = me, amount = 0.005m },
+                new { userId = other, amount = 99.995m }
+            })), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var patched = await response.Content
+            .ReadFromJsonAsync<Microsoft.AspNetCore.Http.HttpValidationProblemDetails>(Json, Ct);
+
+        // The same refusal create gives for the same shares, field names included.
+        var details = await Details(transactionId);
+        var created = await Client.PostAsJsonAsync("/transactions", new CreateTransactionRequest
+        {
+            Name = "Hotel",
+            Amount = 100m,
+            DateTime = DateTimeOffset.UtcNow,
+            GroupId = details.GroupId,
+            PaidByUserId = me,
+            Splits =
+            [
+                new SplitInput { UserId = me, Amount = 0.005m },
+                new SplitInput { UserId = other, Amount = 99.995m }
+            ]
+        }, Json, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+        var refusedOnCreate = await created.Content
+            .ReadFromJsonAsync<Microsoft.AspNetCore.Http.HttpValidationProblemDetails>(Json, Ct);
+
+        Assert.Equal(2, patched!.Errors.Count);
+        Assert.Equal(refusedOnCreate!.Errors.Keys.Order(), patched.Errors.Keys.Order());
+
+        Assert.Equal(50m, ShareOf(details, me));
+        Assert.Equal(50m, ShareOf(details, other));
+    }
+
+    /// <summary>
     /// One share addressed by index is a statement about the division too -- the rest of
     /// the list has to stay put for that edit to mean anything, so it is not recomputed.
     /// </summary>

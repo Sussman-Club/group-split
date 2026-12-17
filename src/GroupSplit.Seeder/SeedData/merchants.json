@@ -26,7 +26,7 @@
   },
   {
     "Id": "3F2A1B4C-5D6E-4F70-8A91-000000000006",
-    "Name": "Glovo",
+    "Name": "DoorDash",
     "Logo": "glovo"
   },
   {
@@ -61,12 +61,12 @@
   },
   {
     "Id": "3F2A1B4C-5D6E-4F70-8A91-00000000000D",
-    "Name": "NOS Internet",
+    "Name": "Xfinity Internet",
     "Logo": "nos-internet"
   },
   {
     "Id": "3F2A1B4C-5D6E-4F70-8A91-00000000000E",
-    "Name": "Vodafone Fibre",
+    "Name": "AT&T Fiber",
     "Logo": "vodafone-fibre"
   }
 ]

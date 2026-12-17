@@ -11,19 +11,20 @@ namespace GroupSplit.App.Web.Test.State;
 /// <remarks>
 /// Pinned to one zone and one day rather than the machine's. The filter used to read
 /// <c>TimeZoneInfo.Local</c> and <c>DateTime.Today</c> for itself, so these tests depended
-/// on where and when they ran; it now takes both from the caller, and so can these. Lisbon
-/// in March, when it is an hour ahead of UTC, is chosen because it makes the UTC conversion
-/// visible: midnight there is 23:00 the day before in UTC.
+/// on where and when they ran; it now takes both from the caller, and so can these. Madrid
+/// in mid-March, when it is an hour ahead of UTC, is chosen because it makes the UTC
+/// conversion visible: midnight there is 23:00 the day before in UTC. A zone west of UTC
+/// would test less, because there the span runs on UTC days; see <c>DateFilter.Bounds</c>.
 /// </remarks>
 public class DateFilterTest
 {
-    private static readonly TimeSpan Lisbon = TimeSpan.FromHours(1);
+    private static readonly TimeSpan Madrid = TimeSpan.FromHours(1);
     private static readonly DateTime Today = new(2026, 3, 15);
 
     private static DateTimeOffset At(DateTime local) =>
-        new DateTimeOffset(local, Lisbon).ToUniversalTime();
+        new DateTimeOffset(local, Madrid).ToUniversalTime();
 
-    private static DateBounds Bounds(DateFilter filter) => filter.Bounds(Lisbon, Today);
+    private static DateBounds Bounds(DateFilter filter) => filter.Bounds(Madrid, Today);
 
     [Fact]
     public void All_time_has_no_bounds_at_all()
@@ -168,7 +169,7 @@ public class DateFilterTest
     //
     // For the inbox, whose rows carry the calendar date a bank put on them rather than an
     // instant. Both ends are the days themselves, with no offset applied: a statement dated
-    // the 1st is the 1st in Lisbon and the 1st in Los Angeles.
+    // the 1st is the 1st in Madrid and the 1st in Los Angeles.
 
     private static DayBounds Days(DateFilter filter) => filter.Days(Today);
 
@@ -194,7 +195,7 @@ public class DateFilterTest
     public void Days_take_no_offset_at_all()
     {
         // The instant reading of the same span starts the evening before, in UTC, because
-        // Lisbon is an hour ahead. The day reading must not have moved with it.
+        // Madrid is an hour ahead. The day reading must not have moved with it.
         Assert.Equal(new DateTimeOffset(2026, 2, 28, 23, 0, 0, TimeSpan.Zero),
             Bounds(new DateFilter(DateFilterPreset.ThisMonth)).From);
 

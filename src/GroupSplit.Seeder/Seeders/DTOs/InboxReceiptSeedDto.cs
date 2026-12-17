@@ -19,6 +19,9 @@ public class InboxReceiptSeedDto
 
     public decimal Tax { get; init; }
 
+    /// <summary>What was left on top of the bill, on the receipt of a meal or a delivery.</summary>
+    public decimal Tip { get; init; }
+
     /// <summary>Set aside by its owner, so it shows under the ignored receipts instead.</summary>
     public bool IsIgnored { get; init; }
 

@@ -26,7 +26,7 @@ namespace GroupSplit.App.Web.Test.Components;
 /// </remarks>
 public class GroupOverviewTabTest : ComponentTest
 {
-    private static readonly GroupResponse Group = new(Guid.NewGuid(), "Weekend in Lisbon", 2);
+    private static readonly GroupResponse Group = new(Guid.NewGuid(), "Weekend in Miami", 2);
 
     private readonly Mock<IGroupsPageStateService> _state = new();
     private readonly Mock<IGroupsClient> _groups = new();
@@ -166,7 +166,7 @@ public class GroupOverviewTabTest : ComponentTest
         var tab = RenderFor(Me);
 
         tab.WaitForAssertion(() =>
-            Assert.Contains("by 2 people in Weekend in Lisbon", tab.Markup, StringComparison.Ordinal));
+            Assert.Contains("by 2 people in Weekend in Miami", tab.Markup, StringComparison.Ordinal));
 
         var rows = tab.FindAll(".gs-hero-row");
 

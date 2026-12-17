@@ -3,11 +3,13 @@ using GroupSplit.Data.Entities;
 using GroupSplit.Seeder.Abstractions;
 using GroupSplit.Seeder.Seeders.Base;
 using GroupSplit.Seeder.Seeders.DTOs;
+using GroupSplit.Shared;
 
 namespace GroupSplit.Seeder.Seeders;
 
 /// <summary>
-/// Seeds a linked bank per demo account, with transactions waiting in the inbox.
+/// Seeds a linked bank per demo account: three months of rows already filed as expenses or
+/// set aside, and this week's waiting in the inbox.
 /// </summary>
 /// <remarks>
 /// Without this the inbox is empty for everyone who has not linked a real bank, which means
@@ -21,6 +23,7 @@ namespace GroupSplit.Seeder.Seeders;
 /// </remarks>
 [DependsOn(typeof(UserSeeder))]
 [DependsOn(typeof(MerchantSeeder))]
+[DependsOn(typeof(TransactionSeeder))]
 public class BankConnectionSeeder(
     AppDbContext db,
     TimeProvider clock,
@@ -62,9 +65,11 @@ public class BankConnectionSeeder(
             // would be a real problem, and a fake one that looked real would invite someone
             // to try.
             AccessTokenCiphertext = "seeded-connection-has-no-token",
+            // Moved back below once the rows show how far back they go.
             LinkedAt = now.AddDays(-30),
             LastSyncedAt = now.AddHours(-1)
         };
+        var earliest = DateOnly.FromDateTime(now.UtcDateTime);
 
         foreach (var accountDto in dto.Accounts)
         {
@@ -80,14 +85,27 @@ public class BankConnectionSeeder(
 
             foreach (var rowDto in accountDto.Transactions)
             {
-                account.Transactions.Add(new BankTransaction
+                Expense? expense = null;
+
+                if (rowDto.ExpenseId is { } expenseId
+                    && (expense = await DbContext.Set<Expense>().FindAsync([expenseId], ct)) is null)
+                {
+                    continue;
+                }
+
+                // Relative to the run, so a database seeded months ago still reads as
+                // something that arrived this week -- or, for a filed row, its expense's day.
+                var date = expense is null
+                    ? DateOnly.FromDateTime(now.UtcDateTime.AddDays(-rowDto.DaysAgo))
+                    : DateOnly.FromDateTime(expense.DateTime.UtcDateTime);
+                earliest = date < earliest ? date : earliest;
+
+                var row = new BankTransaction
                 {
                     Id = rowDto.Id,
                     ProviderTransactionId = $"seed-{rowDto.Id:N}",
-                    // Relative to the run, so a database seeded months ago still reads as
-                    // something that arrived this week.
-                    Date = DateOnly.FromDateTime(now.UtcDateTime.AddDays(-rowDto.DaysAgo)),
-                    Amount = rowDto.Amount,
+                    Date = date,
+                    Amount = expense?.Amount ?? rowDto.Amount,
                     Description = rowDto.Description,
                     MerchantName = rowDto.MerchantName,
                     ProviderCategory = rowDto.ProviderCategory,
@@ -100,15 +118,36 @@ public class BankConnectionSeeder(
                     Merchant = Merchant(rowDto),
                     Pending = rowDto.Pending,
                     RawJson = "{}",
-                    ImportedAt = now.AddHours(-1)
-                });
+                    Status = expense is not null ? BankTransactionStatus.Filed
+                        : rowDto.IsIgnored ? BankTransactionStatus.Ignored
+                        : BankTransactionStatus.New,
+                    // The sync after the day it posted, not this run's.
+                    ImportedAt = Min(new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(1),
+                        now.AddHours(-1))
+                };
+
+                if (expense is not null)
+                {
+                    // What filing it from the inbox would have left behind.
+                    expense.BankTransaction = row;
+                    expense.Source = TransactionSource.Bank;
+                    expense.Merchant ??= row.Merchant;
+                }
+
+                account.Transactions.Add(row);
             }
 
             connection.Accounts.Add(account);
         }
 
+        // Linked before the first row it sent, and no later than a month ago.
+        connection.LinkedAt = Min(new DateTimeOffset(earliest.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(-2),
+            now.AddDays(-30));
+
         return connection;
     }
+
+    private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;
 
     /// <summary>
     /// The seeded shop this row names, or null for one <c>merchants.json</c> does not list.

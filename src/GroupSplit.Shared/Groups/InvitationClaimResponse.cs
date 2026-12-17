@@ -12,7 +12,7 @@ namespace GroupSplit.Shared;
 /// sent the link, and which guest it was made out for. What is <em>recorded</em> against
 /// that person is the group's, and stays theirs until the claim makes it somebody's.
 /// <para>
-/// Naming the group is what makes the page worth showing: "You have been invited to Lisbon
+/// Naming the group is what makes the page worth showing: "You have been invited to Miami
 /// as Carlos" is something a person can agree to, and "claim an invitation" is not.
 /// </para>
 /// </remarks>

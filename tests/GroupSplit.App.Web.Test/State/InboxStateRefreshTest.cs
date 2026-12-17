@@ -394,7 +394,7 @@ public class InboxStateRefreshTest
             "FOOD_AND_DRINK_GROCERIES",
             null,
             "in store",
-            "Lisbon",
+            "Miami",
             null,
             null,
             false,

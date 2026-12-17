@@ -39,7 +39,8 @@ public sealed class ReceiptInboxSeeder(
             PurchaseDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime.AddDays(-dto.DaysAgo)),
             Subtotal = subtotal,
             Tax = dto.Tax,
-            Total = subtotal + dto.Tax,
+            Tip = dto.Tip,
+            Total = subtotal + dto.Tax + dto.Tip,
             IsIgnored = dto.IsIgnored
         };
 

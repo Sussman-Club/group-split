@@ -210,7 +210,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 14.02,
     "DateTime": "2025-06-06T12:00:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E0000002-0000-4000-8000-000000000002",
@@ -237,12 +237,13 @@
     "DateTime": "2025-06-07T10:05:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.95,
+      "Tip": 4.17,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 14.29,
+          "Price": 11.71,
+          "TaxAmount": 0.82,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -253,7 +254,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 13.15,
+          "Price": 10.78,
+          "TaxAmount": 0.76,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -264,7 +266,8 @@
         },
         {
           "Name": "Garlic bread",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -341,12 +344,13 @@
     "DateTime": "2025-06-15T13:30:00Z",
     "Name": "Thai takeaway",
     "Receipt": {
-      "Tax": 0.0,
+      "Tax": 2.07,
       "Tip": 0.0,
       "Items": [
         {
           "Name": "Pad thai",
-          "Price": 10.85,
+          "Price": 10.14,
+          "TaxAmount": 0.71,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -357,7 +361,8 @@
         },
         {
           "Name": "Green curry",
-          "Price": 9.55,
+          "Price": 8.93,
+          "TaxAmount": 0.62,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -368,7 +373,8 @@
         },
         {
           "Name": "Massaman beef",
-          "Price": 11.3,
+          "Price": 10.56,
+          "TaxAmount": 0.74,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -398,9 +404,9 @@
   },
   {
     "Id": "E0000018-0000-4000-8000-000000000018",
-    "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
+    "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 835.72,
+    "Amount": 2450.0,
     "DateTime": "2025-06-21T10:05:00Z",
     "Name": "Rent"
   },
@@ -410,7 +416,7 @@
     "CategoryId": "CA7E0012-0000-4000-8000-000000000012",
     "Amount": 287.12,
     "DateTime": "2025-06-21T14:15:00Z",
-    "Name": "Boiler service"
+    "Name": "AC service"
   },
   {
     "Id": "E000001E-0000-4000-8000-00000000001E",
@@ -449,8 +455,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 45.22,
     "DateTime": "2025-06-27T12:20:00Z",
-    "Name": "Vodafone Fibre",
-    "Merchant": "Vodafone Fibre"
+    "Name": "AT&T Fiber",
+    "Merchant": "AT&T Fiber"
   },
   {
     "Id": "E000001D-0000-4000-8000-00000000001D",
@@ -480,7 +486,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 14.35,
     "DateTime": "2025-07-02T14:05:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E0000028-0000-4000-8000-000000000028",
@@ -488,15 +494,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 39.15,
     "DateTime": "2025-07-03T10:05:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.25,
+      "Tip": 4.81,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 9.91,
+          "Price": 8.12,
+          "TaxAmount": 0.57,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -507,7 +514,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 9.41,
+          "Price": 7.71,
+          "TaxAmount": 0.54,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -518,7 +526,8 @@
         },
         {
           "Name": "Katsu curry",
-          "Price": 10.9,
+          "Price": 8.94,
+          "TaxAmount": 0.63,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -529,7 +538,8 @@
         },
         {
           "Name": "Falafel wrap",
-          "Price": 8.93,
+          "Price": 7.32,
+          "TaxAmount": 0.51,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -588,14 +598,14 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 45.36,
     "DateTime": "2025-07-10T11:30:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E0000032-0000-4000-8000-000000000032",
     "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 898.1,
+    "Amount": 2450.0,
     "DateTime": "2025-07-10T12:15:00Z",
     "Name": "Rent"
   },
@@ -653,7 +663,7 @@
     "CategoryId": "CA7E0006-0000-4000-8000-000000000006",
     "Amount": 133.63,
     "DateTime": "2025-07-18T08:00:00Z",
-    "Name": "Cervejaria"
+    "Name": "Seafood dinner"
   },
   {
     "Id": "E0000031-0000-4000-8000-000000000031",
@@ -694,7 +704,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 30.98,
     "DateTime": "2025-07-21T11:20:00Z",
-    "Name": "Continente"
+    "Name": "Publix"
   },
   {
     "Id": "E0000035-0000-4000-8000-000000000035",
@@ -797,7 +807,7 @@
     "CategoryId": "CA7E0006-0000-4000-8000-000000000006",
     "Amount": 84.19,
     "DateTime": "2025-08-05T18:05:00Z",
-    "Name": "Cervejaria"
+    "Name": "Seafood dinner"
   },
   {
     "Id": "E0000050-0000-4000-8000-000000000050",
@@ -813,7 +823,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 10.97,
     "DateTime": "2025-08-06T16:20:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E0000055-0000-4000-8000-000000000055",
@@ -871,7 +881,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 167.0,
     "DateTime": "2025-08-10T20:30:00Z",
-    "Name": "Mercadona"
+    "Name": "Trader Joe's"
   },
   {
     "Id": "E000004B-0000-4000-8000-00000000004B",
@@ -942,7 +952,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 11.27,
     "DateTime": "2025-08-18T15:30:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E000003D-0000-4000-8000-00000000003D",
@@ -958,7 +968,7 @@
     "CategoryId": "CA7E0012-0000-4000-8000-000000000012",
     "Amount": 317.46,
     "DateTime": "2025-08-19T08:00:00Z",
-    "Name": "Boiler service"
+    "Name": "AC service"
   },
   {
     "Id": "E0000042-0000-4000-8000-000000000042",
@@ -991,15 +1001,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 20.48,
     "DateTime": "2025-08-21T18:00:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.18,
+      "Tip": 2.51,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 6.82,
+          "Price": 5.59,
+          "TaxAmount": 0.39,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -1010,7 +1021,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 7.23,
+          "Price": 5.93,
+          "TaxAmount": 0.42,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -1021,7 +1033,8 @@
         },
         {
           "Name": "Katsu curry",
-          "Price": 6.43,
+          "Price": 5.27,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -1039,7 +1052,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 139.06,
     "DateTime": "2025-08-21T20:15:00Z",
-    "Name": "Continente"
+    "Name": "Publix"
   },
   {
     "Id": "E0000040-0000-4000-8000-000000000040",
@@ -1047,8 +1060,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 40.96,
     "DateTime": "2025-08-23T08:45:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E0000064-0000-4000-8000-000000000064",
@@ -1069,7 +1082,7 @@
     "Id": "E0000059-0000-4000-8000-000000000059",
     "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 805.16,
+    "Amount": 2450.0,
     "DateTime": "2025-08-26T12:00:00Z",
     "Name": "Rent"
   },
@@ -1102,15 +1115,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 21.51,
     "DateTime": "2025-08-27T21:00:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.23,
+      "Tip": 2.65,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 11.2,
+          "Price": 9.18,
+          "TaxAmount": 0.64,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -1121,7 +1135,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 10.31,
+          "Price": 8.45,
+          "TaxAmount": 0.59,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -1262,7 +1277,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 28.99,
     "DateTime": "2025-09-12T20:00:00Z",
-    "Name": "Mercadona"
+    "Name": "Trader Joe's"
   },
   {
     "Id": "E000006F-0000-4000-8000-00000000006F",
@@ -1272,12 +1287,13 @@
     "DateTime": "2025-09-12T20:20:00Z",
     "Name": "Thai takeaway",
     "Receipt": {
-      "Tax": 0.0,
+      "Tax": 2.78,
       "Tip": 0.0,
       "Items": [
         {
           "Name": "Pad thai",
-          "Price": 10.82,
+          "Price": 10.11,
+          "TaxAmount": 0.71,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -1288,7 +1304,8 @@
         },
         {
           "Name": "Green curry",
-          "Price": 9.52,
+          "Price": 8.9,
+          "TaxAmount": 0.62,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -1299,7 +1316,8 @@
         },
         {
           "Name": "Massaman beef",
-          "Price": 11.25,
+          "Price": 10.51,
+          "TaxAmount": 0.74,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -1310,7 +1328,8 @@
         },
         {
           "Name": "Som tam",
-          "Price": 10.84,
+          "Price": 10.13,
+          "TaxAmount": 0.71,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -1383,15 +1402,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 40.76,
     "DateTime": "2025-09-17T18:05:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.34,
+      "Tip": 5.01,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 17.56,
+          "Price": 14.39,
+          "TaxAmount": 1.01,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -1402,7 +1422,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 16.7,
+          "Price": 13.69,
+          "TaxAmount": 0.96,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -1413,7 +1434,8 @@
         },
         {
           "Name": "Fries to share",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine, Omar",
           "SplitRule": {
             "$type": "shares",
@@ -1478,7 +1500,7 @@
     "Id": "E000007E-0000-4000-8000-00000000007E",
     "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 838.75,
+    "Amount": 2450.0,
     "DateTime": "2025-09-20T15:30:00Z",
     "Name": "Rent"
   },
@@ -1488,8 +1510,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 39.0,
     "DateTime": "2025-09-20T18:30:00Z",
-    "Name": "Vodafone Fibre",
-    "Merchant": "Vodafone Fibre"
+    "Name": "AT&T Fiber",
+    "Merchant": "AT&T Fiber"
   },
   {
     "Id": "E0000078-0000-4000-8000-000000000078",
@@ -1547,12 +1569,13 @@
     "DateTime": "2025-10-01T17:15:00Z",
     "Name": "Thai takeaway",
     "Receipt": {
-      "Tax": 0.0,
+      "Tax": 2.16,
       "Tip": 0.0,
       "Items": [
         {
           "Name": "Pad thai",
-          "Price": 11.0,
+          "Price": 10.28,
+          "TaxAmount": 0.72,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -1563,7 +1586,8 @@
         },
         {
           "Name": "Green curry",
-          "Price": 11.66,
+          "Price": 10.9,
+          "TaxAmount": 0.76,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -1574,7 +1598,8 @@
         },
         {
           "Name": "Massaman beef",
-          "Price": 10.34,
+          "Price": 9.66,
+          "TaxAmount": 0.68,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -1633,8 +1658,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 42.28,
     "DateTime": "2025-10-06T14:30:00Z",
-    "Name": "Vodafone Fibre",
-    "Merchant": "Vodafone Fibre"
+    "Name": "AT&T Fiber",
+    "Merchant": "AT&T Fiber"
   },
   {
     "Id": "E0000094-0000-4000-8000-000000000094",
@@ -1749,9 +1774,9 @@
   },
   {
     "Id": "E00000A4-0000-4000-8000-0000000000A4",
-    "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 847.29,
+    "Amount": 2450.0,
     "DateTime": "2025-10-15T18:05:00Z",
     "Name": "Rent"
   },
@@ -1934,7 +1959,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 124.68,
     "DateTime": "2025-11-05T14:00:00Z",
-    "Name": "Mercadona"
+    "Name": "Trader Joe's"
   },
   {
     "Id": "E00000B1-0000-4000-8000-0000000000B1",
@@ -2072,7 +2097,7 @@
     "CategoryId": "CA7E0006-0000-4000-8000-000000000006",
     "Amount": 108.26,
     "DateTime": "2025-11-19T19:00:00Z",
-    "Name": "Cervejaria"
+    "Name": "Seafood dinner"
   },
   {
     "Id": "E00000C7-0000-4000-8000-0000000000C7",
@@ -2095,8 +2120,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 39.48,
     "DateTime": "2025-11-21T14:15:00Z",
-    "Name": "Vodafone Fibre",
-    "Merchant": "Vodafone Fibre"
+    "Name": "AT&T Fiber",
+    "Merchant": "AT&T Fiber"
   },
   {
     "Id": "E00000CA-0000-4000-8000-0000000000CA",
@@ -2114,12 +2139,13 @@
     "DateTime": "2025-11-23T08:45:00Z",
     "Name": "Thai takeaway",
     "Receipt": {
-      "Tax": 0.0,
+      "Tax": 2.68,
       "Tip": 0.0,
       "Items": [
         {
           "Name": "Pad thai",
-          "Price": 10.46,
+          "Price": 9.78,
+          "TaxAmount": 0.68,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -2130,7 +2156,8 @@
         },
         {
           "Name": "Green curry",
-          "Price": 9.62,
+          "Price": 8.99,
+          "TaxAmount": 0.63,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -2141,7 +2168,8 @@
         },
         {
           "Name": "Massaman beef",
-          "Price": 10.46,
+          "Price": 9.78,
+          "TaxAmount": 0.68,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -2152,7 +2180,8 @@
         },
         {
           "Name": "Som tam",
-          "Price": 10.49,
+          "Price": 9.8,
+          "TaxAmount": 0.69,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -2223,9 +2252,9 @@
   },
   {
     "Id": "E00000C9-0000-4000-8000-0000000000C9",
-    "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
+    "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 809.45,
+    "Amount": 2450.0,
     "DateTime": "2025-11-28T10:15:00Z",
     "Name": "Rent"
   },
@@ -2280,12 +2309,13 @@
     "Name": "Uber Eats",
     "Merchant": "Uber",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 3.11,
+      "Tip": 6.65,
       "Items": [
         {
           "Name": "Double cheeseburger",
-          "Price": 16.3,
+          "Price": 13.36,
+          "TaxAmount": 0.94,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -2296,7 +2326,8 @@
         },
         {
           "Name": "Halloumi burger",
-          "Price": 14.35,
+          "Price": 11.76,
+          "TaxAmount": 0.82,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -2307,7 +2338,8 @@
         },
         {
           "Name": "Chicken wings",
-          "Price": 16.97,
+          "Price": 13.91,
+          "TaxAmount": 0.98,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -2318,7 +2350,8 @@
         },
         {
           "Name": "Onion rings",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine, Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -2334,9 +2367,9 @@
   },
   {
     "Id": "E00000E5-0000-4000-8000-0000000000E5",
-    "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
+    "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 813.4,
+    "Amount": 2450.0,
     "DateTime": "2025-12-08T18:00:00Z",
     "Name": "Rent"
   },
@@ -2467,8 +2500,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 45.94,
     "DateTime": "2025-12-24T16:45:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E00000E8-0000-4000-8000-0000000000E8",
@@ -2504,12 +2537,13 @@
     "DateTime": "2025-12-27T20:15:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 3.16,
+      "Tip": 6.76,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 28.22,
+          "Price": 23.13,
+          "TaxAmount": 1.62,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -2520,7 +2554,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 26.81,
+          "Price": 21.98,
+          "TaxAmount": 1.54,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -2546,15 +2581,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 21.88,
     "DateTime": "2026-01-02T10:45:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.26,
+      "Tip": 2.69,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 5.47,
+          "Price": 4.48,
+          "TaxAmount": 0.31,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -2565,7 +2601,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 5.79,
+          "Price": 4.75,
+          "TaxAmount": 0.33,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -2576,7 +2613,8 @@
         },
         {
           "Name": "Katsu curry",
-          "Price": 5.14,
+          "Price": 4.21,
+          "TaxAmount": 0.3,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -2587,7 +2625,8 @@
         },
         {
           "Name": "Falafel wrap",
-          "Price": 5.48,
+          "Price": 4.49,
+          "TaxAmount": 0.32,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -2603,7 +2642,7 @@
     "Id": "E00000FD-0000-4000-8000-0000000000FD",
     "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 832.46,
+    "Amount": 2450.0,
     "DateTime": "2026-01-02T16:20:00Z",
     "Name": "Rent"
   },
@@ -2679,12 +2718,13 @@
     "Name": "Uber Eats",
     "Merchant": "Uber",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.78,
+      "Tip": 5.97,
       "Items": [
         {
           "Name": "Double cheeseburger",
-          "Price": 21.89,
+          "Price": 17.94,
+          "TaxAmount": 1.26,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -2695,7 +2735,8 @@
         },
         {
           "Name": "Halloumi burger",
-          "Price": 20.14,
+          "Price": 16.51,
+          "TaxAmount": 1.15,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -2706,7 +2747,8 @@
         },
         {
           "Name": "Onion rings",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine, Omar",
           "SplitRule": {
             "$type": "shares",
@@ -2733,7 +2775,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 57.13,
     "DateTime": "2026-01-12T17:15:00Z",
-    "Name": "Continente"
+    "Name": "Publix"
   },
   {
     "Id": "E0000100-0000-4000-8000-000000000100",
@@ -2759,12 +2801,13 @@
     "DateTime": "2026-01-17T08:20:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.88,
+      "Tip": 4.04,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 11.24,
+          "Price": 9.21,
+          "TaxAmount": 0.64,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -2775,7 +2818,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 9.89,
+          "Price": 8.11,
+          "TaxAmount": 0.57,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -2786,7 +2830,8 @@
         },
         {
           "Name": "Quattro formaggi",
-          "Price": 11.71,
+          "Price": 9.6,
+          "TaxAmount": 0.67,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -2804,8 +2849,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 42.06,
     "DateTime": "2026-01-17T09:20:00Z",
-    "Name": "Vodafone Fibre",
-    "Merchant": "Vodafone Fibre"
+    "Name": "AT&T Fiber",
+    "Merchant": "AT&T Fiber"
   },
   {
     "Id": "E0000104-0000-4000-8000-000000000104",
@@ -2866,9 +2911,9 @@
   },
   {
     "Id": "E0000117-0000-4000-8000-000000000117",
-    "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
+    "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 783.61,
+    "Amount": 2450.0,
     "DateTime": "2026-02-01T08:00:00Z",
     "Name": "Rent"
   },
@@ -2886,7 +2931,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 17.41,
     "DateTime": "2026-02-01T13:05:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E0000113-0000-4000-8000-000000000113",
@@ -2902,7 +2947,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 147.05,
     "DateTime": "2026-02-03T11:45:00Z",
-    "Name": "Pingo Doce"
+    "Name": "Whole Foods"
   },
   {
     "Id": "E000010A-0000-4000-8000-00000000010A",
@@ -2966,7 +3011,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 121.62,
     "DateTime": "2026-02-17T14:45:00Z",
-    "Name": "Pingo Doce"
+    "Name": "Whole Foods"
   },
   {
     "Id": "E000011A-0000-4000-8000-00000000011A",
@@ -2992,12 +3037,13 @@
     "DateTime": "2026-02-17T21:45:00Z",
     "Name": "Thai takeaway",
     "Receipt": {
-      "Tax": 0.0,
+      "Tax": 3.05,
       "Tip": 0.0,
       "Items": [
         {
           "Name": "Pad thai",
-          "Price": 11.81,
+          "Price": 11.04,
+          "TaxAmount": 0.77,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -3008,7 +3054,8 @@
         },
         {
           "Name": "Green curry",
-          "Price": 11.22,
+          "Price": 10.49,
+          "TaxAmount": 0.73,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -3019,7 +3066,8 @@
         },
         {
           "Name": "Massaman beef",
-          "Price": 12.99,
+          "Price": 12.14,
+          "TaxAmount": 0.85,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -3030,7 +3078,8 @@
         },
         {
           "Name": "Som tam",
-          "Price": 10.64,
+          "Price": 9.94,
+          "TaxAmount": 0.7,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -3088,8 +3137,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 39.18,
     "DateTime": "2026-02-23T18:05:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E0000110-0000-4000-8000-000000000110",
@@ -3099,12 +3148,13 @@
     "DateTime": "2026-02-24T17:30:00Z",
     "Name": "Thai takeaway",
     "Receipt": {
-      "Tax": 0.0,
+      "Tax": 2.27,
       "Tip": 0.0,
       "Items": [
         {
           "Name": "Pad thai",
-          "Price": 9.4,
+          "Price": 8.79,
+          "TaxAmount": 0.62,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -3115,7 +3165,8 @@
         },
         {
           "Name": "Green curry",
-          "Price": 9.96,
+          "Price": 9.31,
+          "TaxAmount": 0.65,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -3126,7 +3177,8 @@
         },
         {
           "Name": "Massaman beef",
-          "Price": 8.85,
+          "Price": 8.27,
+          "TaxAmount": 0.58,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -3137,7 +3189,8 @@
         },
         {
           "Name": "Spring rolls",
-          "Price": 6.5,
+          "Price": 6.07,
+          "TaxAmount": 0.42,
           "RuleName": "Items: Omar, Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -3174,15 +3227,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 25.4,
     "DateTime": "2026-03-02T12:15:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.46,
+      "Tip": 3.12,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 13.22,
+          "Price": 10.84,
+          "TaxAmount": 0.76,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -3193,7 +3247,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 12.18,
+          "Price": 9.98,
+          "TaxAmount": 0.7,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -3211,7 +3266,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 15.6,
     "DateTime": "2026-03-02T18:05:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E0000128-0000-4000-8000-000000000128",
@@ -3325,7 +3380,7 @@
     "CategoryId": "CA7E0012-0000-4000-8000-000000000012",
     "Amount": 114.47,
     "DateTime": "2026-03-18T11:45:00Z",
-    "Name": "Boiler service"
+    "Name": "AC service"
   },
   {
     "Id": "E000012D-0000-4000-8000-00000000012D",
@@ -3344,9 +3399,9 @@
   },
   {
     "Id": "E0000132-0000-4000-8000-000000000132",
-    "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
+    "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 762.58,
+    "Amount": 2450.0,
     "DateTime": "2026-03-19T20:15:00Z",
     "Name": "Rent"
   },
@@ -3422,8 +3477,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 45.94,
     "DateTime": "2026-03-27T21:05:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E0000126-0000-4000-8000-000000000126",
@@ -3570,12 +3625,13 @@
     "DateTime": "2026-04-13T19:15:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.5,
+      "Tip": 5.35,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 11.1,
+          "Price": 9.1,
+          "TaxAmount": 0.64,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -3586,7 +3642,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 9.76,
+          "Price": 8.0,
+          "TaxAmount": 0.56,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -3597,7 +3654,8 @@
         },
         {
           "Name": "Quattro formaggi",
-          "Price": 11.54,
+          "Price": 9.46,
+          "TaxAmount": 0.66,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -3608,7 +3666,8 @@
         },
         {
           "Name": "Capricciosa",
-          "Price": 11.12,
+          "Price": 9.11,
+          "TaxAmount": 0.64,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -3666,15 +3725,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 33.75,
     "DateTime": "2026-04-16T13:20:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.94,
+      "Tip": 4.15,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 13.97,
+          "Price": 11.45,
+          "TaxAmount": 0.81,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -3685,7 +3745,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 13.28,
+          "Price": 10.88,
+          "TaxAmount": 0.76,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -3696,7 +3757,8 @@
         },
         {
           "Name": "Fries to share",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine, Omar",
           "SplitRule": {
             "$type": "shares",
@@ -3731,7 +3793,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 200.24,
     "DateTime": "2026-04-20T11:05:00Z",
-    "Name": "Mercadona"
+    "Name": "Trader Joe's"
   },
   {
     "Id": "E000015A-0000-4000-8000-00000000015A",
@@ -3768,9 +3830,9 @@
   },
   {
     "Id": "E0000159-0000-4000-8000-000000000159",
-    "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 901.26,
+    "Amount": 2450.0,
     "DateTime": "2026-04-25T08:05:00Z",
     "Name": "Rent"
   },
@@ -3780,7 +3842,7 @@
     "CategoryId": "CA7E0012-0000-4000-8000-000000000012",
     "Amount": 49.58,
     "DateTime": "2026-04-25T12:00:00Z",
-    "Name": "Boiler service"
+    "Name": "AC service"
   },
   {
     "Id": "E000015B-0000-4000-8000-00000000015B",
@@ -3820,8 +3882,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 39.12,
     "DateTime": "2026-04-27T14:05:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E000014D-0000-4000-8000-00000000014D",
@@ -3877,8 +3939,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 44.17,
     "DateTime": "2026-05-02T19:00:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E0000164-0000-4000-8000-000000000164",
@@ -3895,15 +3957,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 20.11,
     "DateTime": "2026-05-03T12:45:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.15,
+      "Tip": 2.48,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 6.7,
+          "Price": 5.49,
+          "TaxAmount": 0.38,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -3914,7 +3977,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 7.1,
+          "Price": 5.82,
+          "TaxAmount": 0.41,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -3925,7 +3989,8 @@
         },
         {
           "Name": "Katsu curry",
-          "Price": 6.31,
+          "Price": 5.17,
+          "TaxAmount": 0.36,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -3992,7 +4057,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 16.19,
     "DateTime": "2026-05-09T18:45:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E0000166-0000-4000-8000-000000000166",
@@ -4005,9 +4070,9 @@
   },
   {
     "Id": "E000017F-0000-4000-8000-00000000017F",
-    "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
+    "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 823.82,
+    "Amount": 2450.0,
     "DateTime": "2026-05-10T08:30:00Z",
     "Name": "Rent"
   },
@@ -4157,12 +4222,13 @@
     "Name": "Uber Eats",
     "Merchant": "Uber",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 3.22,
+      "Tip": 6.92,
       "Items": [
         {
           "Name": "Double cheeseburger",
-          "Price": 14.33,
+          "Price": 11.74,
+          "TaxAmount": 0.82,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -4173,7 +4239,8 @@
         },
         {
           "Name": "Halloumi burger",
-          "Price": 13.19,
+          "Price": 10.81,
+          "TaxAmount": 0.76,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -4184,7 +4251,8 @@
         },
         {
           "Name": "Chicken wings",
-          "Price": 14.33,
+          "Price": 11.74,
+          "TaxAmount": 0.82,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -4195,7 +4263,8 @@
         },
         {
           "Name": "Caesar salad",
-          "Price": 14.36,
+          "Price": 11.78,
+          "TaxAmount": 0.82,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -4359,12 +4428,13 @@
     "DateTime": "2026-06-11T13:15:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.68,
+      "Tip": 3.6,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 7.8,
+          "Price": 6.39,
+          "TaxAmount": 0.45,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -4375,7 +4445,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 6.87,
+          "Price": 5.63,
+          "TaxAmount": 0.39,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -4386,7 +4457,8 @@
         },
         {
           "Name": "Quattro formaggi",
-          "Price": 8.13,
+          "Price": 6.67,
+          "TaxAmount": 0.47,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -4397,7 +4469,8 @@
         },
         {
           "Name": "Garlic bread",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine, Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -4419,12 +4492,13 @@
     "DateTime": "2026-06-12T20:45:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.16,
+      "Tip": 2.5,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 10.4,
+          "Price": 8.52,
+          "TaxAmount": 0.59,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -4435,7 +4509,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 9.88,
+          "Price": 8.1,
+          "TaxAmount": 0.57,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -4516,7 +4591,7 @@
     "Id": "E00001A4-0000-4000-8000-0000000001A4",
     "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 905.76,
+    "Amount": 2575.0,
     "DateTime": "2026-06-21T16:15:00Z",
     "Name": "Rent"
   },
@@ -4542,7 +4617,7 @@
     "CategoryId": "CA7E0012-0000-4000-8000-000000000012",
     "Amount": 234.32,
     "DateTime": "2026-06-23T10:30:00Z",
-    "Name": "Boiler service"
+    "Name": "AC service"
   },
   {
     "Id": "E000018E-0000-4000-8000-00000000018E",
@@ -4599,8 +4674,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 45.62,
     "DateTime": "2026-06-28T21:20:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E00001BE-0000-4000-8000-0000000001BE",
@@ -4624,7 +4699,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 118.11,
     "DateTime": "2026-07-05T10:15:00Z",
-    "Name": "Mercadona"
+    "Name": "Trader Joe's"
   },
   {
     "Id": "E00001B2-0000-4000-8000-0000000001B2",
@@ -4632,8 +4707,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 39.14,
     "DateTime": "2026-07-06T21:05:00Z",
-    "Name": "Vodafone Fibre",
-    "Merchant": "Vodafone Fibre"
+    "Name": "AT&T Fiber",
+    "Merchant": "AT&T Fiber"
   },
   {
     "Id": "E00001BB-0000-4000-8000-0000000001BB",
@@ -4647,7 +4722,7 @@
     "Id": "E00001C0-0000-4000-8000-0000000001C0",
     "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 849.36,
+    "Amount": 2575.0,
     "DateTime": "2026-07-07T16:20:00Z",
     "Name": "Rent"
   },
@@ -4723,7 +4798,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 18.1,
     "DateTime": "2026-07-18T09:05:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E00001C6-0000-4000-8000-0000000001C6",
@@ -4827,12 +4902,13 @@
     "Name": "Uber Eats",
     "Merchant": "Uber",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.03,
+      "Tip": 4.36,
       "Items": [
         {
           "Name": "Double cheeseburger",
-          "Price": 8.86,
+          "Price": 7.26,
+          "TaxAmount": 0.51,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -4843,7 +4919,8 @@
         },
         {
           "Name": "Halloumi burger",
-          "Price": 9.39,
+          "Price": 7.7,
+          "TaxAmount": 0.53,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -4854,7 +4931,8 @@
         },
         {
           "Name": "Chicken wings",
-          "Price": 8.33,
+          "Price": 6.83,
+          "TaxAmount": 0.48,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -4865,7 +4943,8 @@
         },
         {
           "Name": "Caesar salad",
-          "Price": 8.87,
+          "Price": 7.27,
+          "TaxAmount": 0.51,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -4907,8 +4986,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 38.2,
     "DateTime": "2026-08-04T16:30:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E00001CF-0000-4000-8000-0000000001CF",
@@ -4956,7 +5035,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 111.06,
     "DateTime": "2026-08-07T12:30:00Z",
-    "Name": "Pingo Doce"
+    "Name": "Whole Foods"
   },
   {
     "Id": "E00001E0-0000-4000-8000-0000000001E0",
@@ -4980,7 +5059,7 @@
     "CategoryId": "CA7E0006-0000-4000-8000-000000000006",
     "Amount": 27.9,
     "DateTime": "2026-08-07T18:45:00Z",
-    "Name": "Cervejaria"
+    "Name": "Seafood dinner"
   },
   {
     "Id": "E00001DE-0000-4000-8000-0000000001DE",
@@ -4996,15 +5075,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 63.84,
     "DateTime": "2026-08-10T16:00:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 3.66,
+      "Tip": 7.85,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 29.86,
+          "Price": 24.47,
+          "TaxAmount": 1.71,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -5015,7 +5095,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 27.48,
+          "Price": 22.53,
+          "TaxAmount": 1.58,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -5026,7 +5107,8 @@
         },
         {
           "Name": "Fries to share",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine, Omar",
           "SplitRule": {
             "$type": "shares",
@@ -5044,7 +5126,7 @@
     "Id": "E00001EB-0000-4000-8000-0000000001EB",
     "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 774.46,
+    "Amount": 2575.0,
     "DateTime": "2026-08-10T17:05:00Z",
     "Name": "Rent"
   },
@@ -5054,7 +5136,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 116.69,
     "DateTime": "2026-08-10T17:20:00Z",
-    "Name": "Continente"
+    "Name": "Publix"
   },
   {
     "Id": "E00001EC-0000-4000-8000-0000000001EC",
@@ -5070,7 +5152,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 175.53,
     "DateTime": "2026-08-13T18:05:00Z",
-    "Name": "Continente"
+    "Name": "Publix"
   },
   {
     "Id": "E00001EF-0000-4000-8000-0000000001EF",
@@ -5104,12 +5186,13 @@
     "DateTime": "2026-08-17T11:20:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.6,
+      "Tip": 5.57,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 15.52,
+          "Price": 12.72,
+          "TaxAmount": 0.89,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -5120,7 +5203,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 13.66,
+          "Price": 11.2,
+          "TaxAmount": 0.78,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -5131,7 +5215,8 @@
         },
         {
           "Name": "Quattro formaggi",
-          "Price": 16.15,
+          "Price": 13.24,
+          "TaxAmount": 0.93,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -5173,7 +5258,7 @@
     "CategoryId": "CA7E0006-0000-4000-8000-000000000006",
     "Amount": 107.26,
     "DateTime": "2026-08-18T09:30:00Z",
-    "Name": "Cervejaria"
+    "Name": "Seafood dinner"
   },
   {
     "Id": "E00001ED-0000-4000-8000-0000000001ED",
@@ -5197,7 +5282,7 @@
     "CategoryId": "CA7E0012-0000-4000-8000-000000000012",
     "Amount": 170.3,
     "DateTime": "2026-08-19T09:30:00Z",
-    "Name": "Boiler service"
+    "Name": "AC service"
   },
   {
     "Id": "E00001DA-0000-4000-8000-0000000001DA",
@@ -5317,7 +5402,7 @@
     "CategoryId": "CA7E0006-0000-4000-8000-000000000006",
     "Amount": 101.95,
     "DateTime": "2026-09-05T11:00:00Z",
-    "Name": "Cervejaria"
+    "Name": "Seafood dinner"
   },
   {
     "Id": "E0000211-0000-4000-8000-000000000211",
@@ -5380,7 +5465,7 @@
     "Id": "E000020F-0000-4000-8000-00000000020F",
     "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 777.96,
+    "Amount": 2575.0,
     "DateTime": "2026-09-10T18:45:00Z",
     "Name": "Rent"
   },
@@ -5400,12 +5485,13 @@
     "DateTime": "2026-09-12T11:20:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 3.41,
+      "Tip": 7.31,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 15.04,
+          "Price": 12.33,
+          "TaxAmount": 0.86,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -5416,7 +5502,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 14.29,
+          "Price": 11.71,
+          "TaxAmount": 0.82,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -5427,7 +5514,8 @@
         },
         {
           "Name": "Quattro formaggi",
-          "Price": 16.55,
+          "Price": 13.57,
+          "TaxAmount": 0.95,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -5438,7 +5526,8 @@
         },
         {
           "Name": "Capricciosa",
-          "Price": 13.56,
+          "Price": 11.11,
+          "TaxAmount": 0.78,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -5457,15 +5546,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 31.88,
     "DateTime": "2026-09-12T14:05:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 1.83,
+      "Tip": 3.92,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 8.46,
+          "Price": 6.93,
+          "TaxAmount": 0.49,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -5476,7 +5566,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 8.96,
+          "Price": 7.35,
+          "TaxAmount": 0.51,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -5487,7 +5578,8 @@
         },
         {
           "Name": "Katsu curry",
-          "Price": 7.96,
+          "Price": 6.52,
+          "TaxAmount": 0.46,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -5498,7 +5590,8 @@
         },
         {
           "Name": "Fries to share",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Omar, Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -5562,12 +5655,13 @@
     "Name": "Uber Eats",
     "Merchant": "Uber",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 3.04,
+      "Tip": 6.52,
       "Items": [
         {
           "Name": "Double cheeseburger",
-          "Price": 27.6,
+          "Price": 22.62,
+          "TaxAmount": 1.58,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -5578,7 +5672,8 @@
         },
         {
           "Name": "Halloumi burger",
-          "Price": 25.41,
+          "Price": 20.83,
+          "TaxAmount": 1.46,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -5645,8 +5740,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 44.4,
     "DateTime": "2026-09-24T14:05:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E00001FF-0000-4000-8000-0000000001FF",
@@ -5686,7 +5781,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 16.05,
     "DateTime": "2026-09-26T15:30:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E0000215-0000-4000-8000-000000000215",
@@ -5710,7 +5805,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 30.39,
     "DateTime": "2026-09-28T14:00:00Z",
-    "Name": "Pingo Doce"
+    "Name": "Whole Foods"
   },
   {
     "Id": "E000020B-0000-4000-8000-00000000020B",
@@ -5768,15 +5863,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 51.21,
     "DateTime": "2026-10-03T14:20:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.94,
+      "Tip": 6.29,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 13.06,
+          "Price": 10.71,
+          "TaxAmount": 0.75,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -5787,7 +5883,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 11.49,
+          "Price": 9.42,
+          "TaxAmount": 0.66,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -5798,7 +5895,8 @@
         },
         {
           "Name": "Katsu curry",
-          "Price": 13.58,
+          "Price": 11.13,
+          "TaxAmount": 0.78,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -5809,7 +5907,8 @@
         },
         {
           "Name": "Falafel wrap",
-          "Price": 13.08,
+          "Price": 10.72,
+          "TaxAmount": 0.75,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -5828,7 +5927,7 @@
     "CategoryId": "CA7E0006-0000-4000-8000-000000000006",
     "Amount": 51.22,
     "DateTime": "2026-10-04T12:45:00Z",
-    "Name": "Cervejaria"
+    "Name": "Seafood dinner"
   },
   {
     "Id": "E000022C-0000-4000-8000-00000000022C",
@@ -5925,7 +6024,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 81.43,
     "DateTime": "2026-10-14T12:45:00Z",
-    "Name": "Mercadona"
+    "Name": "Trader Joe's"
   },
   {
     "Id": "E0000226-0000-4000-8000-000000000226",
@@ -5966,8 +6065,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 38.21,
     "DateTime": "2026-10-18T21:45:00Z",
-    "Name": "Vodafone Fibre",
-    "Merchant": "Vodafone Fibre"
+    "Name": "AT&T Fiber",
+    "Merchant": "AT&T Fiber"
   },
   {
     "Id": "E0000222-0000-4000-8000-000000000222",
@@ -5977,12 +6076,13 @@
     "DateTime": "2026-10-19T17:15:00Z",
     "Name": "Pizza night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 3.01,
+      "Tip": 6.45,
       "Items": [
         {
           "Name": "Margherita",
-          "Price": 23.56,
+          "Price": 19.31,
+          "TaxAmount": 1.35,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -5993,7 +6093,8 @@
         },
         {
           "Name": "Diavola",
-          "Price": 22.4,
+          "Price": 18.36,
+          "TaxAmount": 1.29,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -6004,7 +6105,8 @@
         },
         {
           "Name": "Garlic bread",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine, Omar",
           "SplitRule": {
             "$type": "shares",
@@ -6097,9 +6199,9 @@
   },
   {
     "Id": "E0000232-0000-4000-8000-000000000232",
-    "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "PayerId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 825.03,
+    "Amount": 2575.0,
     "DateTime": "2026-10-27T15:00:00Z",
     "Name": "Rent"
   },
@@ -6232,8 +6334,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 42.4,
     "DateTime": "2026-11-13T10:20:00Z",
-    "Name": "NOS Internet",
-    "Merchant": "NOS Internet"
+    "Name": "Xfinity Internet",
+    "Merchant": "Xfinity Internet"
   },
   {
     "Id": "E0000249-0000-4000-8000-000000000249",
@@ -6253,12 +6355,13 @@
     "Name": "Uber Eats",
     "Merchant": "Uber",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 3.45,
+      "Tip": 7.39,
       "Items": [
         {
           "Name": "Double cheeseburger",
-          "Price": 20.03,
+          "Price": 16.42,
+          "TaxAmount": 1.15,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -6269,7 +6372,8 @@
         },
         {
           "Name": "Halloumi burger",
-          "Price": 21.23,
+          "Price": 17.4,
+          "TaxAmount": 1.22,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -6280,7 +6384,8 @@
         },
         {
           "Name": "Chicken wings",
-          "Price": 18.85,
+          "Price": 15.45,
+          "TaxAmount": 1.08,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -6309,12 +6414,13 @@
     "DateTime": "2026-11-16T15:45:00Z",
     "Name": "Thai takeaway",
     "Receipt": {
-      "Tax": 0.0,
+      "Tax": 3.45,
       "Tip": 0.0,
       "Items": [
         {
           "Name": "Pad thai",
-          "Price": 13.44,
+          "Price": 12.56,
+          "TaxAmount": 0.88,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -6325,7 +6431,8 @@
         },
         {
           "Name": "Green curry",
-          "Price": 12.37,
+          "Price": 11.56,
+          "TaxAmount": 0.81,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -6336,7 +6443,8 @@
         },
         {
           "Name": "Massaman beef",
-          "Price": 13.44,
+          "Price": 12.56,
+          "TaxAmount": 0.88,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -6347,7 +6455,8 @@
         },
         {
           "Name": "Som tam",
-          "Price": 13.47,
+          "Price": 12.59,
+          "TaxAmount": 0.88,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -6399,15 +6508,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 37.5,
     "DateTime": "2026-11-22T16:15:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.15,
+      "Tip": 4.61,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 10.61,
+          "Price": 8.7,
+          "TaxAmount": 0.61,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -6418,7 +6528,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 9.34,
+          "Price": 7.66,
+          "TaxAmount": 0.54,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -6429,7 +6540,8 @@
         },
         {
           "Name": "Katsu curry",
-          "Price": 11.05,
+          "Price": 9.05,
+          "TaxAmount": 0.63,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -6440,7 +6552,8 @@
         },
         {
           "Name": "Fries to share",
-          "Price": 6.5,
+          "Price": 5.33,
+          "TaxAmount": 0.37,
           "RuleName": "Items: Loraine, Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -6516,13 +6629,13 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 115.25,
     "DateTime": "2026-11-26T17:00:00Z",
-    "Name": "Continente"
+    "Name": "Publix"
   },
   {
     "Id": "E0000253-0000-4000-8000-000000000253",
-    "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "PayerId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 881.58,
+    "Amount": 2575.0,
     "DateTime": "2026-11-27T16:20:00Z",
     "Name": "Rent"
   },
@@ -6532,7 +6645,7 @@
     "CategoryId": "CA7E0014-0000-4000-8000-000000000014",
     "Amount": 13.06,
     "DateTime": "2026-12-02T10:30:00Z",
-    "Name": "Café Delta"
+    "Name": "Starbucks"
   },
   {
     "Id": "E0000273-0000-4000-8000-000000000273",
@@ -6547,15 +6660,16 @@
     "CategoryId": "CA7E0004-0000-4000-8000-000000000004",
     "Amount": 37.15,
     "DateTime": "2026-12-03T18:20:00Z",
-    "Name": "Glovo",
-    "Merchant": "Glovo",
+    "Name": "DoorDash",
+    "Merchant": "DoorDash",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 0.0,
+      "Tax": 2.13,
+      "Tip": 4.57,
       "Items": [
         {
           "Name": "Chicken burrito",
-          "Price": 19.05,
+          "Price": 15.61,
+          "TaxAmount": 1.09,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -6566,7 +6680,8 @@
         },
         {
           "Name": "Poke bowl",
-          "Price": 18.1,
+          "Price": 14.84,
+          "TaxAmount": 1.04,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -6657,7 +6772,7 @@
     "CategoryId": "A1A11111-1111-1111-1111-111111111111",
     "Amount": 104.09,
     "DateTime": "2026-12-08T10:30:00Z",
-    "Name": "Mercadona"
+    "Name": "Trader Joe's"
   },
   {
     "Id": "E000026F-0000-4000-8000-00000000026F",
@@ -6686,7 +6801,7 @@
     "Id": "E000026B-0000-4000-8000-00000000026B",
     "PayerId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
     "CategoryId": "CA7E000F-0000-4000-8000-00000000000F",
-    "Amount": 865.56,
+    "Amount": 2575.0,
     "DateTime": "2026-12-08T11:05:00Z",
     "Name": "Rent"
   },
@@ -6738,8 +6853,8 @@
     "CategoryId": "CA7E0002-0000-4000-8000-000000000002",
     "Amount": 45.66,
     "DateTime": "2026-12-08T19:00:00Z",
-    "Name": "Vodafone Fibre",
-    "Merchant": "Vodafone Fibre"
+    "Name": "AT&T Fiber",
+    "Merchant": "AT&T Fiber"
   },
   {
     "Id": "E0000262-0000-4000-8000-000000000262",
@@ -6761,7 +6876,7 @@
     "Id": "D0000001-0000-4000-8000-000000000001",
     "PayerId": "94F67FC0-F549-46ED-AD81-D6DF79225396",
     "CategoryId": "CA7E0003-0000-4000-8000-000000000003",
-    "Amount": 40.0,
+    "Amount": 42.8,
     "DaysAgo": 9,
     "Name": "Dinner",
     "Description": "Typed at the table so nobody forgot it",
@@ -6813,13 +6928,13 @@
     "Name": "Dinner at Trattoria",
     "Description": "Itemised: everybody owes what they had, plus their share of tax and tip",
     "Receipt": {
-      "Tax": 7.4,
-      "Tip": 12.0,
+      "Tax": 5.31,
+      "Tip": 15.18,
       "Items": [
         {
           "Name": "Bistecca",
-          "Price": 28.0,
-          "TaxAmount": 2.71,
+          "Price": 27.6,
+          "TaxAmount": 1.93,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -6830,8 +6945,8 @@
         },
         {
           "Name": "Risotto",
-          "Price": 16.5,
-          "TaxAmount": 1.58,
+          "Price": 16.27,
+          "TaxAmount": 1.14,
           "RuleName": "Items: Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -6842,8 +6957,8 @@
         },
         {
           "Name": "Carbonara",
-          "Price": 14.5,
-          "TaxAmount": 1.39,
+          "Price": 14.29,
+          "TaxAmount": 1.0,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -6854,8 +6969,8 @@
         },
         {
           "Name": "Bottle of red",
-          "Price": 18.0,
-          "TaxAmount": 1.72,
+          "Price": 17.75,
+          "TaxAmount": 1.24,
           "RuleName": "Items: Loraine, Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -6876,12 +6991,13 @@
     "DateTime": "2026-08-02T20:40:00Z",
     "Name": "Tapas night",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 6.0,
+      "Tax": 2.81,
+      "Tip": 8.03,
       "Items": [
         {
           "Name": "Tapas for the table",
-          "Price": 30.0,
+          "Price": 26.77,
+          "TaxAmount": 1.87,
           "RuleName": "Items: Loraine, Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -6894,7 +7010,8 @@
         },
         {
           "Name": "Vermouth",
-          "Price": 15.0,
+          "Price": 13.39,
+          "TaxAmount": 0.94,
           "RuleName": "Items: Loraine ×2, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -6916,13 +7033,13 @@
     "DateTime": "2026-09-18T22:05:00Z",
     "Name": "Last night of the trip",
     "Receipt": {
-      "Tax": 4.0,
-      "Tip": 10.0,
+      "Tax": 4.08,
+      "Tip": 11.65,
       "Items": [
         {
           "Name": "Paella to share",
-          "Price": 40.0,
-          "TaxAmount": 2.67,
+          "Price": 38.85,
+          "TaxAmount": 2.72,
           "RuleName": "Items: Loraine, Omar, Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -6935,8 +7052,8 @@
         },
         {
           "Name": "Sangria",
-          "Price": 12.0,
-          "TaxAmount": 0.8,
+          "Price": 11.65,
+          "TaxAmount": 0.82,
           "RuleName": "Items: Omar, Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -6948,8 +7065,8 @@
         },
         {
           "Name": "Dessert",
-          "Price": 8.0,
-          "TaxAmount": 0.53,
+          "Price": 7.77,
+          "TaxAmount": 0.54,
           "RuleName": "Items: Omar",
           "SplitRule": {
             "$type": "shares",
@@ -6971,12 +7088,13 @@
     "Name": "Birthday dinner",
     "Description": "Two mains claimed; the shared plates named everybody",
     "Receipt": {
-      "Tax": 0.0,
-      "Tip": 8.0,
+      "Tax": 4.85,
+      "Tip": 13.86,
       "Items": [
         {
           "Name": "Ribeye",
-          "Price": 26.0,
+          "Price": 22.52,
+          "TaxAmount": 1.58,
           "RuleName": "Items: Daniel",
           "SplitRule": {
             "$type": "shares",
@@ -6987,7 +7105,8 @@
         },
         {
           "Name": "Oysters",
-          "Price": 14.0,
+          "Price": 12.13,
+          "TaxAmount": 0.85,
           "RuleName": "Items: Loraine",
           "SplitRule": {
             "$type": "shares",
@@ -6998,7 +7117,8 @@
         },
         {
           "Name": "Bread and olives",
-          "Price": 12.0,
+          "Price": 10.39,
+          "TaxAmount": 0.73,
           "RuleName": "Items: Loraine, Omar, Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
@@ -7012,7 +7132,8 @@
         },
         {
           "Name": "Paella for two",
-          "Price": 28.0,
+          "Price": 24.25,
+          "TaxAmount": 1.69,
           "RuleName": "Items: Loraine, Omar, Daniel, Anabel",
           "SplitRule": {
             "$type": "shares",
