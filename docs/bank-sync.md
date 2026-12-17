@@ -354,14 +354,9 @@ a shared group the other members' filings say as much about a merchant), and the
 merchant and item names when the client sends them. A receipt in the receipt inbox brings its
 own merchant, so its history counts too. Member names are not sent.
 
-The instructions make that history the strongest evidence: when most of a merchant's earlier
-expenses went to one destination, the model is told it is the household's habit and to choose
-it even if the destination's name does not describe the purchase, since some categories are
-catch-alls named after how they divide ("Even"). It departs from a consistent history only
-when the receipt or the bank's details clearly show a different kind of purchase, and answers
-`cannot tell` only when neither history nor the purchase points anywhere. Before this, seven
-pizza orders filed under one category did not stop it abstaining on the eighth, because no
-category was named for dining.
+The instructions say what that history covers and that a destination's name may describe how
+it divides an expense rather than what was bought. They give the model context, not a rule:
+it weighs the history with everything else and decides, or answers `cannot tell`.
 
 After the categories come the split rules a shared group wrote for itself, labelled
 `Group · rule Name`, for an expense no category fits but one of the group's rules does (a gym
