@@ -391,6 +391,9 @@ public sealed class BankSyncService(
 
         var now = clock.GetUtcNow();
 
+        // Every place the page names, looked up together rather than once per row below.
+        await merchants.PreloadAsync(page.Added.Concat(page.Modified).Select(imported => imported.MerchantName), ct);
+
         foreach (var imported in page.Added)
         {
             await AddAsync(connection, accounts, index, rekeying, attempt, imported, now, ct);
