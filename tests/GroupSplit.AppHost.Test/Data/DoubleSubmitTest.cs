@@ -90,6 +90,32 @@ public class DoubleSubmitTest(AppHostFixture appHost) : IAsyncLifetime
             await db.Set<BankTransaction>().Where(row => row.Id == rowId).Select(row => row.Status).SingleAsync(Ct));
     }
 
+    /// <summary>
+    /// Filing writes the expense, then links it and marks the row filed. A request that
+    /// stopped between the two (a disconnect, a timeout, a restart) left the expense with
+    /// the row still waiting, and filing it again recorded the money twice (#595).
+    /// </summary>
+    [Fact(Timeout = 120_000)]
+    public async Task Filing_a_bank_row_that_stops_after_the_expense_is_written_leaves_neither()
+    {
+        var (userId, rowId) = await NewBankRow();
+
+        using var scope = await As(userId);
+
+        _beforeInsert.Arm("BankTransaction",
+            () => throw new InvalidOperationException("The request stopped here."), statement: "UPDATE");
+
+        await Assert.ThrowsAnyAsync<Exception>(
+            () => Service<IInboxService>(scope).File(rowId, new FileBankTransactionRequest(), Ct));
+        Assert.True(_beforeInsert.Fired);
+
+        using var check = _services.CreateScope();
+        var db = Service<AppDbContext>(check);
+        Assert.Equal(0, await db.Set<Expense>().CountAsync(expense => expense.GroupId == userId, Ct));
+        Assert.Equal(BankTransactionStatus.New,
+            await db.Set<BankTransaction>().Where(row => row.Id == rowId).Select(row => row.Status).SingleAsync(Ct));
+    }
+
     [Fact(Timeout = 120_000)]
     public async Task Settling_up_twice_at_once_records_the_repayment_once()
     {
@@ -487,9 +513,9 @@ public class DoubleSubmitTest(AppHostFixture appHost) : IAsyncLifetime
 
         public bool Fired { get; private set; }
 
-        public void Arm(string table, Func<Task> action)
+        public void Arm(string table, Func<Task> action, string statement = "INSERT INTO")
         {
-            _insert = $"INSERT INTO \"{table}\"";
+            _insert = $"{statement} \"{table}\"";
             _action = action;
             Fired = false;
         }
