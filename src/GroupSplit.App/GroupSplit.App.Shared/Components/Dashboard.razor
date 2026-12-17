@@ -10,6 +10,7 @@
 @inject ApiErrorPresenter Errors
 @inject DataChangeNotifier Changes
 @inject NavigationManager Nav
+@inject DashboardTracker Carried
 @inject LocalClock Clock
 @implements IDisposable
 
@@ -252,9 +253,18 @@
     private async Task InitializeAsync()
     {
         _initializing = true;
-        // Nothing here is carried from the prerender into the live page, so a prerender read
-        // is a second read of everything (#593). The skeleton shows until the page is live.
-        if (!RendererInfo.IsInteractive) return;
+
+        // What the prerender read came across with the page (#593): shown at once, and not
+        // read again. Taken once, so coming back to the home page later reads afresh.
+        if (RendererInfo.IsInteractive && Carried.Snapshot is { } snapshot)
+        {
+            Carried.Snapshot = null;
+            (Position, _homeGroups, _activity, _thisMonth, _lastMonth) =
+                (snapshot.Position, snapshot.Groups, snapshot.Activity, snapshot.ThisMonth, snapshot.LastMonth);
+            _initializing = false;
+            return;
+        }
+
         try
         {
             await ReadAsync();
@@ -307,6 +317,10 @@
             _thisMonth = thisMonth;
             _lastMonth = lastMonth;
         }
+
+        // Carried into the live page only when every read came back; otherwise it reads again.
+        if (!RendererInfo.IsInteractive && position is not null && homeGroups is not null && activity is not null && thisMonth is not null && lastMonth is not null)
+            Carried.Snapshot = new DashboardSnapshot(position, [.. homeGroups], activity, thisMonth, lastMonth);
 
         await InvokeAsync(StateHasChanged);
     }

@@ -77,6 +77,8 @@ public static class ServiceExtensions
             services.TryAddScoped<ISettleStateService, SettleStateService>();
 
             services.TryAdd<UserTracker>(sessionLifetime);
+            services.TryAdd<DashboardTracker>(sessionLifetime);
+            services.TryAdd<InboxCountsTracker>(sessionLifetime);
             services.TryAdd<IUserLogin, UserLogin>(sessionLifetime);
 
             services.AddApiClient<IUsersClient, UsersClient>();

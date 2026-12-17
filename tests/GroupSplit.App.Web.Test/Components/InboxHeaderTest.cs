@@ -51,22 +51,62 @@ public class InboxHeaderTest : ComponentTest
     }
 
     /// <summary>
-    /// The prerender's counts are thrown away when the page goes live, which reads them
-    /// again (#593), so the prerender does not read them.
+    /// The prerender's counts were thrown away and read again once live (#593). They are
+    /// carried across now: the live badge shows them from its first render without asking.
     /// </summary>
     [Fact]
-    public void A_prerender_reads_no_counts()
+    public void The_live_badge_shows_the_prerendered_counts_without_reading()
     {
         var bank = new Mock<IInboxStateService>();
         Services.AddSingleton(bank.Object);
         var receipts = new Mock<IReceiptsClient>();
         Services.AddSingleton(receipts.Object);
-        RenderAsPrerender();
+        Services.AddSingleton(new InboxCountsTracker { Receipts = 2, Bank = 3 });
 
-        Render<InboxHeader>(p => p.Add(x => x.BadgeOnly, true));
+        var badge = Render<InboxHeader>(p => p.Add(x => x.BadgeOnly, true));
 
+        Assert.Equal("5", badge.Find(".gs-nav-badge").TextContent);
         Assert.Empty(receipts.Invocations);
         bank.Verify(x => x.EnsureLoadedAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>The prerender reads the counts and leaves them for the live page.</summary>
+    [Fact]
+    public void The_prerender_reads_the_counts_and_carries_them()
+    {
+        var bank = new Mock<IInboxStateService>();
+        bank.SetupGet(x => x.NewCount).Returns(3);
+        Services.AddSingleton(bank.Object);
+        var receipts = new Mock<IReceiptsClient>();
+        receipts.Setup(x => x.CountReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(2);
+        Services.AddSingleton(receipts.Object);
+        RenderAsPrerender();
+
+        var badge = Render<InboxHeader>(p => p.Add(x => x.BadgeOnly, true));
+
+        badge.WaitForAssertion(() => Assert.Equal("5", badge.Find(".gs-nav-badge").TextContent));
+        var carried = Services.GetRequiredService<InboxCountsTracker>();
+        Assert.Equal((2, 3), (carried.Receipts, carried.Bank));
+    }
+
+    /// <summary>Once the bank inbox has read its own count, the carried one gives way to it.</summary>
+    [Fact]
+    public async Task The_carried_bank_count_gives_way_to_a_fresh_read()
+    {
+        var bank = new Mock<IInboxStateService>();
+        bank.SetupGet(x => x.NewCount).Returns(7);
+        Services.AddSingleton(bank.Object);
+        Services.AddSingleton(new InboxCountsTracker { Receipts = 2, Bank = 3 });
+        var badge = Render<InboxHeader>(p => p.Add(x => x.BadgeOnly, true));
+        Assert.Equal("5", badge.Find(".gs-nav-badge").TextContent);
+
+        bank.SetupGet(x => x.IsLoading).Returns(true);
+        await badge.InvokeAsync(() => bank.Raise(x => x.OnChanged += null));
+        Assert.Equal("5", badge.Find(".gs-nav-badge").TextContent);
+        bank.SetupGet(x => x.IsLoading).Returns(false);
+        await badge.InvokeAsync(() => bank.Raise(x => x.OnChanged += null));
+
+        badge.WaitForAssertion(() => Assert.Equal("9", badge.Find(".gs-nav-badge").TextContent));
     }
 
     [Fact]

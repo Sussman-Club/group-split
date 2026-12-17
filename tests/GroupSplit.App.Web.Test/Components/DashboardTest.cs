@@ -114,20 +114,67 @@ public class DashboardTest : ComponentTest
     }
 
     /// <summary>
-    /// The home page read everything during the prerender and again once live, since
-    /// nothing here is carried across (#593). The prerender shows the skeleton instead.
+    /// The home page read everything during the prerender and again once live (#593). The
+    /// prerender's reads are carried across: read once, there, and the live page shows them
+    /// at once without asking again.
     /// </summary>
     [Fact]
-    public void A_prerender_reads_nothing_and_shows_the_skeleton()
+    public void The_prerender_reads_once_and_the_live_page_shows_it_without_reading()
     {
         RenderAsPrerender();
+        var prerendered = Open();
+        prerendered.WaitForAssertion(() => Assert.Contains("Groceries", prerendered.Markup));
+        var carried = Services.GetRequiredService<DashboardTracker>().Snapshot;
+        Assert.NotNull(carried);
+        var reads = _groups.Invocations.Count + _users.Invocations.Count + _client.Invocations.Count;
+        Assert.Equal(5, reads);
 
-        var page = Open();
+        // The live page, over the state the prerender handed across.
+        using var live = new DashboardTest();
+        live.Services.GetRequiredService<DashboardTracker>().Snapshot = carried;
+        var page = live.Open();
 
-        Assert.Single(page.FindAll("[role='status'][aria-busy='true']"));
-        Assert.Empty(_groups.Invocations);
-        Assert.Empty(_users.Invocations);
-        Assert.Empty(_client.Invocations);
+        Assert.Contains("Groceries", page.Markup);
+        Assert.Empty(page.FindAll("[role='status'][aria-busy='true']"));
+        Assert.Empty(live._groups.Invocations);
+        Assert.Empty(live._users.Invocations);
+        Assert.Empty(live._client.Invocations);
+        Assert.Null(live.Services.GetRequiredService<DashboardTracker>().Snapshot);
+    }
+
+    /// <summary>
+    /// The snapshot crosses into the live page as JSON written by the framework. A field
+    /// that did not survive the trip would show as missing on the home page, not as an error.
+    /// </summary>
+    [Fact]
+    public void The_carried_snapshot_survives_the_trip_as_json()
+    {
+        RenderAsPrerender();
+        _position = new UserPositionResponse(10m, 4m, 6m, [new GroupPosition(Miami.Id, Miami.Name, 6m, false)]);
+        Open();
+        var carried = Services.GetRequiredService<DashboardTracker>().Snapshot!;
+
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var json = System.Text.Json.JsonSerializer.Serialize(carried, options);
+        var back = System.Text.Json.JsonSerializer.Deserialize<DashboardSnapshot>(json, options)!;
+
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(back, options), json);
+        Assert.Equal("Groceries", Assert.Single(back.Activity.Items).Name);
+        Assert.Equal(Miami.Id, Assert.Single(back.Position.Groups).GroupId);
+        Assert.Equal(2, back.Groups.Count);
+        Assert.Equal(120m, back.ThisMonth.Total);
+    }
+
+    /// <summary>A prerender whose reads did not all come back carries nothing; the live page reads.</summary>
+    [Fact]
+    public void A_prerender_with_a_failed_read_leaves_the_live_page_to_read()
+    {
+        FeedFails();
+        RenderAsPrerender();
+
+        Open();
+
+        Assert.Null(Services.GetRequiredService<DashboardTracker>().Snapshot);
     }
 
     /// <summary>

@@ -74,6 +74,8 @@ public abstract class ComponentTest : BunitContext
         var receiptInbox = new Mock<IReceiptsClient>();
         receiptInbox.Setup(client => client.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<ReceiptInboxResponse>());
         Services.AddSingleton(receiptInbox.Object);
+        Services.AddSingleton<InboxCountsTracker>();
+        Services.AddSingleton<DashboardTracker>();
         Services.AddSingleton<InboxOverview>();
         // The inbox header opens the change stream; here it stays open and says nothing.
         Services.AddSingleton<ReceiptInboxChangesClient>(new SilentReceiptInboxChanges());
