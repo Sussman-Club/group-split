@@ -141,6 +141,65 @@ public class ReceiptInboxEndpointTest
         Assert.Equal("1", await other.GetStringAsync("/receipts/inbox/count"));
     }
 
+    /// <summary>
+    /// The added and ignored lists came back whole for the app and the assistant to search
+    /// and cut down (#593). One page comes back now, searched and dated here.
+    /// </summary>
+    [Fact]
+    public async Task Receipt_lists_are_searched_dated_and_paged_on_the_server()
+    {
+        await using var host = await ApiEndpointHost.StartAsync();
+        SaveReceiptInboxRequest Draft(string merchant, string item, DateOnly day) => new()
+        {
+            Receipt = new SaveReceiptRequest
+            {
+                MerchantName = merchant,
+                PurchaseDate = day,
+                Total = 5,
+                Subtotal = 5,
+                Items = [new ReceiptItemInput { Name = item, UnitPrice = 5, TotalPrice = 5 }]
+            }
+        };
+        var march = new DateOnly(2026, 3, 1);
+        for (var day = 0; day < 30; day++)
+        {
+            var id = Guid.NewGuid();
+            (await host.Client.PutAsJsonAsync($"/receipts/inbox/{id}", Draft(day == 3 ? "Corner Cafe" : "Grocer", day == 7 ? "Oat milk" : "Bread", march.AddDays(day)), Json)).EnsureSuccessStatusCode();
+            (await host.Client.PostAsync($"/receipts/inbox/{id}/ignore", null)).EnsureSuccessStatusCode();
+        }
+        using var other = host.ClientForAnotherUser();
+        var foreign = Guid.NewGuid();
+        (await other.PutAsJsonAsync($"/receipts/inbox/{foreign}", Draft("Corner Cafe", "Bread", march), Json)).EnsureSuccessStatusCode();
+        (await other.PostAsync($"/receipts/inbox/{foreign}/ignore", null)).EnsureSuccessStatusCode();
+
+        var first = await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&pageSize=25", Json);
+        Assert.Equal(30, first!.TotalCount);
+        Assert.Equal(25, first.Items.Count);
+        Assert.Equal(march.AddDays(29), first.Items[0].Receipt.PurchaseDate);
+        var second = await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&page=2&pageSize=25", Json);
+        Assert.Equal(5, second!.Items.Count);
+        Assert.Empty(first.Items.Select(r => r.Id).Intersect(second.Items.Select(r => r.Id)));
+
+        var cafe = await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&search=corner", Json);
+        Assert.Equal("Corner Cafe", Assert.Single(cafe!.Items).Receipt.MerchantName);
+        var milk = await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&search=OAT", Json);
+        Assert.Equal(march.AddDays(7), Assert.Single(milk!.Items).Receipt.PurchaseDate);
+        var week = await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&from=2026-03-10&to=2026-03-16", Json);
+        Assert.Equal(7, week!.TotalCount);
+        Assert.Empty((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Waiting", Json))!.Items);
+
+        // Added: what is on the caller's expenses, searched by the expense as well.
+        var filed = (await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&search=corner", Json))!.Items[0].Id;
+        var file = new FileReceiptInboxRequest { NewExpense = new CreateTransactionRequest { Name = "Team coffee", Amount = 5, Currency = "USD", DateTime = new DateTimeOffset(2026, 3, 4, 12, 0, 0, TimeSpan.Zero) } };
+        (await host.Client.PostAsJsonAsync($"/receipts/inbox/{filed}/file", file, Json)).EnsureSuccessStatusCode();
+        var added = await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&search=team", Json);
+        Assert.Equal(filed, Assert.Single(added!.Items).Id);
+        Assert.Single((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&from=2026-03-04&to=2026-03-04", Json))!.Items);
+        Assert.Empty((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&from=2026-03-05", Json))!.Items);
+        Assert.Empty((await other.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added", Json))!.Items);
+        Assert.Equal(1, (await other.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored", Json))!.TotalCount);
+    }
+
     [Fact]
     public async Task Suggestions_are_batched_only_for_owned_waiting_receipts()
     {
@@ -187,13 +246,13 @@ public class ReceiptInboxEndpointTest
         Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/receipts/inbox/{id}/ignore", null)).StatusCode);
         (await host.Client.PostAsync($"/receipts/inbox/{id}/ignore", null)).EnsureSuccessStatusCode();
         Assert.Empty((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox", Json))!);
-        Assert.Equal(id, Assert.Single((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/ignored", Json))!).Id);
-        Assert.Empty((await other.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/ignored", Json))!);
+        Assert.Equal(id, Assert.Single((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&pageSize=200", Json))!.Items).Id);
+        Assert.Empty((await other.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&pageSize=200", Json))!.Items);
         var file = new FileReceiptInboxRequest { NewExpense = new CreateTransactionRequest { Name = "Purchase", Amount = 10, Currency = "USD", DateTime = DateTimeOffset.UtcNow } };
         (await host.Client.PostAsync($"/receipts/inbox/{id}/restore", null)).EnsureSuccessStatusCode();
         Assert.Equal(id, Assert.Single((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox", Json))!).Id);
         (await host.Client.PostAsJsonAsync($"/receipts/inbox/{id}/file", file, Json)).EnsureSuccessStatusCode();
-        Assert.Equal(id, Assert.Single((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/added", Json))!).Id);
+        Assert.Equal(id, Assert.Single((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&pageSize=200", Json))!.Items).Id);
         Assert.Equal(HttpStatusCode.Conflict, (await host.Client.PostAsync($"/receipts/inbox/{id}/ignore", null)).StatusCode);
     }
     [Fact]
@@ -362,14 +421,14 @@ public class ReceiptInboxEndpointTest
         (await host.Client.PostAsync($"/receipts/inbox/{id}/ignore", null)).EnsureSuccessStatusCode();
         var refused = await host.Client.PostAsJsonAsync($"/receipts/inbox/{id}/file", new FileReceiptInboxRequest(), Json);
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
-        Assert.Contains((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/ignored", Json))!, row => row.Id == id);
+        Assert.Contains((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&pageSize=200", Json))!.Items, row => row.Id == id);
         var result = await host.Client.PostAsJsonAsync($"/receipts/inbox/{id}/file", new FileReceiptInboxRequest
         {
             NewExpense = new CreateTransactionRequest { Name = "Food", Amount = 20, Currency = "USD", DateTime = DateTimeOffset.UtcNow }
         }, Json);
         result.EnsureSuccessStatusCode();
-        Assert.DoesNotContain((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/ignored", Json))!, row => row.Id == id);
-        Assert.Contains((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/added", Json))!, row => row.Id == id);
+        Assert.DoesNotContain((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&pageSize=200", Json))!.Items, row => row.Id == id);
+        Assert.Contains((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&pageSize=200", Json))!.Items, row => row.Id == id);
     }
 
     [Fact]
@@ -398,8 +457,8 @@ public class ReceiptInboxEndpointTest
         expense.EnsureSuccessStatusCode();
         var expenseId = (await expense.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         (await host.Client.PostAsJsonAsync($"/receipts/inbox/{id}/file", new FileReceiptInboxRequest { ExpenseId = expenseId }, Json)).EnsureSuccessStatusCode();
-        Assert.DoesNotContain((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/ignored", Json))!, row => row.Id == id);
-        Assert.Contains((await host.Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/added", Json))!, row => row.Id == id && row.ExpenseId == expenseId);
+        Assert.DoesNotContain((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Ignored&pageSize=200", Json))!.Items, row => row.Id == id);
+        Assert.Contains((await host.Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&pageSize=200", Json))!.Items, row => row.Id == id && row.ExpenseId == expenseId);
     }
 
     [Fact]

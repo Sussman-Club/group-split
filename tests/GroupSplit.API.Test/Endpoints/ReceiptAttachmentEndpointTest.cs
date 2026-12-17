@@ -404,12 +404,12 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
         var upload = await Client.PostAsync($"/transactions/{expenseId}/receipt-attachments", FileContent("direct.pdf", "application/pdf"), Ct);
         upload.EnsureSuccessStatusCode();
         var attachment = (await upload.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
-        var initial = await Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/added", Json, Ct);
+        var initial = (await Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&pageSize=200", Json, Ct))!.Items;
         var fileOnly = Assert.Single(initial!, row => row.ExpenseId == expenseId);
         Assert.True(fileOnly.ExpenseOnly);
         Assert.Equal(attachment.Id, Assert.Single(fileOnly.Attachments).Id);
         using var other = _host.ClientForAnotherUser();
-        Assert.DoesNotContain((await other.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/added", Json, Ct))!, row => row.ExpenseId == expenseId);
+        Assert.DoesNotContain((await other.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&pageSize=200", Json, Ct))!.Items, row => row.ExpenseId == expenseId);
 
         var receipt = new SaveReceiptRequest
         {
@@ -419,7 +419,7 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
             Items = [new ReceiptItemInput { Name = "Item", UnitPrice = 10m, TotalPrice = 10m }]
         };
         (await Client.PutAsJsonAsync($"/transactions/{expenseId}/receipt", receipt, Json, Ct)).EnsureSuccessStatusCode();
-        var after = await Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/added", Json, Ct);
+        var after = (await Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&pageSize=200", Json, Ct))!.Items;
         var combined = Assert.Single(after!, row => row.ExpenseId == expenseId);
         Assert.True(combined.ExpenseOnly);
         Assert.Equal("Market", combined.Receipt.MerchantName);
@@ -438,7 +438,7 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
         };
         (await Client.PutAsJsonAsync($"/transactions/{expenseId}/receipt", bill, Json, Ct)).EnsureSuccessStatusCode();
 
-        var added = await Client.GetFromJsonAsync<List<ReceiptInboxResponse>>("/receipts/inbox/added", Json, Ct);
+        var added = (await Client.GetFromJsonAsync<PagedResponse<ReceiptInboxResponse>>("/receipts/inbox/pages?status=Added&pageSize=200", Json, Ct))!.Items;
         var row = Assert.Single(added!, row => row.ExpenseId == expenseId);
         Assert.Equal("Dinner", row.Receipt.MerchantName);
         Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow), row.Receipt.PurchaseDate);

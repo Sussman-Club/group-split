@@ -795,4 +795,27 @@ public class QueryTranslationTest(AppHostFixture appHost) : IAsyncLifetime
         {
         }
     }
+
+    /// <summary>
+    /// The receipt lists paged, searched and dated on the server, the badge's count and the
+    /// inbox's matches for many rows at once (#593), on the real database.
+    /// </summary>
+    [Fact(Timeout = 120_000)]
+    public async Task The_receipt_pages_count_and_row_matches_translate()
+    {
+        var receipts = Service<ReceiptInboxService>();
+        IReadOnlyList<ReceiptInboxResponse> waiting = [];
+        foreach (var status in Enum.GetValues<ReceiptInboxListStatus>())
+        {
+            await receipts.Page(status, "a", new DateOnly(2020, 1, 1), new DateOnly(2030, 12, 31), new PageRequest(), Ct);
+            var page = await receipts.Page(status, null, null, null, new PageRequest(1, 10), Ct);
+            if (status == ReceiptInboxListStatus.Waiting)
+            {
+                waiting = page.Items;
+            }
+        }
+
+        await receipts.CountWaiting(Ct);
+        await receipts.Matches(new ReceiptInboxMatchesRequest { ReceiptIds = [.. waiting.Select(row => row.Id).DefaultIfEmpty(Guid.NewGuid())] }, Ct);
+    }
 }
