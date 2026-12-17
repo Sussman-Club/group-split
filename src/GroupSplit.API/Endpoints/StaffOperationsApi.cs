@@ -8,6 +8,14 @@ public static class StaffOperationsApi
     public static void MapStaffOperations(this RouteGroupBuilder group)
     {
         group.MapGet("/team", (StaffTeamService team, CancellationToken ct) => team.ListAsync(ct));
+        // The service-wide stop and today's use of each paid model call (#461).
+        group.MapGet("/paid-operations", (PaidOperationGate gate, CancellationToken ct) => gate.List(ct));
+        group.MapPut("/paid-operations/{operation}", async (string operation, SetPaidOperationRequest request,
+            PaidOperationGate gate, ICurrentUser current, CancellationToken ct) =>
+        {
+            await gate.Set(operation, request.Stopped, current.User.Id, ct);
+            return Results.NoContent();
+        });
         group.MapGet("/activity", (string? resource, Guid? resourceId, int? page, StaffActivityService activity, CancellationToken ct) =>
             activity.ListAsync(resource, resourceId, page ?? 0, ct));
         group.MapGet("/users", (string? search, SupportUserService users, CancellationToken ct) => users.SearchAsync(search, ct));

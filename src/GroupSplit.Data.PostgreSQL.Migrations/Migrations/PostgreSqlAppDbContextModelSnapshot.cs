@@ -684,6 +684,42 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.ToTable("MerchantRedirect");
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.PaidOperationStop", b =>
+                {
+                    b.Property<string>("Operation")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("StoppedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("StoppedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Operation");
+
+                    b.HasIndex("StoppedById");
+
+                    b.ToTable("PaidOperationStop");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.PaidUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Operation")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Operation");
+
+                    b.ToTable("PaidUsage");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.PendingBankLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1987,6 +2023,14 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .HasForeignKey("MerchantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.PaidOperationStop", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StoppedById")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.PendingBankLink", b =>

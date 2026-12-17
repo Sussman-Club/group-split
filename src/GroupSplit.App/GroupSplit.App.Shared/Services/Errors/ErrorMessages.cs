@@ -81,6 +81,7 @@ public static class ErrorMessages
         [ErrorCodes.MerchantImageNotFound] = "That merchant image no longer exists.",
         [ErrorCodes.InvalidSupportTicket] = "Check the ticket details and try again.",
         [ErrorCodes.SupportTicketNotFound] = "That support ticket no longer exists.",
+        [ErrorCodes.PaidOperationNotFound] = "There is no paid operation by that name.",
         [ErrorCodes.SupportTicketChanged] = "This ticket changed. Refresh it before trying again.",
         [ErrorCodes.InvalidSupportReport] = "Check your support report and try again.",
         [ErrorCodes.SplitRuleNotFound] = "That split rule no longer exists.",

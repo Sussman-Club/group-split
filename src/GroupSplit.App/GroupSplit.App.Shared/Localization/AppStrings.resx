@@ -5541,6 +5541,9 @@
   <data name="That merchant image no longer exists." xml:space="preserve">
     <value>That merchant image no longer exists.</value>
   </data>
+  <data name="There is no paid operation by that name." xml:space="preserve">
+    <value>There is no paid operation by that name.</value>
+  </data>
   <data name="That support ticket no longer exists." xml:space="preserve">
     <value>That support ticket no longer exists.</value>
   </data>

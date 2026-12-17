@@ -15,6 +15,7 @@ namespace GroupSplit.API.Services.ReceiptTranscription.AzureOpenAI;
 /// <summary>Reads receipt documents through Azure OpenAI using Microsoft.Extensions.AI.</summary>
 public sealed class AzureOpenAIReceiptTranscriptionProvider(
     [FromKeyedServices("receipt-transcription")] IChatClient chatClient,
+    PaidOperationGate paidOperations,
     ILogger<AzureOpenAIReceiptTranscriptionProvider> logger) : IReceiptTranscriptionProvider
 {
     private const string Prompt = """
@@ -99,6 +100,13 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
     public async Task<TranscribedReceipt> Transcribe(
         ReceiptSourceDocument document, CancellationToken ct = default)
     {
+        // Once per receipt, so asking again after a fast failure is not counted twice.
+        if (!await paidOperations.TryTake(PaidOperationNames.ReceiptTranscription, ct))
+        {
+            throw new ConflictException(ErrorCodes.ReceiptTranscriptionUnavailable,
+                "Receipt transcription is paused for now. Uploading and filing receipts still works.");
+        }
+
         var started = System.Diagnostics.Stopwatch.StartNew();
         try
         {

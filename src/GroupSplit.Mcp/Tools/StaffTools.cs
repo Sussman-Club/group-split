@@ -15,6 +15,14 @@ public sealed class StaffTools
     [McpServerTool(Name = "staff_team", ReadOnly = true), Description("List staff available for ticket assignment; requires the API's staff role.")]
     public static Task<JsonElement?> Team(IHttpClientFactory clients, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/team", null, ct);
 
+    [McpServerTool(Name = "staff_paid_operations", ReadOnly = true), Description("Show each paid model operation: whether it is stopped, and today's use against its service-wide daily cap.")]
+    public static Task<JsonElement?> PaidOperations(IHttpClientFactory clients, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/paid-operations", null, ct);
+
+    [Authorize(Policy = "mcp:write")]
+    [McpServerTool(Name = "staff_set_paid_operation", ReadOnly = false, Destructive = false, Idempotent = true), Description("Stop or resume new calls to a paid operation (receipt-transcription or decision) for every user, after the user confirms. Manual entry keeps working.")]
+    public static Task<JsonElement?> SetPaidOperation(IHttpClientFactory clients, string operation, bool stopped, CancellationToken ct = default) =>
+        Send(clients, HttpMethod.Put, $"staff/paid-operations/{Uri.EscapeDataString(operation)}", new SetPaidOperationRequest(stopped), ct);
+
     [McpServerTool(Name = "staff_tickets", ReadOnly = true), Description("List staff support tickets with optional filters; page is zero-based.")]
     public static Task<JsonElement?> Tickets(IHttpClientFactory clients, string? search = null, string? status = null, string? priority = null, string? type = null, string? assignee = null, string? sort = null, bool needsReview = false, int page = 0, CancellationToken ct = default) =>
         Send(clients, HttpMethod.Get, "staff/tickets" + Query(("search", search), ("status", status), ("priority", priority), ("type", type), ("assignee", assignee), ("sort", sort), ("needsReview", needsReview ? "true" : null), ("page", Math.Max(0, page).ToString())), null, ct);

@@ -5541,6 +5541,9 @@
   <data name="That merchant image no longer exists." xml:space="preserve">
     <value>A imagem desse estabelecimento não existe mais.</value>
   </data>
+  <data name="There is no paid operation by that name." xml:space="preserve">
+    <value>Não há nenhuma operação paga com esse nome.</value>
+  </data>
   <data name="That support ticket no longer exists." xml:space="preserve">
     <value>Esse chamado de suporte não existe mais.</value>
   </data>

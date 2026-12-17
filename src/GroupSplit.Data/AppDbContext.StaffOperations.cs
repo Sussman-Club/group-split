@@ -39,6 +39,17 @@ public partial class AppDbContext
             e.HasIndex(a => new { a.UserId, a.Resource, a.Name }).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
         });
+        model.Entity<PaidUsage>(e =>
+        {
+            e.HasKey(a => new { a.Day, a.Operation });
+            e.Property(a => a.Operation).HasMaxLength(32);
+        });
+        model.Entity<PaidOperationStop>(e =>
+        {
+            e.HasKey(a => a.Operation);
+            e.Property(a => a.Operation).HasMaxLength(32);
+            e.HasOne<User>().WithMany().HasForeignKey(a => a.StoppedById).OnDelete(DeleteBehavior.SetNull);
+        });
     }
 
     private List<Merchant> ChangedMerchantNames()
