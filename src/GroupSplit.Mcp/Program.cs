@@ -14,6 +14,9 @@ if (!Uri.TryCreate(issuer, UriKind.Absolute, out var issuerUri) || issuerUri.Sch
     throw new InvalidOperationException("Issuer and resource must be HTTPS URLs; resource must end in /mcp.");
 }
 var metadata = $"{resourceUri.GetLeftPart(UriPartial.Authority)}/.well-known/oauth-protected-resource/mcp";
+// What a client is told to sign in with. A client with no configured scopes, such as ChatGPT,
+// asks for these, and a token without mcp:write hides every tool that changes data.
+const string challengeScopes = "mcp:read mcp:write";
 // Health probes use localhost on a separate management port. Public requests still
 // have to use the configured resource host, enforced by the middleware below.
 builder.Configuration["AllowedHosts"] = $"{resourceUri.Host};localhost";
@@ -29,12 +32,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         {
             context.HandleResponse();
             context.Response.StatusCode = 401;
-            context.Response.Headers.WWWAuthenticate = $"Bearer scope=\"mcp:read\", resource_metadata=\"{metadata}\"";
+            context.Response.Headers.WWWAuthenticate = $"Bearer scope=\"{challengeScopes}\", resource_metadata=\"{metadata}\"";
             return Task.CompletedTask;
         },
         OnForbidden = context =>
         {
-            context.Response.Headers.WWWAuthenticate = $"Bearer error=\"insufficient_scope\", scope=\"mcp:read\", resource_metadata=\"{metadata}\"";
+            context.Response.Headers.WWWAuthenticate = $"Bearer error=\"insufficient_scope\", scope=\"{challengeScopes}\", resource_metadata=\"{metadata}\"";
             return Task.CompletedTask;
         }
     };
