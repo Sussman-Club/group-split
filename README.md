@@ -71,9 +71,6 @@ these:
 | `anabel@test.com` | `GroupSplit123!` |
 | `loraine@test.com` | `GroupSplit123!` |
 | `omar@test.com` | `GroupSplit123!` |
-| `sofia@test.com` | `GroupSplit123!` |
-| `mateo@test.com` | `GroupSplit123!` |
-| `priya@test.com` | `GroupSplit123!` |
 
 Bank sync and receipt reading stay off until their credentials are in the AppHost's user
 secrets. [docs/getting-started.md](docs/getting-started.md) covers those, the dashboard,

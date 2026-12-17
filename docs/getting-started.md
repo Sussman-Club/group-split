@@ -87,7 +87,7 @@ secrets leaves a fresh password facing an old volume, and the containers refuse 
 The seeder does not start on its own. Start the `seeder` resource from the dashboard, or run
 its "Reset databases and seed" command to start from scratch, which drops and re-migrates the
 app database first. It fills the app database with groups, guests, categories, merchants,
-expenses, settlements and bank connections from `src/GroupSplit.Seeder/SeedData/`, and creates
+expenses, settlements, bank connections and receipts from `src/GroupSplit.Seeder/SeedData/`, and creates
 the Keycloak accounts from
 [`users.json`](../src/GroupSplit.Seeder/SeedData/users.json). Every account has the same
 password:
@@ -98,14 +98,14 @@ password:
 | `anabel@test.com` | `GroupSplit123!` |
 | `loraine@test.com` | `GroupSplit123!` |
 | `omar@test.com` | `GroupSplit123!` |
-| `sofia@test.com` | `GroupSplit123!` |
-| `mateo@test.com` | `GroupSplit123!` |
-| `priya@test.com` | `GroupSplit123!` |
-| `nueva@test.com` | `GroupSplit123!` |
 
-`nueva@test.com` starts with only its automatically created personal group and no
-expenses or shared groups. Use it to try first-group and first-expense onboarding.
-The seeder is additive: it does not reset this account after you use it.
+Each of them has shared groups, personal expenses, a linked demo bank, receipts in the inbox
+and photos of receipts on some expenses. The history covers about two years: its fixed dates
+are moved forward by whole months when the seeder runs, so the latest expenses always fall in
+the current month. The receipt photos go to the same storage bucket the API reads, so a run
+without storage seeds everything except the photos.
+
+The seeder is additive. Use "Reset databases and seed" to see the data as written.
 
 The password is `Keycloak:DefaultPassword` in the seeder's `appsettings.json`; a seed entry
 may name its own instead.

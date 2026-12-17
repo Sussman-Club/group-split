@@ -243,6 +243,9 @@ if (builder.ExecutionContext.IsRunMode)
         .AddSeeder("seeder", "../GroupSplit.Seeder")
         .WaitFor(db)
         .WithReference(db)
+        // For the receipt photos, which go to the bucket the API reads them from.
+        .WithReference(storage)
+        .WaitFor(storage)
         .WithKeycloakSeeding(keycloak)
         .WithResetAndSeedCommand()
         .WaitForCompletion(migrations);

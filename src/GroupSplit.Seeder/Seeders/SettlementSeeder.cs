@@ -29,6 +29,7 @@ namespace GroupSplit.Seeder.Seeders;
 [DependsOn(typeof(UserSeeder))]
 public class SettlementSeeder(
     AppDbContext db,
+    TimeProvider clock,
     ILogger<SettlementSeeder> logger,
     ISeedDataSource<SettlementSeedDto> source)
     : AppDbContextSeeder<Transfer, SettlementSeedDto>(db, source, logger)
@@ -36,7 +37,8 @@ public class SettlementSeeder(
     protected override async Task<Transfer?> MapAsync(SettlementSeedDto dto,
         CancellationToken ct = default)
     {
-        if (dto.FromUserId == dto.ToUserId)
+        // Moved with the expenses, so the repayments stay where they were among them.
+        if (dto.FromUserId == dto.ToUserId || SeededHistory.Move(dto.DateTime, clock.GetUtcNow()) is not { } when)
         {
             return null;
         }
@@ -50,20 +52,20 @@ public class SettlementSeeder(
             return null;
         }
 
-        return group.SettlementBetween(from, to, dto.Amount, dto.DateTime, from, TransactionSource.Manual,
+        return group.SettlementBetween(from, to, dto.Amount, when, from, TransactionSource.Manual,
             dto.Description);
     }
 
     /// <summary>
     /// Matched on what identifies a repayment rather than on an id, because the factory
-    /// that builds one does not take an id -- see <see cref="SettlementSeedDto"/>. Two
-    /// people can settle the same amount twice, but not in the same group at the same
-    /// instant, which is what makes this enough to re-run the seeder safely.
+    /// that builds one does not take an id -- see <see cref="SettlementSeedDto"/>. Not on
+    /// the date: that moves with the month the seeder runs in, so a second run a month
+    /// later would not find the first. No two seeded repayments share a group, a payer and
+    /// an amount, which is what makes this enough to re-run the seeder safely.
     /// </summary>
     protected override Task<bool> ExistsAsync(Transfer entity, CancellationToken ct) =>
         DbContext.Set<Transfer>().AnyAsync(existing =>
             existing.GroupId == entity.GroupId &&
             existing.UserId == entity.UserId &&
-            existing.Amount == entity.Amount &&
-            existing.DateTime == entity.DateTime, ct);
+            existing.Amount == entity.Amount, ct);
 }
