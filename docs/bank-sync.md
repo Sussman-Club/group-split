@@ -454,13 +454,12 @@ can be recorded twice without a word.
 The rule is `DuplicateMatcher`, in
 [`DuplicateMatching.cs`](../src/GroupSplit.API/Services/Banking/DuplicateMatching.cs), and
 nowhere else. Callers ask for candidates and report what a person chose; none of them knows
-what the window is. Tuning it is editing four constants at the top of that file:
+what the window is. Tuning it is editing the constants at the top of that file:
 
 | Constant | Value | Why |
 | --- | --- | --- |
-| `WindowDays` | 5 | A card charge posts days after the meal, and a weekend one waits until Tuesday. A window that caught only the same day would miss most real duplicates. |
-| `RelativeTolerance` | 25% | A tip added after the receipt was written is the usual reason the amounts differ. Decides nothing on its own; see the shape rule below. |
-| `AbsoluteTolerance` | 1.00 | So a €4 coffee is not held to a tolerance of pennies. Whichever of the two is more generous applies. |
+| `WindowDays` | 2 | A card charge posts days after the meal, and a weekend one waits until Tuesday. Within this the same money is confident on its own. |
+| `FarWindowDays` | 7 | Around a holiday a charge can take most of a week to post: a Thanksgiving shop on the Thursday that the bank dates the following Tuesday. Out to here the same money needs the merchant to agree. |
 | `MostSuggestions` | 3 | Somebody choosing between five candidates is not being helped by any of them. |
 
 Two conditions hold on the sets before those numbers are consulted:
@@ -473,27 +472,27 @@ Two conditions hold on the sets before those numbers are consulted:
   same money arriving twice. Linking the new row to that expense moves the expense across and
   marks the old row superseded by the new one.
 
-Then a pair has to be in the same currency and within the window, measured from the date the
-row shows. Amounts equal to the cent are `Confident`. Otherwise the difference has to be within
-tolerance, have a shape a duplicate could have, and not contradict the merchant, and then it is
-`Possible`.
+Then a pair has to be in the same currency and the same amount to the cent, with the days
+measured from the date the row was authorised where the bank says, and posted otherwise:
 
-The shape rule exists because a tip only ever makes the card charge larger than the figure
-somebody wrote down. Reading the tolerance in both directions cost half of everything the rule
-raised, and both false suggestions the seeded inbox used to produce were a bank charging less
-than the expense it was offered against. Two things do explain a lower charge, and both are
-allowed. An expense on a whole unit may sit above the charge, because people round when they
-type; 12% of real expenses are whole units, so this costs about a third of a percentage point.
-And a pending row is often authorised before the tip is added, so for one of those the lower
-charge is the expected direction.
+| Days apart | Merchants | Grade |
+| --- | --- | --- |
+| 0 to 2 | any | `Confident` |
+| 3 to 7 | both name the same merchant | `Confident` |
+| 3 to 7 | either side names none | `Possible` |
+| 3 to 7 | two different merchants | no match |
+| 8 or more | any | no match |
 
-The merchant is a condition in one direction. Both sides naming a place, and different places,
-rules out a possible match; that alone settles the streaming subscription the seed used to
-offer against a coffee run. It does not rule out a confident one, because one shop can end up
-as two merchants (a chain and its subscription arm, a shop and its parent) and refusing a real
-duplicate is the expensive mistake. One side knowing the place and the other not says nothing,
-since most typed expenses have no merchant and never will. The bank's merchant text is not a
-condition at all: "Dinner" against `SQ *TRATTORIA 4421` is the ordinary case.
+Within two days the merchant is not consulted, because one shop can end up as two merchants (a
+chain and its subscription arm, a shop and its parent) and refusing a real duplicate is the
+expensive mistake. Past two days the amount alone is weaker evidence, so the merchant decides.
+One side knowing the place and the other not says nothing, since most typed expenses have no
+merchant and never will. Amounts that differ, even by a tip, are not suggested.
+
+The receipt inbox uses the same week when it looks for the expense a receipt belongs to: an
+expense with the receipt's total, from two days before the purchase date to seven after, with
+another merchant ruling an expense out past two days and the receipt's own merchant ranked
+first.
 
 Candidates are ranked confident before possible, then the same merchant, then nearest in
 amount, then nearest in date, and last the bank's text reading like the expense's name. The

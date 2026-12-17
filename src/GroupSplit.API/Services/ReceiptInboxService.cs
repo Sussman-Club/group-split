@@ -348,22 +348,49 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             return [];
         }
 
-        var start = new DateTimeOffset(day.AddDays(-2).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var end = start.AddDays(5);
+        // The receipt is dated the day of the purchase, and an expense filed from the bank the
+        // day the charge posted, which around a holiday can be most of a week later. Within
+        // NearDays the same total is enough; out to FarDays the merchant must not disagree.
+        var start = new DateTimeOffset(day.AddDays(-NearDays).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(day.AddDays(FarDays + 1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var nearEnd = new DateTimeOffset(day.AddDays(NearDays + 1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var place = r.MerchantId;
         var groups = db.Entry(user.User).Collection(u => u.Groups).Query();
-        return await db.Set<Expense>().Where(e => (e.UserId == user.User.Id || groups.Any(g => g.Id == e.GroupId))
+        var found = await db.Set<Expense>().Where(e => (e.UserId == user.User.Id || groups.Any(g => g.Id == e.GroupId))
                 && e.Currency == r.Currency && e.Amount == r.Total && e.DateTime >= start && e.DateTime < end
+                && (e.DateTime < nearEnd || place == null || e.MerchantId == null || e.MerchantId == place)
                 && !db.Set<ReceiptMatchDismissal>().Any(d => d.ReceiptId == id && d.ExpenseId == e.Id))
-            .OrderByDescending(e => e.DateTime).Take(20)
-            .Select(e => new ReceiptExpenseCandidate(e.Id, e.Name, e.Amount, e.Currency, e.DateTime,
-                db.Set<Receipt>().Any(existing => existing.ExpenseId == e.Id) ||
-                db.Set<ReceiptAttachment>().Any(existing => existing.ExpenseId == e.Id))
+            .Select(e => new
             {
-                GroupName = e.GroupId == e.UserId ? null : e.Group.Name,
-                PaidByUserName = e.User.FirstName == null && e.User.LastName == null
-                    ? e.User.Email : e.User.FirstName + (e.User.LastName != null ? " " + e.User.LastName : "")
+                SamePlace = place != null && e.MerchantId == place,
+                Candidate = new ReceiptExpenseCandidate(e.Id, e.Name, e.Amount, e.Currency, e.DateTime,
+                    db.Set<Receipt>().Any(existing => existing.ExpenseId == e.Id) ||
+                    db.Set<ReceiptAttachment>().Any(existing => existing.ExpenseId == e.Id))
+                {
+                    GroupName = e.GroupId == e.UserId ? null : e.Group.Name,
+                    PaidByUserName = e.User.FirstName == null && e.User.LastName == null
+                        ? e.User.Email : e.User.FirstName + (e.User.LastName != null ? " " + e.User.LastName : "")
+                }
             }).ToListAsync(ct);
+
+        return [.. found
+            .OrderByDescending(match => match.SamePlace)
+            .ThenBy(match => DaysFrom(day, match.Candidate.DateTime))
+            .Take(20)
+            .Select(match => match.Candidate)];
     }
+
+    /// <summary>Days either side of a receipt's purchase date the same total alone is enough.</summary>
+    private const int NearDays = 2;
+
+    /// <summary>
+    /// How long after the purchase an expense can still be its match, when the merchant does
+    /// not say otherwise. The bank-row matcher uses the same week.
+    /// </summary>
+    private const int FarDays = 7;
+
+    private static int DaysFrom(DateOnly day, DateTimeOffset when) =>
+        Math.Abs(DateOnly.FromDateTime(when.UtcDateTime).DayNumber - day.DayNumber);
     public async Task DismissMatch(Guid id, Guid expenseId, CancellationToken ct)
     {
         var receipt = await Find(id, ct);
@@ -447,8 +474,10 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
                     var ids = candidates.Select(c => c.Id).ToArray();
                     var expenses = await db.Set<Expense>().Include(e => e.Group).Include(e => e.User)
                         .Where(e => ids.Contains(e.Id)).ToListAsync(ct);
-                    var matches = expenses.Select(e => new DuplicateMatch(e, 0,
-                        Math.Abs(DateOnly.FromDateTime(e.DateTime.UtcDateTime).DayNumber - r.PurchaseDate!.Value.DayNumber), MatchConfidence.Confident));
+                    // Confident close to the purchase or at the same merchant; otherwise only possible.
+                    var matches = expenses.Select(e => new DuplicateMatch(e, 0, DaysFrom(r.PurchaseDate!.Value, e.DateTime),
+                        DaysFrom(r.PurchaseDate!.Value, e.DateTime) <= NearDays || (r.MerchantId != null && e.MerchantId == r.MerchantId)
+                            ? MatchConfidence.Confident : MatchConfidence.Possible));
                     throw new ConflictException(ErrorCodes.PossibleDuplicateExpense,
                         "Review matching expenses before recording another purchase.")
                         .WithExtension(ProblemDetails.MatchesExtension, matches.ToResponses());
