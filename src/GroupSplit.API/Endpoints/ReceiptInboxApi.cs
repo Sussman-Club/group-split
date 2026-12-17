@@ -117,7 +117,8 @@ public static class ReceiptInboxApi
 
         group.MapPost("/inbox/{receiptId:guid}/files", async (Guid receiptId, IFormFile file, HttpRequest request, IReceiptAttachmentService service, CancellationToken ct) => Results.Ok(await service.UploadDraft(receiptId, file, ct, request.Form["importFingerprint"].FirstOrDefault())))
             .WithName("UploadInboxReceiptFile").Produces<ReceiptAttachmentResponse>().Accepts<IFormFile>("multipart/form-data").DisableAntiforgery()
-            .WithMetadata(new RequestSizeLimitAttribute(ReceiptAttachmentsApi.MaximumRequestLength));
+            .WithMetadata(new RequestSizeLimitAttribute(ReceiptAttachmentsApi.MaximumRequestLength))
+            .RateLimitedAs(ApiRateLimitPolicies.ReceiptUploads);
 
         group.MapGet("/inbox/{receiptId:guid}/files/{attachmentId:guid}", async (Guid receiptId, Guid attachmentId, IReceiptAttachmentService service, CancellationToken ct) =>
         {

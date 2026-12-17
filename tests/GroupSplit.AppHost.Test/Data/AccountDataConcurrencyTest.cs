@@ -159,7 +159,8 @@ public class AccountDataConcurrencyTest(AppHostFixture appHost) : IAsyncLifetime
                 await resume.Task.WaitAsync(ct);
                 return new PutObjectResponse();
             });
-        using var content = new MemoryStream([1, 2, 3]);
+        // A PNG signature: the API checks a receipt file starts the way its type says.
+        using var content = new MemoryStream([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3]);
         var file = new FormFile(content, 0, content.Length, "file", "receipt.png") { Headers = new HeaderDictionary(), ContentType = "image/png" };
         var upload = uploadingScope.ServiceProvider.GetRequiredService<IReceiptAttachmentService>().Upload(expense.Id, file, Ct);
         await putting.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
@@ -184,7 +185,8 @@ public class AccountDataConcurrencyTest(AppHostFixture appHost) : IAsyncLifetime
         await SignIn(uploadingScope);
         var guard = deletingScope.ServiceProvider.GetRequiredService<IAccountDataGuard>();
         var lease = await guard.Acquire(_userId, ct: Ct);
-        using var content = new MemoryStream([1, 2, 3]);
+        // A PNG signature: the API checks a receipt file starts the way its type says.
+        using var content = new MemoryStream([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3]);
         var file = new FormFile(content, 0, content.Length, "file", "receipt.png") { Headers = new HeaderDictionary(), ContentType = "image/png" };
         var upload = uploadingScope.ServiceProvider.GetRequiredService<IReceiptAttachmentService>().Upload(Guid.NewGuid(), file, Ct);
         try

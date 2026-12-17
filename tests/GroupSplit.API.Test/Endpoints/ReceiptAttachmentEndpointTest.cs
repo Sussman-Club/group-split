@@ -24,7 +24,7 @@ namespace GroupSplit.API.Test.Endpoints;
 public class ReceiptAttachmentEndpointTest : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private static readonly byte[] StoredFile = [1, 2, 3, 4];
+    private static readonly byte[] StoredFile = ReceiptFileBytes.Named("receipt.jpg", 1, 2, 3, 4);
 
     private readonly Mock<IAmazonS3> _storage = new(MockBehavior.Strict);
     private readonly Mock<IReceiptTranscriptionService> _transcription = new(MockBehavior.Strict);
@@ -102,6 +102,27 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
             $"/transactions/{expenseId}/receipt-attachments/{attachment.Id}", Ct);
         Assert.Equal(expected, download.Content.Headers.ContentType?.MediaType);
         Assert.Equal(StoredFile, await download.Content.ReadAsByteArrayAsync(Ct));
+    }
+
+    /// <summary>
+    /// A program renamed to a receipt's name passes the extension and the declared type. Its
+    /// first bytes give it away, and it is refused before anything reaches storage.
+    /// </summary>
+    [Fact]
+    public async Task A_file_that_is_not_what_its_name_says_is_refused_before_storage()
+    {
+        var expenseId = await CreateExpense();
+        using var form = new MultipartFormDataContent();
+        var program = new ByteArrayContent([0x4D, 0x5A, 0x90, 0x00, 0x03]);
+        program.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        form.Add(program, "file", "invoice.pdf");
+
+        var upload = await Client.PostAsync($"/transactions/{expenseId}/receipt-attachments", form, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, upload.StatusCode);
+        Assert.Contains("RECEIPT_ATTACHMENT_INVALID", await upload.Content.ReadAsStringAsync(Ct));
+        _storage.Verify(storage => storage.PutObjectAsync(
+            It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -550,7 +571,7 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
         var saved = (await created.Content.ReadFromJsonAsync<ReceiptAttachmentResponse>(Json, Ct))!;
         var nextId = Guid.NewGuid();
         using var retry = new MultipartFormDataContent();
-        var changed = new ByteArrayContent([9, 8, 7]);
+        var changed = new ByteArrayContent(ReceiptFileBytes.Named("different.pdf", 9, 8, 7));
         changed.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         retry.Add(changed, "file", "different.pdf");
         retry.Add(new StringContent(fingerprint.ToUpperInvariant()), "importFingerprint");
@@ -585,7 +606,7 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
         retry.Add(new StringContent(fingerprint), "importFingerprint");
         (await Client.PostAsync($"/receipts/inbox/{Guid.NewGuid()}/files", retry, Ct)).EnsureSuccessStatusCode();
         using var changed = new MultipartFormDataContent();
-        var file = new ByteArrayContent([5, 6, 7]);
+        var file = new ByteArrayContent(ReceiptFileBytes.Named("changed.pdf", 5, 6, 7));
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         changed.Add(file, "file", "changed.pdf");
         changed.Add(new StringContent(fingerprint), "importFingerprint");
@@ -660,7 +681,11 @@ public class ReceiptAttachmentEndpointTest : IAsyncLifetime
     private static MultipartFormDataContent FileContent(string name, string contentType)
     {
         var content = new MultipartFormDataContent();
-        var file = new ByteArrayContent(StoredFile);
+        // The stored file itself for a JPG, so what was uploaded is what the fake storage hands
+        // back; another type gets its own signature, so it is a file of that type.
+        var file = new ByteArrayContent(Path.GetExtension(name).ToLowerInvariant() is ".jpg"
+            ? StoredFile
+            : ReceiptFileBytes.Named(name, 1, 2, 3, 4));
         if (!string.IsNullOrWhiteSpace(contentType))
         {
             file.Headers.ContentType = new MediaTypeHeaderValue(contentType);

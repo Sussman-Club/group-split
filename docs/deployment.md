@@ -777,7 +777,8 @@ client adds. Anything else is answered 403 `CROSS_SITE_REQUEST_REFUSED` and neve
 Signing out is a form `POST` to `/auth/logout` carrying the page's antiforgery token.
 
 The API limits, per person and per hour, the requests that cost money or invite guessing:
-receipt transcription (30), bank calls (30) and invitations (60). A refusal is 429
+receipt transcription (500), filing suggestions (1000), receipt file uploads (500), support
+reports (20), bank calls (30) and invitations (60). A refusal is 429
 `RATE_LIMITED`; the routes each limit covers, and the `RateLimits` configuration that changes
 them, are in [errors.md](errors.md#too-many-requests-429). The limits are keyed on the token's
 subject and never on the address, because the deployment trusts `X-Forwarded-For` from
