@@ -74,10 +74,16 @@ See [Firebase Admin setup](https://firebase.google.com/docs/admin/setup) and [se
 1. Apply the migration and run the configured API.
 2. Sign into the Android app as a member of a shared group. Enable the categories being tested in Account, and accept Android's permission prompt (Android 13+).
 3. As a different member, add an expense to the group. The actor should not receive their own alert.
-4. Check the receiving app while foregrounded, backgrounded and closed. Tap each alert and confirm the group opens. Android force-stop blocks FCM until the app is opened again.
+4. Check the receiving app while foregrounded, backgrounded and closed. Tap each alert and confirm the expense opens (a grouped alert for several opens the group). Android force-stop blocks FCM until the app is opened again.
 5. Disable one category and confirm other selected categories remain enabled. Test expense edits/deletions, repayments, payment requests, guest acceptance, and bank issues. Verify each tap destination. Then re-enable and sign out, and repeat. Check a second device, denied OS permissions, a removed group member and account switching.
 
 Firebase credentials and an Android device are required for these live checks; local builds and automated tests do not verify actual FCM delivery.
+
+## Notification list and grouping
+
+Every event that would send a push is also written to the recipient's notification list (the `Notification` table), in the same save as the change, whether or not the account has a device or the category turned on. The app shows it at `/notifications` with an unread count on the bell, and MCP reads it with `list_notifications` and `mark_notifications_read`. Recipients are fixed when the entry is written. Support-ticket entries show only while the account is active staff. Entries are deleted after 90 days by the daily `SweepNotifications` job, and with the account.
+
+Kinds with a `GroupedTemplate` in the catalog (expenses added or changed, settlements, guests joining) are grouped. Their push waits two minutes (`PushNotificationQueue.GroupingDelay`). When it is delivered, only the latest queued one for that account, kind and group is sent, and it counts the unread entries from the last day ("3 expenses were added to Home."). It uses one Android tag, web notification tag and APNs collapse id per kind and group, so it replaces the previous alert instead of stacking. Nothing is sent if they were all read in the meantime. Payment requests, bank issues, support tickets and repeating-expense alerts are not grouped and are sent at once. An expense alert for one expense carries `expenseId` and opens that expense.
 
 ## Extend to iOS and other notification events
 

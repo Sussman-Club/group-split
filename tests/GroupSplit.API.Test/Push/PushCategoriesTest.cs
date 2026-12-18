@@ -149,8 +149,13 @@ public sealed class PushCategoriesTest(ApiTestFixture fixture) : ApiUnitTest(fix
             new RecordRepaymentRequest { FromUserId = recipient.Id, ToUserId = actor.Id, Amount = 6 }, Ct);
         var jobs = await DbContext.Set<BackgroundJob>().Where(j => j.Type == SendPushNotification.Name).ToListAsync(Ct);
         var kinds = jobs.Select(j => System.Text.Json.JsonSerializer.Deserialize<SendPushNotification>(j.Payload)!.Kind).Order();
-        Assert.Equal(new[] { PushNotificationKind.ExpenseChanged, PushNotificationKind.Settlement,
-            PushNotificationKind.PaymentRequest }.Order(), kinds);
+        // The creation goes the same way as the rest since #567.
+        var expected = new[] { PushNotificationKind.ExpenseCreated, PushNotificationKind.ExpenseChanged,
+            PushNotificationKind.Settlement, PushNotificationKind.PaymentRequest }.Order().ToArray();
+        Assert.Equal(expected, kinds);
+        // And each is in the recipient's list as well, saved with it.
+        var listed = await DbContext.Set<Notification>().Where(n => n.UserId == recipient.Id).Select(n => n.Kind).ToListAsync(Ct);
+        Assert.Equal(expected, listed.Order());
     }
 
     [Fact]

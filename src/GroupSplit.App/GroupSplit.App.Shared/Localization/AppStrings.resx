@@ -6105,6 +6105,69 @@
   <data name="No charge came from {0}&#x27;s bank around {1}." xml:space="preserve">
     <value>No charge came from {0}&#x27;s bank around {1}.</value>
   </data>
+  <data name="Notifications, {0} unread" xml:space="preserve">
+    <value>Notifications, {0} unread</value>
+  </data>
+  <data name="Notifications - Group Split" xml:space="preserve">
+    <value>Notifications - Group Split</value>
+  </data>
+  <data name="What happened in your groups, whether or not your phone showed it. Kept for 90 days." xml:space="preserve">
+    <value>What happened in your groups, whether or not your phone showed it. Kept for 90 days.</value>
+  </data>
+  <data name="Mark all as read" xml:space="preserve">
+    <value>Mark all as read</value>
+  </data>
+  <data name="Couldn&#x27;t load your notifications." xml:space="preserve">
+    <value>Couldn't load your notifications.</value>
+  </data>
+  <data name="Nothing yet" xml:space="preserve">
+    <value>Nothing yet</value>
+  </data>
+  <data name="When someone adds an expense, settles up or asks you to pay, it shows here." xml:space="preserve">
+    <value>When someone adds an expense, settles up or asks you to pay, it shows here.</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>Unread</value>
+  </data>
+  <data name="An expense was added to {0}." xml:space="preserve">
+    <value>An expense was added to {0}.</value>
+  </data>
+  <data name="An expense was changed in {0}." xml:space="preserve">
+    <value>An expense was changed in {0}.</value>
+  </data>
+  <data name="A settlement was recorded in {0}." xml:space="preserve">
+    <value>A settlement was recorded in {0}.</value>
+  </data>
+  <data name="You have a payment request in {0}." xml:space="preserve">
+    <value>You have a payment request in {0}.</value>
+  </data>
+  <data name="A guest joined {0}." xml:space="preserve">
+    <value>A guest joined {0}.</value>
+  </data>
+  <data name="A linked bank needs your attention." xml:space="preserve">
+    <value>A linked bank needs your attention.</value>
+  </data>
+  <data name="A new support ticket is ready to review." xml:space="preserve">
+    <value>A new support ticket is ready to review.</value>
+  </data>
+  <data name="A customer replied to a support ticket." xml:space="preserve">
+    <value>A customer replied to a support ticket.</value>
+  </data>
+  <data name="A repeating expense in {0} has no matching charge in your bank." xml:space="preserve">
+    <value>A repeating expense in {0} has no matching charge in your bank.</value>
+  </data>
+  <data name="{1} expenses were added to {0}." xml:space="preserve">
+    <value>{1} expenses were added to {0}.</value>
+  </data>
+  <data name="{1} expenses were changed in {0}." xml:space="preserve">
+    <value>{1} expenses were changed in {0}.</value>
+  </data>
+  <data name="{1} settlements were recorded in {0}." xml:space="preserve">
+    <value>{1} settlements were recorded in {0}.</value>
+  </data>
+  <data name="{1} guests joined {0}." xml:space="preserve">
+    <value>{1} guests joined {0}.</value>
+  </data>
   <data name="For couples and housemates" xml:space="preserve">
     <value>For couples and housemates</value>
   </data>
