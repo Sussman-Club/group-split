@@ -136,6 +136,16 @@
                             @(details.EnteredByUserId == Me ? Loc["Entered by you"] : Loc["Entered by {0}", details.EnteredByUserName])
                         </p>
                     }
+                    @if (details.BankCheck == OccurrenceBankCheck.NotSeen)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" data-testid="occurrence-not-seen">
+                            @Loc["Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group's Repeating expenses."]
+                        </MudAlert>
+                    }
+                    else if (details.BankCheck == OccurrenceBankCheck.Confirmed)
+                    {
+                        <p class="gs-muted" style="margin: 0; font-size: .875rem" data-testid="occurrence-matched">@Loc["Matched with the bank"]</p>
+                    }
                 }
                 else
                 {

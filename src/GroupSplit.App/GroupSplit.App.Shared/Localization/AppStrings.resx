@@ -5997,6 +5997,78 @@
   <data name="Entered by you" xml:space="preserve">
     <value>Entered by you</value>
   </data>
+  <data name="Could not load the repeating expenses." xml:space="preserve">
+    <value>Could not load the repeating expenses.</value>
+  </data>
+  <data name="Could not save the repeating expense." xml:space="preserve">
+    <value>Could not save the repeating expense.</value>
+  </data>
+  <data name="Stopped. The expenses it already added stay." xml:space="preserve">
+    <value>Stopped. The expenses it already added stay.</value>
+  </data>
+  <data name="Could not stop the repeating expense." xml:space="preserve">
+    <value>Could not stop the repeating expense.</value>
+  </data>
+  <data name="That repeating expense no longer exists." xml:space="preserve">
+    <value>That repeating expense no longer exists.</value>
+  </data>
+  <data name="Every week" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="Every month" xml:space="preserve">
+    <value>Every month</value>
+  </data>
+  <data name="Every year" xml:space="preserve">
+    <value>Every year</value>
+  </data>
+  <data name="Repeats" xml:space="preserve">
+    <value>Repeats</value>
+  </data>
+  <data name="Expenses it already added stay as they are." xml:space="preserve">
+    <value>Expenses it already added stay as they are.</value>
+  </data>
+  <data name="Repeating expenses" xml:space="preserve">
+    <value>Repeating expenses</value>
+  </data>
+  <data name="Rent, bills and subscriptions" xml:space="preserve">
+    <value>Rent, bills and subscriptions</value>
+  </data>
+  <data name="Nothing repeats yet" xml:space="preserve">
+    <value>Nothing repeats yet</value>
+  </data>
+  <data name="Paused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="Change {0}" xml:space="preserve">
+    <value>Change {0}</value>
+  </data>
+  <data name="Resume {0}" xml:space="preserve">
+    <value>Resume {0}</value>
+  </data>
+  <data name="Pause {0}" xml:space="preserve">
+    <value>Pause {0}</value>
+  </data>
+  <data name="Stop {0}" xml:space="preserve">
+    <value>Stop {0}</value>
+  </data>
+  <data name="Next on {0}" xml:space="preserve">
+    <value>Next on {0}</value>
+  </data>
+  <data name="The one on {0} could not be added: {1}" xml:space="preserve">
+    <value>The one on {0} could not be added: {1}</value>
+  </data>
+  <data name="Change a repeating expense" xml:space="preserve">
+    <value>Change a repeating expense</value>
+  </data>
+  <data name="Stop repeating" xml:space="preserve">
+    <value>Stop repeating</value>
+  </data>
+  <data name="Stop &#x27;{0}&#x27; for good? The expenses it already added stay." xml:space="preserve">
+    <value>Stop '{0}' for good? The expenses it already added stay.</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
   <data name="That receipt is no longer here" xml:space="preserve">
     <value>That receipt is no longer here</value>
   </data>
@@ -6020,5 +6092,59 @@
   </data>
   <data name="Nothing usable could be read from it. Enter the details yourself." xml:space="preserve">
     <value>Nothing usable could be read from it. Enter the details yourself.</value>
+  </data>
+  <data name="Paused: no charge seen for two months" xml:space="preserve">
+    <value>Paused: no charge seen for two months</value>
+  </data>
+  <data name="Matched with the bank" xml:space="preserve">
+    <value>Matched with the bank</value>
+  </data>
+  <data name="Price changed from {0} to {1}" xml:space="preserve">
+    <value>Price changed from {0} to {1}</value>
+  </data>
+  <data name="No charge in your bank matched the one on {0} ({1})." xml:space="preserve">
+    <value>No charge in your bank matched the one on {0} ({1}).</value>
+  </data>
+  <data name="No charge in {0}&#x27;s bank matched the one on {1} ({2})." xml:space="preserve">
+    <value>No charge in {0}&#x27;s bank matched the one on {1} ({2}).</value>
+  </data>
+  <data name="Keep it" xml:space="preserve">
+    <value>Keep it</value>
+  </data>
+  <data name="Delete the expense" xml:space="preserve">
+    <value>Delete the expense</value>
+  </data>
+  <data name="Pause it" xml:space="preserve">
+    <value>Pause it</value>
+  </data>
+  <data name="Delete the &#x27;{0}&#x27; expense of {1}? It keeps repeating." xml:space="preserve">
+    <value>Delete the &#x27;{0}&#x27; expense of {1}? It keeps repeating.</value>
+  </data>
+  <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
+    <value>Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses.</value>
+  </data>
+  <data name="Rent, bills and subscriptions. The ones your bank charges every month or every year are found and filed on their own; add any other here." xml:space="preserve">
+    <value>Rent, bills and subscriptions. The ones your bank charges every month or every year are found and filed on their own; add any other here.</value>
+  </data>
+  <data name="Found in the bank" xml:space="preserve">
+    <value>Found in the bank</value>
+  </data>
+  <data name="Filed when the bank charges it, next around {0}" xml:space="preserve">
+    <value>Filed when the bank charges it, next around {0}</value>
+  </data>
+  <data name="Add a repeating expense" xml:space="preserve">
+    <value>Add a repeating expense</value>
+  </data>
+  <data name="New repeating expense" xml:space="preserve">
+    <value>New repeating expense</value>
+  </data>
+  <data name="First one on" xml:space="preserve">
+    <value>First one on</value>
+  </data>
+  <data name="No charge came from your bank around {0}." xml:space="preserve">
+    <value>No charge came from your bank around {0}.</value>
+  </data>
+  <data name="No charge came from {0}&#x27;s bank around {1}." xml:space="preserve">
+    <value>No charge came from {0}&#x27;s bank around {1}.</value>
   </data>
 </root>

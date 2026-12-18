@@ -338,6 +338,13 @@ public sealed class InboxService(
         expense.MerchantId = row.MerchantId;
         row.Status = BankTransactionStatus.Filed;
 
+        // An occurrence of a repeating expense now has its charge, which is what its list
+        // shows and what stops it being reported as not seen in the bank.
+        if (expense.RecurringExpenseId is not null)
+        {
+            expense.BankCheck = OccurrenceBankCheck.Confirmed;
+        }
+
         await dbContext.SaveChangesAsync(ct);
 
         return expense;

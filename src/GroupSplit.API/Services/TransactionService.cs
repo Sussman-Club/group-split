@@ -73,6 +73,14 @@ public interface ITransactionService
         CancellationToken ct = default);
 
     /// <summary>
+    /// <see cref="Create(CreateTransactionRequest, TransactionSource, CancellationToken)"/> for
+    /// an occurrence of a repeating expense: source <see cref="TransactionSource.Schedule"/>,
+    /// and pointing back at the repeating expense, in the same save.
+    /// </summary>
+    ValueTask<Expense> CreateOccurrence(CreateTransactionRequest request, Guid recurringExpenseId,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// What <paramref name="request"/> would be divided into if it were saved, without
     /// saving it.
     /// </summary>
@@ -331,8 +339,16 @@ public class TransactionService(
     public ValueTask<Expense> Create(CreateTransactionRequest request, CancellationToken ct = default) =>
         Create(request, TransactionSource.Manual, ct);
 
-    public async ValueTask<Expense> Create(CreateTransactionRequest request, TransactionSource source,
-        CancellationToken ct = default)
+    public ValueTask<Expense> Create(CreateTransactionRequest request, TransactionSource source,
+        CancellationToken ct = default) =>
+        Create(request, source, recurringExpenseId: null, ct);
+
+    public ValueTask<Expense> CreateOccurrence(CreateTransactionRequest request, Guid recurringExpenseId,
+        CancellationToken ct = default) =>
+        Create(request, TransactionSource.Schedule, recurringExpenseId, ct);
+
+    private async ValueTask<Expense> Create(CreateTransactionRequest request, TransactionSource source,
+        Guid? recurringExpenseId, CancellationToken ct)
     {
         var currentUser = userContext.User;
         var paidByUserId = request.PaidByUserId ?? currentUser.Id;
@@ -371,7 +387,8 @@ public class TransactionService(
             // The caller, who need not be the payer: PaidByUserId above can name anybody in
             // the group.
             EnteredById = currentUser.Id,
-            Source = entryChannel.SourceFor(source)
+            Source = entryChannel.SourceFor(source),
+            RecurringExpenseId = recurringExpenseId
         };
 
         if (request.Receipt is { } receipt)
@@ -748,7 +765,9 @@ public class TransactionService(
             MerchantLogoUrl = transaction.Merchant?.LogoUrl,
             Splits = splits,
             SplitRuleVersionId = transaction.SplitRuleVersionId,
-            CoversThrough = transfer?.CoversThrough
+            CoversThrough = transfer?.CoversThrough,
+            RecurringExpenseId = expense?.RecurringExpenseId,
+            BankCheck = expense?.BankCheck ?? OccurrenceBankCheck.None
         };
     }
 

@@ -365,6 +365,24 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<RecurringExpense>(entity =>
+        {
+            entity.Property(recurring => recurring.Template).IsRequired();
+            entity.Property(recurring => recurring.Frequency).HasConversion<string>().HasMaxLength(16).IsRequired();
+            entity.Property(recurring => recurring.NextOn).IsConcurrencyToken();
+            entity.Property(recurring => recurring.Problem).HasMaxLength(512);
+            entity.HasOne(recurring => recurring.Group).WithMany().HasForeignKey(recurring => recurring.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(recurring => recurring.EnteredBy).WithMany().HasForeignKey(recurring => recurring.EnteredById)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The job's question: which are due, among those still running.
+            entity.HasIndex(recurring => new { recurring.StoppedAt, recurring.PausedAt, recurring.NextOn });
+            entity.Property(recurring => recurring.AmountVaries).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.PausedForNoCharge).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.NameDrifts).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.PreviousAmount).HasPrecision(18, 2);
+        });
+
         modelBuilder.Entity<Group>(entity =>
         {
             entity.Property(group => group.Name).HasMaxLength(64).IsRequired();
@@ -672,6 +690,21 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(expense => expense.CategoryId);
+
+            // Set null, not cascade: the expenses a repeating expense created are the group's
+            // history whatever happens to the schedule.
+            entity.HasOne(expense => expense.RecurringExpense)
+                .WithMany()
+                .HasForeignKey(expense => expense.RecurringExpenseId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(expense => expense.RecurringExpenseId);
+
+            // By name, like the source. Existing rows read None, which is what they are.
+            entity.Property(expense => expense.BankCheck)
+                .HasConversion<string>()
+                .HasMaxLength(16)
+                .HasDefaultValue(OccurrenceBankCheck.None);
         });
 
         modelBuilder.Entity<Transfer>();

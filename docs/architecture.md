@@ -308,6 +308,7 @@ Everything on it today runs in the API:
 | `SweepPendingBankLinks` | Every five minutes | Finds bank links interrupted before they were stored |
 | `CompletePendingBankLink`, `AbandonPendingBankLink` | The pending-link sweep | Finishes such a link, or gives it up |
 | `SweepPendingLoginDeletions` | Every five minutes | Retries deleting the Keycloak login of an account already deleted here |
+| `CreateDueRecurringExpenses` | Daily at 02:07 UTC, after the midnight sweep | Creates each repeating expense's occurrences whose day has come, links waiting bank rows to them, finds series in waiting bank rows and files the charges of the ones found there (a charge of several months at once moves the series on by that many), marks the occurrences whose charge never came, and tells the payer when the expected charge of one found in the bank did not come, pausing it after two in a row. Saving a repeating expense creates a day that has already come at once |
 
 Each job carries an id and nothing else, and its handler reads the row afresh. A job that
 runs late, twice, or after somebody else finished the work is then a no-op, and the sweeps

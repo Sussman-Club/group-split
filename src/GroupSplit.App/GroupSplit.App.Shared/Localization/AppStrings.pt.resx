@@ -5997,6 +5997,78 @@
   <data name="Entered by you" xml:space="preserve">
     <value>Registrado por você</value>
   </data>
+  <data name="Could not load the repeating expenses." xml:space="preserve">
+    <value>Não foi possível carregar as despesas recorrentes.</value>
+  </data>
+  <data name="Could not save the repeating expense." xml:space="preserve">
+    <value>Não foi possível salvar a despesa recorrente.</value>
+  </data>
+  <data name="Stopped. The expenses it already added stay." xml:space="preserve">
+    <value>Interrompida. As despesas que já adicionou continuam.</value>
+  </data>
+  <data name="Could not stop the repeating expense." xml:space="preserve">
+    <value>Não foi possível interromper a despesa recorrente.</value>
+  </data>
+  <data name="That repeating expense no longer exists." xml:space="preserve">
+    <value>Essa despesa recorrente não existe mais.</value>
+  </data>
+  <data name="Every week" xml:space="preserve">
+    <value>Toda semana</value>
+  </data>
+  <data name="Every month" xml:space="preserve">
+    <value>Todo mês</value>
+  </data>
+  <data name="Every year" xml:space="preserve">
+    <value>Todo ano</value>
+  </data>
+  <data name="Repeats" xml:space="preserve">
+    <value>Repete</value>
+  </data>
+  <data name="Expenses it already added stay as they are." xml:space="preserve">
+    <value>As despesas que já adicionou continuam como estão.</value>
+  </data>
+  <data name="Repeating expenses" xml:space="preserve">
+    <value>Despesas recorrentes</value>
+  </data>
+  <data name="Rent, bills and subscriptions" xml:space="preserve">
+    <value>Aluguel, contas e assinaturas</value>
+  </data>
+  <data name="Nothing repeats yet" xml:space="preserve">
+    <value>Nada se repete ainda</value>
+  </data>
+  <data name="Paused" xml:space="preserve">
+    <value>Pausada</value>
+  </data>
+  <data name="Change {0}" xml:space="preserve">
+    <value>Alterar {0}</value>
+  </data>
+  <data name="Resume {0}" xml:space="preserve">
+    <value>Retomar {0}</value>
+  </data>
+  <data name="Pause {0}" xml:space="preserve">
+    <value>Pausar {0}</value>
+  </data>
+  <data name="Stop {0}" xml:space="preserve">
+    <value>Interromper {0}</value>
+  </data>
+  <data name="Next on {0}" xml:space="preserve">
+    <value>Próxima em {0}</value>
+  </data>
+  <data name="The one on {0} could not be added: {1}" xml:space="preserve">
+    <value>Não foi possível adicionar a de {0}: {1}</value>
+  </data>
+  <data name="Change a repeating expense" xml:space="preserve">
+    <value>Alterar uma despesa recorrente</value>
+  </data>
+  <data name="Stop repeating" xml:space="preserve">
+    <value>Parar de repetir</value>
+  </data>
+  <data name="Stop &#x27;{0}&#x27; for good? The expenses it already added stay." xml:space="preserve">
+    <value>Interromper '{0}' de vez? As despesas que já adicionou continuam.</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Interromper</value>
+  </data>
   <data name="That receipt is no longer here" xml:space="preserve">
     <value>Esse recibo não está mais aqui</value>
   </data>
@@ -6020,5 +6092,59 @@
   </data>
   <data name="Nothing usable could be read from it. Enter the details yourself." xml:space="preserve">
     <value>Não foi possível ler nada útil. Digite os dados você mesmo.</value>
+  </data>
+  <data name="Paused: no charge seen for two months" xml:space="preserve">
+    <value>Em pausa: sem cobrança há dois meses</value>
+  </data>
+  <data name="Matched with the bank" xml:space="preserve">
+    <value>Corresponde ao banco</value>
+  </data>
+  <data name="Price changed from {0} to {1}" xml:space="preserve">
+    <value>O preço mudou de {0} para {1}</value>
+  </data>
+  <data name="No charge in your bank matched the one on {0} ({1})." xml:space="preserve">
+    <value>Nenhuma cobrança no seu banco correspondeu à de {0} ({1}).</value>
+  </data>
+  <data name="No charge in {0}&#x27;s bank matched the one on {1} ({2})." xml:space="preserve">
+    <value>Nenhuma cobrança no banco de {0} correspondeu à de {1} ({2}).</value>
+  </data>
+  <data name="Keep it" xml:space="preserve">
+    <value>Manter</value>
+  </data>
+  <data name="Delete the expense" xml:space="preserve">
+    <value>Eliminar a despesa</value>
+  </data>
+  <data name="Pause it" xml:space="preserve">
+    <value>Pausar</value>
+  </data>
+  <data name="Delete the &#x27;{0}&#x27; expense of {1}? It keeps repeating." xml:space="preserve">
+    <value>Eliminar a despesa &#x27;{0}&#x27; de {1}? Continua a repetir-se.</value>
+  </data>
+  <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
+    <value>Não aparece no banco: nenhuma cobrança correspondeu a esta despesa recorrente em sete dias. Mantenha-a, elimine-a ou pause a repetição em Despesas recorrentes do grupo.</value>
+  </data>
+  <data name="Rent, bills and subscriptions. The ones your bank charges every month or every year are found and filed on their own; add any other here." xml:space="preserve">
+    <value>Aluguel, contas e assinaturas. As que o seu banco cobra todo mês ou todo ano são encontradas e registradas sozinhas; adicione aqui qualquer outra.</value>
+  </data>
+  <data name="Found in the bank" xml:space="preserve">
+    <value>Encontrada no banco</value>
+  </data>
+  <data name="Filed when the bank charges it, next around {0}" xml:space="preserve">
+    <value>Registrada quando o banco cobra; a próxima, por volta de {0}</value>
+  </data>
+  <data name="Add a repeating expense" xml:space="preserve">
+    <value>Adicionar uma despesa recorrente</value>
+  </data>
+  <data name="New repeating expense" xml:space="preserve">
+    <value>Nova despesa recorrente</value>
+  </data>
+  <data name="First one on" xml:space="preserve">
+    <value>A primeira em</value>
+  </data>
+  <data name="No charge came from your bank around {0}." xml:space="preserve">
+    <value>Nenhuma cobrança chegou do seu banco por volta de {0}.</value>
+  </data>
+  <data name="No charge came from {0}&#x27;s bank around {1}." xml:space="preserve">
+    <value>Nenhuma cobrança chegou do banco de {0} por volta de {1}.</value>
   </data>
 </root>
