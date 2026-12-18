@@ -219,8 +219,8 @@ jobs:
     # A backstop only. The suite bounds its own waits (see AppHostFixture), so a stall
     # should fail with the resource states rather than run out the clock; this is here
     # so that a hang somewhere those timeouts do not reach cannot hold a runner for the
-    # six-hour default. Locally the whole run takes about 40 seconds once images are
-    # cached, so the budget is almost entirely image pulls on a cold runner.
+    # six-hour default. On a runner the test step takes five to six minutes, so the rest
+    # of the budget is room for image pulls on a cold runner.
     timeout-minutes: 25
 
     steps:

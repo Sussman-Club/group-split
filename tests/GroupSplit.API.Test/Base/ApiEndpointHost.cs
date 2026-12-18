@@ -11,6 +11,7 @@ using GroupSplit.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -187,6 +188,16 @@ internal sealed class ApiEndpointHost : IAsyncDisposable
 
         app.MapGet(ThrowingRoute, () => { throw new InvalidOperationException(ThrowingMessage); })
             .RequireAuthorization();
+
+        // Route groups build their endpoints again each time they are read, and two readers
+        // ask: the authorization policy cache when the host starts and the route matcher on the
+        // first request. Each build compiles every request delegate (about 0.4 s), and most
+        // endpoint tests start a host of their own, so one composite in front of the groups --
+        // which keeps what it built -- halves what each of those tests pays to start.
+        var routes = (IEndpointRouteBuilder)app;
+        var builtOnce = new CompositeEndpointDataSource(routes.DataSources.ToList());
+        routes.DataSources.Clear();
+        routes.DataSources.Add(builtOnce);
 
         await using (var scope = app.Services.CreateAsyncScope())
         {
