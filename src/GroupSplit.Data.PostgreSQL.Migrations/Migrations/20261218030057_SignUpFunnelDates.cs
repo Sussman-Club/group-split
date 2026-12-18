@@ -32,7 +32,7 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
             migrationBuilder.Sql("""
                 UPDATE "User" AS u SET "CreatedAt" = COALESCE(
                     LEAST(
-                        (SELECT MIN(m."JoinedAt") FROM "GroupUser" AS m WHERE m."UserId" = u."Id"),
+                        (SELECT MIN(m."JoinedAt") FROM "GroupUser" AS m WHERE m."UsersId" = u."Id"),
                         (SELECT MIN(g."AddedAt") FROM "GroupGuest" AS g WHERE g."ParticipantUserId" = u."Id")),
                     TIMESTAMPTZ '2026-12-18 00:00:00+00');
                 """);
