@@ -140,7 +140,7 @@ public sealed class RealmDefinitionTests
 
         foreach (var provider in Providers())
         {
-            Assert.Equal("first broker login, sign-up ${SELF_REGISTRATION_ENABLED}",
+            Assert.Equal("first broker login sign-up ${SELF_REGISTRATION_ENABLED}",
                 provider["firstBrokerLoginFlowAlias"]!.GetValue<string>());
             var flow = KeycloakRealmDefinition.Flow(definition, KeycloakRealmDefinition.FirstBrokerLoginFlows(provider)[1])!;
 
@@ -180,6 +180,22 @@ public sealed class RealmDefinitionTests
             var description = flow!["description"]?.GetValue<string>() ?? "";
             Assert.True(description.Length <= 255, $"{flow["alias"]} has a {description.Length}-character description.");
         }
+    }
+
+    /// <summary>
+    /// Keycloak's admin API refuses a comma in a flow alias, while its realm import takes one.
+    /// CI always imports a fresh realm, so a comma passed there and only failed where the
+    /// worker creates the flow on a realm that already exists: every local run after #624,
+    /// and the next deploy.
+    /// </summary>
+    [Fact]
+    public void Flow_aliases_use_only_characters_the_admin_api_accepts()
+    {
+        var aliases = KeycloakRealmDefinition.Load()["authenticationFlows"]!.AsArray()
+            .Select(flow => flow!["alias"]!.GetValue<string>())
+            .Concat(Providers().SelectMany(KeycloakRealmDefinition.FirstBrokerLoginFlows));
+
+        Assert.All(aliases, alias => Assert.Matches("^[A-Za-z0-9 -]+$", alias));
     }
 
     /// <summary>

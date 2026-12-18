@@ -200,7 +200,7 @@ public class GoogleFirstSignInTest(AppHostFixture appHost) : WebPageTest(appHost
     {
         var path = $"admin/realms/{Realm}/identity-provider/instances/{_standIn}";
         var provider = JsonNode.Parse((await Admin.GetAsync(path, Ct)).GetRawText())!.AsObject();
-        provider["firstBrokerLoginFlowAlias"] = "first broker login, sign-up true";
+        provider["firstBrokerLoginFlowAlias"] = "first broker login sign-up true";
 
         await Admin.SendAsync(HttpMethod.Put, path, provider, Ct);
     }
