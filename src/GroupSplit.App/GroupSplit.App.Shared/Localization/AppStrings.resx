@@ -6243,4 +6243,64 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>Could not copy it. Select the address and copy it by hand.</value>
   </data>
+  <data name="Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="New tag" xml:space="preserve">
+    <value>New tag</value>
+  </data>
+  <data name="Could not load the tags." xml:space="preserve">
+    <value>Could not load the tags.</value>
+  </data>
+  <data name="Could not save the tag." xml:space="preserve">
+    <value>Could not save the tag.</value>
+  </data>
+  <data name="Could not delete the tag." xml:space="preserve">
+    <value>Could not delete the tag.</value>
+  </data>
+  <data name="Tags label expenses across categories, such as a trip, a wedding or tax deductible. They never change how an expense is split." xml:space="preserve">
+    <value>Tags label expenses across categories, such as a trip, a wedding or tax deductible. They never change how an expense is split.</value>
+  </data>
+  <data name="No tags yet" xml:space="preserve">
+    <value>No tags yet</value>
+  </data>
+  <data name="Add one for a trip or an event, then pick it when you record an expense." xml:space="preserve">
+    <value>Add one for a trip or an event, then pick it when you record an expense.</value>
+  </data>
+  <data name="Tag name" xml:space="preserve">
+    <value>Tag name</value>
+  </data>
+  <data name="Rename {0}" xml:space="preserve">
+    <value>Rename {0}</value>
+  </data>
+  <data name="1 expense" xml:space="preserve">
+    <value>1 expense</value>
+  </data>
+  <data name="Delete the tag &#x27;{0}&#x27;? It comes off the expenses that carry it. They keep their category and their split." xml:space="preserve">
+    <value>Delete the tag '{0}'? It comes off the expenses that carry it. They keep their category and their split.</value>
+  </data>
+  <data name="Delete tag" xml:space="preserve">
+    <value>Delete tag</value>
+  </data>
+  <data name="{0} picked" xml:space="preserve">
+    <value>{0} picked</value>
+  </data>
+  <data name="No tags" xml:space="preserve">
+    <value>No tags</value>
+  </data>
+  <data name="Any tag" xml:space="preserve">
+    <value>Any tag</value>
+  </data>
+  <data name="Tagged {0}" xml:space="preserve">
+    <value>Tagged {0}</value>
+  </data>
+  <data name="selected tag" xml:space="preserve">
+    <value>selected tag</value>
+  </data>
+  <data name="That tag no longer exists." xml:space="preserve">
+    <value>That tag no longer exists.</value>
+  </data>
+  <data name="This group already has a tag with that name." xml:space="preserve">
+    <value>This group already has a tag with that name.</value>
+  </data>
 </root>

@@ -1629,6 +1629,27 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.Tag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId");
+
+                    b.ToTable("Tag");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.Transaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1834,6 +1855,21 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("DataProtectionKeys");
+                });
+
+            modelBuilder.Entity("TagTransaction", b =>
+                {
+                    b.Property<Guid>("TagsId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TransactionsId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TagsId", "TransactionsId");
+
+                    b.HasIndex("TransactionsId");
+
+                    b.ToTable("TransactionTag", (string)null);
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.ItemizedSplitRuleVersion", b =>
@@ -2432,6 +2468,17 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.Tag", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.Group", "Group")
+                        .WithMany("Tags")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.Transaction", b =>
                 {
                     b.HasOne("GroupSplit.Data.Entities.BankTransaction", "BankTransaction")
@@ -2545,6 +2592,21 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TagTransaction", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GroupSplit.Data.Entities.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.ItemizedSplitRuleVersion", b =>
                 {
                     b.HasOne("GroupSplit.Data.Entities.SplitRuleVersion", null)
@@ -2643,6 +2705,8 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Navigation("JoinLinks");
 
                     b.Navigation("SplitRules");
+
+                    b.Navigation("Tags");
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.LinkedAccount", b =>

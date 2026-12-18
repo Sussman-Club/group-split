@@ -186,4 +186,10 @@ public abstract class Transaction : Entity
     /// other way.
     /// </remarks>
     public virtual ICollection<TransactionSplit> Splits { get; } = [];
+
+    /// <summary>
+    /// The group's tags this carries. Only an expense is ever given any; see
+    /// <see cref="Tag.Transactions"/>.
+    /// </summary>
+    public virtual ICollection<Tag> Tags { get; } = [];
 }

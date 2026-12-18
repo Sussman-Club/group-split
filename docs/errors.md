@@ -75,6 +75,7 @@ routing, authentication, model binding, an unhandled exception.
 | `ACCOUNT_NOT_FOUND` | The account to delete does not exist. |
 | `TRANSACTION_NOT_FOUND` | The transaction does not exist, or is in a group the caller is not in. |
 | `CATEGORY_NOT_FOUND` | The category does not exist, or is in a group the caller is not in. |
+| `TAG_NOT_FOUND` | The tag does not exist, is in a group the caller is not in, or is not one of the expense's group's tags. |
 | `SPLIT_RULE_NOT_FOUND` | The split rule does not exist, or is in a group the caller is not in. |
 | `GROUP_INVITATION_NOT_FOUND` | No guest's link answers to that token (or no guest to that old invitation id): it was never issued, or has been claimed, replaced, stopped or turned down, or the guest was removed, or it has expired (a guest's link lasts 30 days from being issued, `GroupGuest.LinkLifetime`). Unlike `GROUP_JOIN_LINK_EXPIRED`, expiry is not told apart here. A guest's link works once, so a forwarded copy of a claimed one lands here and gets the same answer a mistyped URL does; anything else would tell whoever holds it that it used to be good. The second of two people claiming one link at the same moment gets this too, and is never let in. |
 | `GROUP_GUEST_NOT_FOUND` | A guest route named a user id that is not a current guest of the group: never one, removed, or claimed and now a member. Guest routes take the guest's user id, not the old invitation id. |
@@ -106,6 +107,7 @@ routing, authentication, model binding, an unhandled exception.
 | `GROUP_MEMBER_NOT_SETTLED` | The member or guest being removed still has a balance in the group. For a guest, a member records the repayment that squares them first. | `balance`: their net balance, negative when they owe. |
 | `ACCOUNT_NOT_SETTLED` | The account being deleted still has a balance in one or more groups. Nothing was changed. | `outstandingBalances`: an array of `{ groupId, groupName, balance }`. |
 | `CATEGORY_NAME_TAKEN` | The group already has a category with that name. | |
+| `TAG_NAME_TAKEN` | The group already has a tag with that name, compared without case. | |
 | `CATEGORY_IN_USE` | A delete was asked for on a category that still has expenses filed under it. Archive it instead (`POST /categories/{id}/archive`); see [retiring a category](split-rules-and-membership.md#retiring-a-category). | |
 | `SPLIT_RULE_NAME_TAKEN` | The group already has a split rule with that name. | |
 | `SPLIT_RULE_IN_USE` | The split rule cannot be deleted. Either a category still defaults to it (point the category elsewhere first), or an expense was divided by one of its versions, which makes it part of that expense's history and undeletable for good. | |

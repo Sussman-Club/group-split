@@ -389,6 +389,11 @@ public class TransactionService(
             RecurringExpenseId = recurringExpenseId
         };
 
+        foreach (var tag in await TagService.ForExpense(dbContext, group.Id, request.TagIds ?? [], ct))
+        {
+            expense.Tags.Add(tag);
+        }
+
         if (request.Receipt is { } receipt)
         {
             expense.Receipt = await receipts.PrepareDraft(expense, receipt, ct);
@@ -709,6 +714,7 @@ public class TransactionService(
             .Include(t => t.Group)
             .Include(t => (t as Expense)!.Category)
             .Include(t => t.Merchant)
+            .Include(t => t.Tags)
             .Include(t => t.Splits)
             .ThenInclude(split => split.User)
             .FirstOrDefaultAsync(ct);
@@ -758,6 +764,7 @@ public class TransactionService(
             Source = transaction.Source,
             CategoryId = expense?.CategoryId,
             Category = expense?.Category?.Name,
+            Tags = [.. transaction.Tags.OrderBy(tag => tag.Name, StringComparer.CurrentCultureIgnoreCase).Select(tag => new TagResponse(tag.Id, tag.Name))],
             MerchantId = transaction.MerchantId,
             MerchantName = transaction.Merchant?.Name,
             MerchantLogoUrl = transaction.Merchant?.LogoUrl,
@@ -774,6 +781,7 @@ public class TransactionService(
         var transaction = await ScopedTransaction(id)
             .Include(t => t.User)
             .Include(t => t.Splits)
+            .Include(t => t.Tags)
             .FirstOrDefaultAsync(ct);
 
         if (transaction is null)
@@ -793,6 +801,7 @@ public class TransactionService(
             GroupId = transaction.GroupId,
             CategoryId = expense?.CategoryId,
             MerchantId = transaction.MerchantId,
+            TagIds = expense is null ? null : [.. transaction.Tags.Select(tag => tag.Id)],
             CoversThrough = (transaction as Transfer)?.CoversThrough,
             Splits = transaction.IsPersonal
                 ? null
@@ -1013,6 +1022,7 @@ public class TransactionService(
         expense.Category = category;
         expense.CategoryId = category?.Id;
         expense.MerchantId = await MerchantFor(request.MerchantId, ct);
+        await Retag(expense, group.Id, request.TagIds, groupMoved, ct);
 
         // Both halves together, and only where the answer actually moved. EF fixes the
         // navigation up from the tracker as the expense is read, so assigning null to it
@@ -1109,6 +1119,38 @@ public class TransactionService(
             ? await dbContext.Set<SplitRuleVersion>().OfType<ItemizedSplitRuleVersion>()
                 .AnyAsync(candidate => candidate.Id == version, ct)
             : await splitter.DividesByItsBill(expense, ct);
+
+    /// <summary>
+    /// Puts the tags the edit names on the expense (#565). Silence keeps the ones it has,
+    /// unless it moved group: a group's tags are its own, so they stay behind.
+    /// </summary>
+    /// <remarks>
+    /// A PATCH carries the stored tags into every edit that says nothing about them, so the
+    /// expense's own tags arriving unchanged are read as silence too. Otherwise moving an
+    /// expense would be refused for naming its old group's tags.
+    /// </remarks>
+    private async Task Retag(Expense expense, Guid groupId, IReadOnlyList<Guid>? tagIds, bool groupMoved,
+        CancellationToken ct)
+    {
+        await dbContext.Entry(expense).Collection(e => e.Tags).LoadAsync(ct);
+
+        if (tagIds is not null && tagIds.ToHashSet().SetEquals(expense.Tags.Select(tag => tag.Id)))
+        {
+            tagIds = null;
+        }
+
+        if (tagIds is null && !groupMoved)
+        {
+            return;
+        }
+
+        var tags = await TagService.ForExpense(dbContext, groupId, tagIds ?? [], ct);
+        expense.Tags.Clear();
+        foreach (var tag in tags)
+        {
+            expense.Tags.Add(tag);
+        }
+    }
 
     /// <summary>
     /// Whether the edit changes something the division was worked out from: the amount, the
