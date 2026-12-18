@@ -33,7 +33,7 @@ internal sealed class SyncBankConnectionHandler(
         }
 
         // What arrived may be the charge for a repeating expense. A failure here is not the
-        // sync's: the rows are in, and the hourly job tries again.
+        // sync's: the rows are in, and the daily job tries again.
         try
         {
             await charges.MatchForConnection(job.ConnectionId, cancellationToken);

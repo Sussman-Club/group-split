@@ -63,15 +63,16 @@ Repeating expenses (rent, bills, subscriptions) have their own tools:
 settings, under Repeating expenses; the expense dialogs do not offer to repeat. Each
 occurrence becomes an ordinary expense on its day, with
 source `Schedule`, entered by whoever last set the repeating expense up, changed
-it or resumed it. The `CreateDueRecurringExpenses` job creates them every hour
+it or resumed it. The `CreateDueRecurringExpenses` job creates them once a day, at 02:07 UTC,
 through the same code as an expense typed in. A day that is refused, because the
 payer left or the split no longer applies, is not skipped: the listing shows the
-reason in `problem`, and the day is tried again every hour until the cause is fixed,
+reason in `problem`, and the day is tried again every day, and whenever it is saved, until the cause is fixed,
 for example by changing the payer. If the person it is entered by has left, saving
 it as somebody still in the group fixes it. Changes apply to occurrences still to
-come. Days that pass while one is paused are not created.
+come. Days that pass while one is paused are not created. Adding, changing or resuming
+one whose day has already come creates that day at once, without waiting for the job.
 
-When the payer has a bank linked, the bank wins. After every sync, and every hour,
+When the payer has a bank linked, the bank wins. After every sync, and in the daily run,
 an occurrence is linked to a waiting row of the payer's bank without asking when the
 row is within seven days of the occurrence's day either way, in the same currency, from
 a merchant the series has already been charged by (or, when either side names none,
@@ -95,9 +96,9 @@ synced since, is marked not seen and the payer gets a push. In
 repetition. A charge that posts later still links and clears it. Two not seen in a
 row pause the repeating expense with `pausedForNoCharge`; resuming clears it.
 
-Series nobody set up are found in the bank. After every sync, a waiting row is the next
-charge of a monthly series when, filed, it would be the latest of at least three
-expenses in one group with the same payer and the same merchant (or, without one, the
+Series nobody set up are found in the bank. After every sync, and in the daily run, a waiting
+row is the next charge of a monthly series when, filed, it would be the latest of at least
+three expenses in one group with the same payer and the same merchant (or, without one, the
 same name ignoring case and punctuation), each 25 to 38 days after the one before, the
 latest within 40 days, the last three within 25% of each other, typically costing at
 least 1.00. Bills whose name changes are caught by category instead, among expenses

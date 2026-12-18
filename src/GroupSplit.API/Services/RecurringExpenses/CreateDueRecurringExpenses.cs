@@ -10,9 +10,13 @@ namespace GroupSplit.API.Services.RecurringExpenses;
 
 /// <summary>
 /// Create every occurrence of a repeating expense whose day has come, then check the ones
-/// already created against their payers' banks (<see cref="IRecurringCharges"/>). Runs every
-/// hour.
+/// already created against their payers' banks (<see cref="IRecurringCharges"/>). Runs once a
+/// day, at 02:07 UTC: after the midnight sweep has synced every bank, so it sees their rows.
 /// </summary>
+/// <remarks>
+/// Saving a repeating expense -- adding, changing or resuming one -- creates a day that has
+/// already come straight away (<see cref="IDueOccurrences"/>), so none waits for the next run.
+/// </remarks>
 public sealed record CreateDueRecurringExpenses : IJob;
 
 /// <remarks>
@@ -27,19 +31,18 @@ public sealed record CreateDueRecurringExpenses : IJob;
 /// <para>
 /// A day that cannot be created -- the payer has left, the rule no longer applies -- is not
 /// skipped. Its reason is kept in <see cref="RecurringExpense.Problem"/> for the group to see,
-/// and it is tried again every hour, so fixing the cause creates it, on its own day, and the
-/// ones after it. Days missed while the server was down are created the same way.
+/// and it is tried again every day, and when it is saved, so fixing the cause creates it, on
+/// its own day, and the ones after it. Days missed while the server was down are created the same way.
 /// </para>
 /// </remarks>
 internal sealed class CreateDueRecurringExpensesHandler(
     IServiceScopeFactory scopes,
+    IDueOccurrences occurrences,
     IRecurringCharges charges,
     TimeProvider clock,
     ILogger<CreateDueRecurringExpensesHandler> logger) : IJobHandler<CreateDueRecurringExpenses>
 {
-    internal static readonly JobSchedule.CronSchedule Schedule = JobSchedule.Cron("7 * * * *", TimeZoneInfo.Utc);
-
-    private const int ProblemLength = 512;
+    internal static readonly JobSchedule.CronSchedule Schedule = JobSchedule.Cron("7 2 * * *", TimeZoneInfo.Utc);
 
     public async ValueTask HandleAsync(CreateDueRecurringExpenses job, CancellationToken cancellationToken)
     {
@@ -60,7 +63,7 @@ internal sealed class CreateDueRecurringExpensesHandler(
         {
             try
             {
-                await CatchUp(id, today, cancellationToken);
+                await occurrences.CatchUp(id, cancellationToken);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -82,9 +85,30 @@ internal sealed class CreateDueRecurringExpensesHandler(
         }
     }
 
-    /// <summary>Every occurrence still owed, oldest first, until one cannot be created.</summary>
-    private async Task CatchUp(Guid id, DateOnly today, CancellationToken ct)
+}
+
+/// <summary>Creates the occurrences of one repeating expense whose day has come.</summary>
+public interface IDueOccurrences
+{
+    /// <summary>
+    /// Every occurrence still owed, oldest first, until one cannot be created; why not is kept
+    /// in <see cref="RecurringExpense.Problem"/>. Nothing for one paused, stopped or found in
+    /// the bank.
+    /// </summary>
+    Task CatchUp(Guid recurringExpenseId, CancellationToken ct = default);
+}
+
+/// <inheritdoc cref="IDueOccurrences"/>
+internal sealed class DueOccurrences(
+    IServiceScopeFactory scopes,
+    TimeProvider clock,
+    ILogger<DueOccurrences> logger) : IDueOccurrences
+{
+    private const int ProblemLength = 512;
+
+    public async Task CatchUp(Guid id, CancellationToken ct = default)
     {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         while (true)
         {
             string problem;

@@ -187,6 +187,20 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
     }
 
     [Fact]
+    public async Task The_daily_job_finds_what_a_sync_did_not()
+    {
+        var group = await AGroup();
+        await Expense(group, "Internet", 40, 9, 5);
+        await Expense(group, "Internet", 40, 10, 5);
+        var row = await Row("Internet", 40, 11, 5);
+
+        await Daily(2026, 11, 5);
+
+        await Filed(row);
+        Assert.True(Assert.Single(await Recurring.InGroup(group, Ct)).FromBank);
+    }
+
+    [Fact]
     public async Task The_payer_is_told_once_that_it_is_now_filed_from_their_bank()
     {
         var group = await AGroup();
@@ -213,7 +227,7 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         await Row("Internet", 40, 11, 5, "nov");
         await Sync();
 
-        await Hourly(2026, 12, 7);
+        await Daily(2026, 12, 7);
         Assert.Single(await FromSchedule(group));
 
         var december = await Row("Internet", 40, 12, 8, "dec");
@@ -453,8 +467,8 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         DbContext.ChangeTracker.Clear();
     }
 
-    /// <summary>The hourly job, on that day.</summary>
-    private async Task Hourly(int year, int month, int day)
+    /// <summary>The daily job, on that day.</summary>
+    private async Task Daily(int year, int month, int day)
     {
         _clock.SetUtcNow(At(year, month, day));
         using var scope = ServiceProvider.CreateScope();

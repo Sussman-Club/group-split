@@ -74,6 +74,7 @@ internal sealed class RecurringExpenseService(
     AppDbContext dbContext,
     ITransactionService transactions,
     IRecurringSeries series,
+    IDueOccurrences occurrences,
     TimeProvider clock) : IRecurringExpenseService
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -115,6 +116,7 @@ internal sealed class RecurringExpenseService(
 
         dbContext.Add(recurring);
         await dbContext.SaveChangesAsync(ct);
+        await CreateWhatIsDue(recurring, ct);
 
         return (await Describe([recurring], ct))[0];
     }
@@ -147,6 +149,7 @@ internal sealed class RecurringExpenseService(
 
         dbContext.Add(recurring);
         await dbContext.SaveChangesAsync(ct);
+        await CreateWhatIsDue(recurring, ct);
 
         return (await Describe([recurring], ct))[0];
     }
@@ -252,6 +255,7 @@ internal sealed class RecurringExpenseService(
         // Somebody has looked at it and saved it, so the price it says is the one they mean.
         recurring.PreviousAmount = null;
         await dbContext.SaveChangesAsync(ct);
+        await CreateWhatIsDue(recurring, ct);
 
         return (await Describe([recurring], ct))[0];
     }
@@ -276,6 +280,7 @@ internal sealed class RecurringExpenseService(
             recurring.Problem = null;
             recurring.PausedForNoCharge = false;
             await dbContext.SaveChangesAsync(ct);
+            await CreateWhatIsDue(recurring, ct);
         }
 
         return (await Describe([recurring], ct))[0];
@@ -377,6 +382,21 @@ internal sealed class RecurringExpenseService(
                 row.PreviousAmount,
                 row.FromBank))
             .ToList();
+    }
+
+    /// <summary>
+    /// A day that has already come is created now rather than at the job's next daily run,
+    /// the way the job would create it.
+    /// </summary>
+    private async Task CreateWhatIsDue(RecurringExpense recurring, CancellationToken ct)
+    {
+        if (recurring.FromBank || recurring.PausedAt is not null || recurring.NextOn > Today)
+        {
+            return;
+        }
+
+        await occurrences.CatchUp(recurring.Id, ct);
+        await dbContext.Entry(recurring).ReloadAsync(ct);
     }
 
     private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;

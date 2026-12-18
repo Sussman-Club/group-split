@@ -11,7 +11,7 @@ namespace GroupSplit.API.Test.RecurringExpenses;
 
 /// <summary>
 /// Expenses that repeat on a schedule (#546): each occurrence created once on its day by the
-/// hourly job, as an ordinary expense, and changes reaching only the ones still to come.
+/// daily job, as an ordinary expense, and changes reaching only the ones still to come.
 /// </summary>
 public class RecurringExpenseTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 {
@@ -159,12 +159,27 @@ public class RecurringExpenseTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.NotNull(held.Problem);
         Assert.Equal(new DateOnly(2026, 9, 10), held.NextOn);
 
+        // Saving it is enough: the day is created then, not at the next daily run.
         await Recurring.Update(rent.Id, held.Details with { PaidByUserId = Me.Id }, Ct);
-        await RunOn(2026, 9, 12);
 
         var created = Assert.Single(await Occurrences(group));
         Assert.Equal(new DateOnly(2026, 9, 10), Day(created));
         Assert.Null((await Recurring.InGroup(group, Ct)).Single().Problem);
+    }
+
+    [Fact]
+    public async Task One_added_on_its_day_is_created_when_saved()
+    {
+        var (group, _) = await GroupWithFriend();
+
+        var rent = await Recurring.Create(Rent(group, new DateOnly(2026, 9, 6)), Ct);
+
+        var created = Assert.Single(await Occurrences(group));
+        Assert.Equal(new DateOnly(2026, 9, 6), Day(created));
+        Assert.Equal(new DateOnly(2026, 10, 6), rent.NextOn);
+
+        await RunOn(2026, 9, 6);
+        Assert.Single(await Occurrences(group));
     }
 
     [Fact]

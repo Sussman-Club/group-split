@@ -11,7 +11,7 @@ public sealed class RecurringExpenseTools
         client.GetRecurringExpensesAsync(groupId, ct);
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "create_recurring_expense", ReadOnly = false, Destructive = false, Idempotent = false), Description("Set up an expense that repeats weekly, monthly or yearly from startsOn. Each occurrence becomes an ordinary expense on its day, with source Schedule. A startsOn in the past only fixes the day; nothing before today is created. Fields mean what they mean on create_expense. Confirm the amount, payer and split with the user first.")]
+    [McpServerTool(Name = "create_recurring_expense", ReadOnly = false, Destructive = false, Idempotent = false), Description("Set up an expense that repeats weekly, monthly or yearly from startsOn. Each occurrence becomes an ordinary expense on its day, with source Schedule. A startsOn in the past only fixes the day; nothing before today is created. A startsOn of today creates today's expense straight away. Fields mean what they mean on create_expense. Confirm the amount, payer and split with the user first.")]
     public static Task<RecurringExpenseResponse> CreateRecurringExpense(Recurring_expensesClient client, RecurringExpenseRequest recurring, CancellationToken ct = default) =>
         client.CreateRecurringExpenseAsync(recurring, ct);
 

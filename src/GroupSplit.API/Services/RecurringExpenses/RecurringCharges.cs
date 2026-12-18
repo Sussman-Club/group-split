@@ -39,8 +39,8 @@ public interface IRecurringCharges
     Task MatchForConnection(Guid connectionId, CancellationToken ct = default);
 
     /// <summary>
-    /// Links and files what can be for every payer with an occurrence still open or a
-    /// repeating expense found in their bank.
+    /// The same for every payer with a recent row waiting: what a sync's own run missed, or
+    /// failed at, is caught by the daily run.
     /// </summary>
     Task MatchAll(CancellationToken ct = default);
 
@@ -95,58 +95,41 @@ internal sealed class RecurringCharges(
 
         if (owner is { } payerId)
         {
-            await MatchFor(payerId, find: true, ct);
+            await MatchFor(payerId, ct);
         }
     }
 
     public async Task MatchAll(CancellationToken ct = default)
     {
-        var (from, to) = Span(Today);
+        // Nothing can be linked, filed or found without a row waiting, and none older than
+        // the oldest occurrence still looked at is wanted.
+        var since = Today.AddDays(-LookBackDays - WindowDays);
         List<Guid> payers;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var open = await Open(context, from, to)
-                .Select(expense => expense.UserId)
-                .Distinct()
-                .ToListAsync(ct);
-            var fromBank = (await Running(context).Where(recurring => recurring.FromBank)
-                    .Select(recurring => recurring.Template)
-                    .ToListAsync(ct))
-                .Select(template => Read(template).PaidByUserId)
-                .OfType<Guid>();
-            var candidates = open.Concat(fromBank).Distinct().ToList();
-            payers = await context.Set<BankConnection>()
-                .Where(connection => candidates.Contains(connection.UserId))
-                .Select(connection => connection.UserId)
+            payers = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<BankTransaction>()
+                .Where(row => row.Status == BankTransactionStatus.New && row.AutoFiledAt == null && row.Amount > 0 &&
+                              (row.AuthorizedDate ?? row.Date) >= since)
+                .Select(row => row.Account.Connection.UserId)
                 .Distinct()
                 .ToListAsync(ct);
         }
 
         foreach (var payer in payers)
         {
-            await MatchFor(payer, find: false, ct);
+            await MatchFor(payer, ct);
         }
     }
 
     /// <summary>
-    /// Every occurrence of this payer's that a waiting row is clearly the charge for, then --
-    /// with <paramref name="find"/> -- the series their waiting rows continue, then the
-    /// charges of the repeating expenses found in their bank.
+    /// Every occurrence of this payer's that a waiting row is clearly the charge for, then the
+    /// series their waiting rows continue, then the charges of the repeating expenses found in
+    /// their bank.
     /// </summary>
-    /// <param name="find">
-    /// Look for new series too. Only after a sync: it reads the payer's history for each
-    /// waiting row.
-    /// </param>
-    internal async Task MatchFor(Guid payerId, bool find, CancellationToken ct)
+    internal async Task MatchFor(Guid payerId, CancellationToken ct)
     {
         await LinkOccurrences(payerId, ct);
-
-        if (find)
-        {
-            await Find(payerId, ct);
-        }
-
+        await Find(payerId, ct);
         await FileFromBank(payerId, ct);
     }
 
@@ -475,7 +458,7 @@ internal sealed class RecurringCharges(
 
     /// <summary>
     /// Creates the expense for the charge expected on <paramref name="expected"/>, as the
-    /// hourly job creates an occurrence, then links the row to it, which gives it the bank's
+    /// daily job creates an occurrence, then links the row to it, which gives it the bank's
     /// day and amount.
     /// </summary>
     /// <remarks>

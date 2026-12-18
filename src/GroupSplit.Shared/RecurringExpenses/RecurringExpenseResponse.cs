@@ -10,7 +10,8 @@ namespace GroupSplit.Shared;
 /// </param>
 /// <param name="Problem">
 /// Why the occurrence on <paramref name="NextOn"/> could not be created, or null. It is tried
-/// again every hour until it can be, so fixing the cause creates it on its own day.
+/// again every day, and when it is saved, until it can be, so fixing the cause creates it on its
+/// own day.
 /// </param>
 /// <param name="PausedForNoCharge">
 /// Paused by the app because two occurrences in a row were not seen in the payer's bank.
