@@ -292,9 +292,9 @@ public sealed class RealmSettingsReconcilerTests
         Assert.Equal(writes, admin.Writes.Count);
     }
 
-    private const string BrokerFlow = "first broker login, sign-up false";
+    private const string BrokerFlow = "first broker login sign-up false";
 
-    private const string PasswordFlow = "first broker login, sign-up true";
+    private const string PasswordFlow = "first broker login sign-up true";
 
     /// <summary>The flow a realm imported before #358 named, nested profile form and all.</summary>
     private const string OldBrokerFlow = "link only first broker login";
