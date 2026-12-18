@@ -32,9 +32,9 @@ public sealed class KeycloakAdmin(HttpClient client, string username, string pas
     public const string AccountPassword = "GroupSplit123!";
 
     /// <summary>
-    /// Shortens the access token so that waiting out an expiry is a test rather than a
-    /// coffee break. Sixty seconds is Keycloak's floor for this in practice, and it is
-    /// under the one-minute refresh skew, so every call refreshes -- which is the point.
+    /// Shortens the access token to the web app's one-minute refresh window, so every call
+    /// counts as at the token's expiry and refreshes. That is how the session tests reach
+    /// the refresh without waiting for a token to run out.
     /// </summary>
     internal const int AccessTokenLifespanSeconds = 60;
 

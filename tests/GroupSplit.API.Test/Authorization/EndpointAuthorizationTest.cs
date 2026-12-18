@@ -12,11 +12,9 @@ namespace GroupSplit.API.Test.Authorization;
 /// that forgot to would be open to anybody. These walk every route the API maps rather
 /// than a list kept by hand, so a new one is checked the day it is added (#456).
 /// </summary>
-public class EndpointAuthorizationTest : IAsyncLifetime
+public class EndpointAuthorizationTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
-    private ApiEndpointHost _host = null!;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 

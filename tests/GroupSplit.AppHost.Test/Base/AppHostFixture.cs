@@ -328,8 +328,8 @@ public class AppHostFixture : IAsyncLifetime
             $"{worker} exited with {finished.Snapshot.ExitCode}:" + Environment.NewLine
             + await ReadLogAsync(worker));
 
-        // The worker puts the realm's token lifespan back to the file's, and the tests that
-        // wait out an expiry rely on the short one set at start-up.
+        // The worker puts the realm's token lifespan back to the file's, and the session
+        // tests rely on the short one set at start-up to make every call refresh.
         await Keycloak.ShortenAccessTokenLifespanAsync(TestContext.Current.CancellationToken);
 
         static bool IsDone(CustomResourceSnapshot snapshot) =>
