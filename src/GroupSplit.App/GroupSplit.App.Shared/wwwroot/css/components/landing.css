@@ -5,7 +5,8 @@
     grid-template-columns: 1.2fr 1fr;
     gap: 40px;
     align-items: center;
-    min-height: 60vh;
+    /* Fills a laptop screen, without a gap under the hero on a tall one. */
+    min-height: min(60vh, 560px);
 }
 
 .gs-landing h1 {
@@ -107,6 +108,98 @@
     margin: 0;
     color: var(--gs-muted);
     font-size: 0.875rem;
+}
+
+/* How to reach GroupSplit from an assistant: what it is on one side, the three steps on the
+   other, stacked on a phone. */
+.gs-landing-assistants {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px 32px;
+    align-items: start;
+    margin-top: 14px;
+    padding: 24px;
+}
+
+.gs-landing-assistants h2 {
+    margin: 0 0 6px;
+    font-size: 1.25rem;
+}
+
+.gs-landing-assistants p {
+    margin: 0;
+    color: var(--gs-muted);
+    font-size: 0.875rem;
+}
+
+/* Two things to ask, set as the messages a visitor would type. */
+.gs-landing-prompts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-landing-prompts li {
+    padding: 6px 12px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--gs-teal-soft);
+    color: var(--gs-ink);
+    font-size: 0.8125rem;
+}
+
+.gs-landing-prompts li::before { content: "\201C"; }
+.gs-landing-prompts li::after { content: "\201D"; }
+
+.gs-landing-assistants ol {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gs-step;
+    font-size: 0.875rem;
+}
+
+.gs-landing-assistants ol li {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    column-gap: 10px;
+    align-items: baseline;
+    counter-increment: gs-step;
+}
+
+.gs-landing-assistants ol li::before {
+    content: counter(gs-step);
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--gs-teal);
+    color: var(--gs-surface);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+/* The address and its copy button stay together on the line under the step's words. */
+.gs-landing-address {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.gs-landing-assistants code {
+    overflow-wrap: anywhere;
+    padding: 2px 8px;
+    border-radius: var(--gs-radius-sm);
+    background: var(--gs-teal-soft);
+    color: var(--gs-ink);
+    font-size: 0.8125rem;
 }
 
 /* ---------------------------------------------------------- group cards ---- */
