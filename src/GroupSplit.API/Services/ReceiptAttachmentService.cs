@@ -8,6 +8,8 @@ using GroupSplit.Shared;
 using GroupSplit.Shared.Errors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+// AWSSDK.S3 4.1 adds a NotFoundException of its own; ours is the one meant here.
+using NotFoundException = GroupSplit.API.Errors.NotFoundException;
 
 namespace GroupSplit.API.Services;
 
