@@ -22,7 +22,7 @@
                         var compatible = string.Equals(row.Currency, Currency, StringComparison.OrdinalIgnoreCase);
                         <button type="button" class="gs-match-choice @(compatible ? null : "is-disabled")" disabled="@(!compatible)" @onclick="@(() => Choose(row))">
                             <Avatar Name="@(row.MerchantName ?? row.Description)" />
-                            <span class="gs-match-choice-copy"><span class="title">@(row.MerchantName ?? row.Description)</span><span class="meta">@row.SpentOn.ToString("d") · @row.AccountName · @row.InstitutionName</span>@if (!compatible) { <span class="gs-tag neutral">@Loc["Different currency"]</span> }</span>
+                            <span class="gs-match-choice-copy"><span class="title">@(row.MerchantName ?? row.Description)</span><span class="meta">@row.SpentOn.ToString("d MMM yyyy") · @row.AccountName · @row.InstitutionName</span>@if (!compatible) { <span class="gs-tag neutral">@Loc["Different currency"]</span> }</span>
                             <Money Value="@row.Amount" Currency="@row.Currency" /><MudIcon Icon="@Icons.Material.Rounded.ChevronRight" />
                         </button>
                     }

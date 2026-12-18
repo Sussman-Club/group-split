@@ -249,8 +249,8 @@
   <data name="{0} · {1} access withdrawn" xml:space="preserve">
     <value>{0} · {1} access withdrawn</value>
   </data>
-  <data name="{0} · last checked {1:d}" xml:space="preserve">
-    <value>{0} · last checked {1:d}</value>
+  <data name="{0} · last checked {1:d MMM yyyy}" xml:space="preserve">
+    <value>{0} · last checked {1:d MMM yyyy}</value>
   </data>
   <data name="{0} · not checked yet" xml:space="preserve">
     <value>{0} · not checked yet</value>
@@ -5803,7 +5803,7 @@
   <data name="Balances through" xml:space="preserve"><value>Balances through</value></data>
   <data name="Could not load balances for this date." xml:space="preserve"><value>Could not load balances for this date.</value></data>
   <data name="Leave empty for current balances" xml:space="preserve"><value>Leave empty for current balances</value></data>
-  <data name="Payment date: {0:d}." xml:space="preserve"><value>Payment date: {0:d}.</value></data>
+  <data name="Payment date: {0:d MMM yyyy}." xml:space="preserve"><value>Payment date: {0:d MMM yyyy}.</value></data>
   <data name="Your purchases" xml:space="preserve"><value>Your purchases</value></data>
   <data name="{0} purchase waiting for review" xml:space="preserve"><value>{0} purchase waiting for review</value></data>
   <data name="{0} purchases waiting for review" xml:space="preserve"><value>{0} purchases waiting for review</value></data>

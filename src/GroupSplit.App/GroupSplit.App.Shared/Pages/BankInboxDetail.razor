@@ -17,14 +17,14 @@
 {
     <header class="gs-receipt-review-heading">
         <h1>@row.Title</h1>
-        <p>@row.AccountName · @row.SpentOn.ToString("d")</p>
+        <p>@row.AccountName · @row.SpentOn.ToString("d MMM yyyy")</p>
     </header>
     <div class="gs-receipt-review-layout">
         <section class="gs-card gs-card-pad gs-receipt-review-section">
             <h2>@Loc["Transaction Details"]</h2>
             <Money Value="@row.Amount" Currency="@row.Currency" Signed="@row.IsCredit" Absolute="@row.IsCredit" />
             <div><strong>@Loc["Bank"]</strong><br />@row.InstitutionName · @row.AccountName</div>
-            <div><strong>@Loc["Date"]</strong><br />@row.SpentOn.ToString("d")</div>
+            <div><strong>@Loc["Date"]</strong><br />@row.SpentOn.ToString("d MMM yyyy")</div>
             <div><strong>@Loc["Bank description"]</strong><br />@row.Description</div>
             @if (row.Pending) { <span class="gs-tag neutral">@Loc["Pending"]</span> }
         </section>
@@ -41,7 +41,7 @@
                         {
                             <div class="gs-receipt-suggestion">
                                 <strong>@(match.IsSuggested ? Loc["Suggested: {0}", match.Name].Value : match.Name)</strong>
-                                <span>@match.Where · @Clock.Day(match.DateTime).ToString("d") · @match.Amount.ToString("N2") @match.Currency</span>
+                                <span>@match.Where · @Clock.Day(match.DateTime).ToString("d MMM yyyy") · @match.Amount.ToString("N2") @match.Currency</span>
                                 <div class="gs-inline">
                                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy" OnClick="@(() => AttachAsync(row, match.TransactionId))">@Loc["Attach"]</MudButton>
                                     <MudButton Disabled="_busy" OnClick="@(() => DismissAsync(row, match))">@Loc["Not the same"]</MudButton>
@@ -106,7 +106,7 @@
         var match = row.PossibleDuplicates.FirstOrDefault(item => item.TransactionId == expenseId);
         var name = match?.Name ?? expenseName ?? Loc["this expense"].Value;
         if (await Dialogs.ShowMessageBoxAsync(Loc["Attach bank transaction"].Value,
-            Loc["Attach {0} ({1} {2}, {3}) to {4}? The expense and its shares will stay the same.", row.Title, row.Amount.ToString("N2"), row.Currency, row.SpentOn.ToString("d"), name].Value,
+            Loc["Attach {0} ({1} {2}, {3}) to {4}? The expense and its shares will stay the same.", row.Title, row.Amount.ToString("N2"), row.Currency, row.SpentOn.ToString("d MMM yyyy"), name].Value,
             yesText: Loc["Attach"].Value, cancelText: Loc["Cancel"].Value) != true) return;
         _busy = true;
         try { if (await Bank.AttachAsync(row.Id, expenseId) is not null) Nav.NavigateTo("/inbox/bank?status=added"); }

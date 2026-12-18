@@ -112,7 +112,7 @@
                                 : Loc["Ready to use for splitting"].Value)
                             @if (!string.IsNullOrWhiteSpace(bill.MerchantName) || bill.PurchaseDate is not null)
                             {
-                                <text> · @string.Join(" · ", new[] { bill.MerchantName, bill.PurchaseDate?.ToString("d") }.Where(value => !string.IsNullOrWhiteSpace(value)))</text>
+                                <text> · @string.Join(" · ", new[] { bill.MerchantName, bill.PurchaseDate?.ToString("d MMM yyyy") }.Where(value => !string.IsNullOrWhiteSpace(value)))</text>
                             }
                         </span>
                     </div>

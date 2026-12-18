@@ -270,6 +270,14 @@ public class InboxPageTest : ComponentTest
         Assert.Contains(page.FindAll("button"), button => button.TextContent.Trim() == "Select");
     }
 
+    [Fact]
+    public void A_row_shows_its_day_the_way_the_rest_of_the_app_does()
+    {
+        var page = Render<Inbox>();
+
+        Assert.Contains("1 Sep 2026", page.Find(".gs-bank-inbox-list").TextContent);
+    }
+
     // ---- suggestions (#437) ---------------------------------------------------------
 
     private void Suggests(params FilingSuggestionResponse[] suggestions) =>
