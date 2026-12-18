@@ -76,6 +76,7 @@ var keycloak = builder.AddKeycloak("keycloak")
     // what its Admin API accepts, as 26.8.2 did with the kc-admin-api scope (realms.json).
     .WithImageTag("26.8")
     .WithGoogleSignIn()
+    .WithSelfRegistration()
     .WithAccountDeletionSecret(accountDeletionSecret)
     .WithEnvironment("MCP_EXCHANGE_CLIENT_SECRET", mcpExchangeClientSecret)
     .WithPostgres(keycloakDb)

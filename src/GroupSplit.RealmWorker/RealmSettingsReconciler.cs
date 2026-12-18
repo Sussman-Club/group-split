@@ -31,7 +31,24 @@ public sealed class RealmSettingsReconciler(
     {
         var desired = Desired();
 
+        // Sign-up and the Google link have to change in the order that never pairs them
+        // unsafely (#358). Opening sign-up, Google is moved to the flow that asks for the
+        // password first; closing it, sign-up is closed before Google goes back to linking on
+        // the address alone.
+        var openingSignUp = desired["registrationAllowed"]?.GetValue<bool>() == true;
+
+        if (openingSignUp)
+        {
+            await ReconcileBrokeringAsync(desired, ct);
+        }
+
         await ReconcileRealmAsync(desired, ct);
+
+        if (!openingSignUp)
+        {
+            await ReconcileBrokeringAsync(desired, ct);
+        }
+
         await keycloak.EnsureRealmRoleAsync("groupsplit-staff", ct);
 
         foreach (var managed in KeycloakRealmDefinition.ManagedClients)
@@ -42,11 +59,6 @@ public sealed class RealmSettingsReconciler(
         foreach (var service in KeycloakRealmDefinition.ServiceClients)
         {
             await ReconcileServiceClientAsync(desired, service, ct);
-        }
-
-        foreach (var managed in KeycloakRealmDefinition.ManagedIdentityProviders)
-        {
-            await ReconcileIdentityProviderAsync(desired, managed, ct);
         }
 
         var owned = (JsonObject)KeycloakPlaceholders.Expand(KeycloakRealmDefinition.LoadManaged(), environment)!;
@@ -69,6 +81,24 @@ public sealed class RealmSettingsReconciler(
         if (environment(AdminConsoleUrlKey) is { Length: > 0 } adminConsoleUrl)
         {
             await ReconcileAdminFrontendAsync(adminConsoleUrl, ct);
+        }
+    }
+
+    /// <summary>
+    /// The first broker login flows, then the providers that name them. Every flow a provider
+    /// can name is kept in shape, not only the one it names now, so the provider is only ever
+    /// pointed at a flow that already says what the file says.
+    /// </summary>
+    private async Task ReconcileBrokeringAsync(JsonObject desired, CancellationToken ct)
+    {
+        foreach (var flow in desired["authenticationFlows"]!.AsArray().OfType<JsonObject>())
+        {
+            await ReconcileFlowAsync(flow, ct);
+        }
+
+        foreach (var managed in KeycloakRealmDefinition.ManagedIdentityProviders)
+        {
+            await ReconcileIdentityProviderAsync(desired, managed, ct);
         }
     }
 
@@ -182,8 +212,10 @@ public sealed class RealmSettingsReconciler(
             picked["config"] = Pick((JsonObject)source["config"]!, provider.Config);
             providers.Add(picked);
 
-            var flowAlias = source["firstBrokerLoginFlowAlias"]!.GetValue<string>();
-            flows.Add(KeycloakRealmDefinition.Flow(definition, flowAlias)!.DeepClone());
+            foreach (var flowAlias in KeycloakRealmDefinition.FirstBrokerLoginFlows(source))
+            {
+                flows.Add(KeycloakRealmDefinition.Flow(definition, flowAlias)!.DeepClone());
+            }
         }
 
         managed["identityProviders"] = providers;
@@ -698,11 +730,6 @@ public sealed class RealmSettingsReconciler(
         JsonObject desired, ManagedIdentityProvider managed, CancellationToken ct)
     {
         var wanted = KeycloakRealmDefinition.IdentityProvider(desired, managed.Alias)!;
-        var flowAlias = wanted["firstBrokerLoginFlowAlias"]!.GetValue<string>();
-
-        // The flow before the provider, so the provider is only ever pointed at a flow that
-        // already says what the file says.
-        await ReconcileFlowAsync(KeycloakRealmDefinition.Flow(desired, flowAlias)!, ct);
 
         // Not created when missing: its client id and secret are the container's, and a realm
         // without the provider has nobody signing in through it, so there is nothing to secure.

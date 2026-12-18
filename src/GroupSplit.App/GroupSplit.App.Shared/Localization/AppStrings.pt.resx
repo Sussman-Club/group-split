@@ -2949,11 +2949,11 @@
   <data name="Showing {0} of {1}. The totals are the whole bill." xml:space="preserve">
     <value>A mostrar {0} de {1}. Os totais correspondem à conta inteira.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here to join." xml:space="preserve">
-    <value>Inicie sessão ou crie uma conta e voltará aqui para aderir.</value>
+  <data name="Sign in and we will bring you straight back here to join." xml:space="preserve">
+    <value>Inicie sessão e voltará aqui para aderir.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here." xml:space="preserve">
-    <value>Inicie sessão ou crie uma conta e voltará aqui.</value>
+  <data name="Sign in and we will bring you straight back here." xml:space="preserve">
+    <value>Inicie sessão e voltará aqui.</value>
   </data>
   <data name="Sign-in could not be completed. Please try again." xml:space="preserve">
     <value>Não foi possível concluir o início de sessão. Tente novamente.</value>

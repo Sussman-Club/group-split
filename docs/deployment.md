@@ -240,6 +240,7 @@ which falls back to its default.
 | `keycloak-account-deletion-secret` | secret `KEYCLOAK_ACCOUNT_DELETION_SECRET` | yes | Secret of `account-deletion`, the `group-split` client whose service account holds only `manage-users`, which the API deletes a deleted account's login through. Any long random string (`openssl rand -hex 32`). The `realm-settings` worker creates the client on a realm that lacks it and sets its secret to this value on every deploy, so there is no step to take in Keycloak, and rotating it is changing this secret and deploying. Missing, the publish fails; see [Deleting an account](keycloak.md#deleting-an-account). |
 | `google-sign-in-enabled` | variable `GOOGLE_SIGN_IN_ENABLED` | no, defaults to `false` | Whether the login page offers Google. |
 | `google-client-id`, `google-client-secret` | secrets `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | when Google is enabled | The OAuth client. Missing while enabled fails the publish. |
+| `self-registration-enabled` | variable `SELF_REGISTRATION_ENABLED` | no, defaults to `false` | Whether people can create their own accounts on the sign-in page. `true` also makes new accounts verify their address and makes a first Google sign-in ask for the account's password before linking. Needs `smtp-enabled` to be `true`, and must be `true` or `false` in lower case; the publish fails otherwise. See [keycloak.md](keycloak.md). |
 | `smtp-enabled` | variable `SMTP_ENABLED` | no, defaults to `false` | Whether Keycloak sends mail, and so whether the sign-in page offers a password reset. See [Email](keycloak.md#email). |
 | `smtp-host`, `smtp-from`, `smtp-user`, `smtp-password` | variables `SMTP_HOST`, `SMTP_FROM`, `SMTP_USER`; secret `SMTP_PASSWORD` | when mail is enabled | The relay. Missing while enabled fails the publish. |
 | `smtp-port` | variable `SMTP_PORT` | no, defaults to `587` | Relay port. |
@@ -581,8 +582,8 @@ in both run and publish modes, the flow bindings among them. It does the same fo
 `web-app` client's redirect URIs, web origins and post-logout redirect URIs, resolving
 `${WEB_HOSTNAME}` from its environment.
 It also reconciles the `google` provider's `trustEmail`, its essential-claim filter on
-`email_verified`, and the first broker login flow it names, which is rebuilt whole when it
-differs. It creates the `account-deletion` client when the realm lacks it, and holds it to
+`email_verified`, and the first broker login flows it can name, which are rebuilt whole
+when they differ; the sign-up switch decides which one it names. It creates the `account-deletion` client when the realm lacks it, and holds it to
 the secret in `KEYCLOAK_ACCOUNT_DELETION_SECRET` and to its `manage-users` role; see
 [Deleting an account](keycloak.md#deleting-an-account).
 See [Applying this to a realm that already exists](keycloak.md#applying-this-to-a-realm-that-already-exists).

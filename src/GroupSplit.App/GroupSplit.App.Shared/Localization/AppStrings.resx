@@ -2949,11 +2949,11 @@
   <data name="Showing {0} of {1}. The totals are the whole bill." xml:space="preserve">
     <value>Showing {0} of {1}. The totals are the whole bill.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here to join." xml:space="preserve">
-    <value>Sign in, or create an account, and we will bring you straight back here to join.</value>
+  <data name="Sign in and we will bring you straight back here to join." xml:space="preserve">
+    <value>Sign in and we will bring you straight back here to join.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here." xml:space="preserve">
-    <value>Sign in, or create an account, and we will bring you straight back here.</value>
+  <data name="Sign in and we will bring you straight back here." xml:space="preserve">
+    <value>Sign in and we will bring you straight back here.</value>
   </data>
   <data name="Sign-in could not be completed. Please try again." xml:space="preserve">
     <value>Sign-in could not be completed. Please try again.</value>
