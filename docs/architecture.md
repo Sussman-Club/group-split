@@ -388,6 +388,16 @@ through the same transaction routes as an expense. Anything that means expenses,
 listing or a total, reads `Set<Expense>()`, and EF's discriminator predicate keeps transfers
 out of it.
 
+Every save that creates, deletes or changes a transaction also writes a `TransactionChange`
+row in the same save: the kind, when, who (the signed-in person, or nobody for a job or a
+bank sync) and the transaction before and after, as JSON holding the name, amount, currency,
+date, payer, group, category and shares. A `SaveChangesInterceptor`
+([`TransactionHistory`](../src/GroupSplit.API/Services/TransactionHistory.cs)) writes them,
+so no write path has to remember to. An edit that moves none of those fields, such as a
+description, writes nothing. The rows have no foreign key to the transaction, so the history
+outlives a deletion; they keep the group's id, and the current members of the group can read
+them at `GET /transactions/{id}/history`. People are stored as ids and named when read.
+
 ### Categories, split rules and versions
 
 A `Category` is what an expense was for. It may point at a `SplitRule` as its default, and

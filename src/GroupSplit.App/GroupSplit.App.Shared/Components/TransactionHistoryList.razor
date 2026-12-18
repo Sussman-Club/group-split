@@ -1,0 +1,150 @@
+@using GroupSplit.Shared
+@using GroupSplit.App.Shared.Extensions
+@using GroupSplit.App.Shared.Services
+@namespace GroupSplit.App.Shared.Components
+@inject ITransactionsClient TransactionsClient
+@inject LocalClock Clock
+
+@*
+    Who added an expense or a settlement, who changed it since, and what each change moved
+    (#457). Newest first, folded shut: it answers "who changed this?", which is rarely why
+    somebody opened the expense.
+
+    Hidden when there is nothing to show. An expense recorded before histories were kept
+    has none, and a history that cannot be read is not worth a snackbar over a dialog that
+    loaded its subject fine.
+*@
+
+@if (_changes is { Count: > 0 } changes)
+{
+    <details class="gs-expense-disclosure gs-history" data-testid="transaction-history">
+        <summary>@Loc["History"]<span>@Summary(changes)</span></summary>
+        <div class="gs-expense-disclosure-body">
+            <ol class="gs-history-list">
+                @foreach (var change in changes.OrderByDescending(change => change.At))
+                {
+                    <li class="gs-history-entry">
+                        <div class="gs-history-head">
+                            <span class="gs-history-who">@Headline(change)</span>
+                            <time class="gs-history-when" datetime="@change.At.ToString("O")">@When(change.At)</time>
+                        </div>
+                        @if (Lines(change) is { Count: > 0 } lines)
+                        {
+                            <dl class="gs-history-lines">
+                                @foreach (var line in lines)
+                                {
+                                    <div class="gs-history-line">
+                                        <dt>@line.Label</dt>
+                                        <dd><span class="gs-history-from">@line.From</span> → @line.To</dd>
+                                    </div>
+                                }
+                            </dl>
+                        }
+                    </li>
+                }
+            </ol>
+        </div>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid TransactionId { get; set; }
+
+    /// <summary>The reader, so their own changes say "You".</summary>
+    [Parameter] public Guid? Me { get; set; }
+
+    private IReadOnlyList<TransactionChangeResponse>? _changes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _changes = (await TransactionsClient.GetTransactionHistoryAsync(TransactionId))?.ToList();
+        }
+        catch (HttpRequestException)
+        {
+            _changes = null;
+        }
+    }
+
+    private string Summary(IReadOnlyList<TransactionChangeResponse> changes) =>
+        changes.Count(change => change.Kind == TransactionChangeKind.Edited) is var edits and > 0
+            ? edits == 1 ? Loc["Changed once since it was added"].Value : Loc["Changed {0} times since it was added", edits].Value
+            : Loc["Not changed since it was added"].Value;
+
+    private string Headline(TransactionChangeResponse change)
+    {
+        var mine = change.ByUserId is { } by && by == Me;
+        var name = change.ByUserName;
+        return (change.Kind, change.ByUserId is null) switch
+        {
+            (TransactionChangeKind.Created, true) => change.Source switch
+            {
+                TransactionSource.Schedule => Loc["Added on its day by a repeating expense"].Value,
+                TransactionSource.Bank => Loc["Filed from the bank"].Value,
+                _ => Loc["Added automatically"].Value
+            },
+            (TransactionChangeKind.Created, _) when change.IsTransfer => mine
+                ? Loc["You recorded this repayment"].Value
+                : Loc["{0} recorded this repayment", name].Value,
+            (TransactionChangeKind.Created, _) => mine ? Loc["You added this"].Value : Loc["{0} added this", name].Value,
+            (TransactionChangeKind.Edited, true) => Loc["Changed automatically"].Value,
+            (TransactionChangeKind.Edited, _) => mine ? Loc["You changed this"].Value : Loc["{0} changed this", name].Value,
+            (_, true) => Loc["Deleted automatically"].Value,
+            _ => mine ? Loc["You deleted this"].Value : Loc["{0} deleted this", name].Value
+        };
+    }
+
+    private string When(DateTimeOffset at)
+    {
+        var local = Clock.Local(at);
+        return $"{local:d MMM yyyy}, {Clock.FormatTime(TimeOnly.FromDateTime(local.DateTime), "HH:mm")}";
+    }
+
+    private sealed record Line(string Label, string From, string To);
+
+    /// <summary>
+    /// What an edit moved, field by field, in the words the dialog above uses. A creation or a
+    /// deletion has no lines: the expense as it stands is the rest of the dialog.
+    /// </summary>
+    private List<Line> Lines(TransactionChangeResponse change)
+    {
+        if (change is not { Kind: TransactionChangeKind.Edited, Before: { } before, After: { } after })
+            return [];
+
+        var lines = new List<Line>();
+        if (before.Name != after.Name)
+            lines.Add(new(Loc["Name"].Value, before.Name, after.Name));
+        if (before.Amount != after.Amount || before.Currency != after.Currency)
+            lines.Add(new(change.IsTransfer ? Loc["Payment amount"].Value : Loc["Total"].Value,
+                before.Amount.ToMoney(before.Currency), after.Amount.ToMoney(after.Currency)));
+        if (before.DateTime != after.DateTime)
+            lines.Add(new(Loc["Date"].Value, Clock.Stamp(before.DateTime, "d MMM yyyy", "HH:mm"),
+                Clock.Stamp(after.DateTime, "d MMM yyyy", "HH:mm")));
+        if (before.PaidByUserId != after.PaidByUserId)
+            lines.Add(new(Loc["Payer"].Value, Who(before.PaidByUserId, before.PaidByUserName),
+                Who(after.PaidByUserId, after.PaidByUserName)));
+        if (before.GroupId != after.GroupId)
+            lines.Add(new(Loc["Group"].Value, before.GroupName, after.GroupName));
+        if (before.CategoryId != after.CategoryId)
+            lines.Add(new(Loc["Category"].Value, before.CategoryName ?? Loc["No category"].Value,
+                after.CategoryName ?? Loc["No category"].Value));
+
+        // A settlement's one share is who was paid, and its amount is the line above.
+        if (!change.IsTransfer && before.Splits is { } from && after.Splits is { } to)
+        {
+            foreach (var person in from.Concat(to).DistinctBy(split => split.UserId))
+            {
+                var was = from.FirstOrDefault(split => split.UserId == person.UserId)?.Amount;
+                var now = to.FirstOrDefault(split => split.UserId == person.UserId)?.Amount;
+                if (was != now)
+                    lines.Add(new(person.UserId == Me ? Loc["Your share"].Value : Loc["{0}'s share", person.UserName].Value,
+                        was?.ToMoney(before.Currency) ?? "—", now?.ToMoney(after.Currency) ?? "—"));
+            }
+        }
+
+        return lines;
+    }
+
+    private string Who(Guid userId, string name) => userId == Me ? Loc["You"].Value : name;
+}
