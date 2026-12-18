@@ -77,5 +77,12 @@ public class RecurringExpense : Entity
     /// </summary>
     public decimal? PreviousAmount { get; set; }
 
+    /// <summary>
+    /// Found in its payer's bank, not set up by a person: its expenses are filed from the
+    /// bank when a charge comes, and none is created ahead of it. <see cref="NextOn"/> is the
+    /// day the next charge is expected around.
+    /// </summary>
+    public bool FromBank { get; set; }
+
     public required DateTimeOffset CreatedAt { get; set; }
 }

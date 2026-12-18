@@ -117,15 +117,6 @@ public sealed record BankTransactionResponse(
     /// </remarks>
     public FilingSuggestionResponse? Suggestion { get; init; }
 
-    /// <summary>
-    /// The series this row looks like the latest of, when filing it could set one up.
-    /// </summary>
-    /// <remarks>
-    /// Only filled in by <c>GET /inbox/{id}</c>, for a row still waiting: working it out
-    /// reads the owner's history, which is too much for every row of a page.
-    /// </remarks>
-    public RecurringSeriesHint? Repeats { get; init; }
-
     /// <summary>What to lead the row with: who was paid, falling back to the bank's line.</summary>
     public string Title => string.IsNullOrWhiteSpace(MerchantName) ? Description : MerchantName;
 

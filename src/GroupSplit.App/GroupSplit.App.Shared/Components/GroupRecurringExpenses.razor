@@ -5,20 +5,28 @@
 @inject IRecurringExpenseCommands Recurring
 @inject ITransactionCommands Transactions
 @inject IGroupsClient GroupsClient
+@inject ICategoriesClient CategoriesClient
 @inject ApiErrorPresenter Errors
 @inject IDialogService DialogService
 @inject LocalClock Clock
 @using GroupSplit.App.Shared.Services.Users
 @inject IUserLogin UserLogin
 
-@* A group's repeating expenses (#546): what comes round next, and pausing, changing or
-   stopping one. The expenses they add are ordinary ones, edited from the activity list. *@
+@* A group's repeating expenses (#546): the only place one is added or changed. Ones the
+   payer's bank shows every month are found there and listed as such; what comes round next,
+   and pausing, changing or stopping one. The expenses they add are ordinary ones, edited
+   from the activity list. *@
 <section id="group-repeating" class="gs-card gs-card-pad gs-settings-section" aria-labelledby="group-repeating-title">
     <div class="gs-card-title">
         <h3 id="group-repeating-title">@Loc["Repeating expenses"]</h3>
+        <MudButton Variant="Variant.Text" Class="gs-btn-quiet" Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.Add"
+                   OnClick="@AddAsync" data-testid="recurring-add">
+            @Loc["New repeating expense"]
+        </MudButton>
     </div>
 
-    <p class="gs-settings-description">@Loc["Rent, bills and subscriptions, added on their day. To make one, choose how often it repeats when you add the expense."]</p>
+    <p class="gs-settings-description">@Loc["Rent, bills and subscriptions. The ones your bank charges every month are found and filed on their own; add any other here."]</p>
 
     @if (_items is null)
     {
@@ -48,6 +56,10 @@
                             {
                                 <span class="gs-tag neutral">@Loc["Paused"]</span>
                             }
+                            @if (item.FromBank)
+                            {
+                                <span class="gs-tag neutral" data-testid="recurring-from-bank">@Loc["Found in the bank"]</span>
+                            }
                             @if (item.LastOccurrence?.BankCheck == OccurrenceBankCheck.Confirmed)
                             {
                                 <span class="gs-tag" data-testid="recurring-matched">@Loc["Matched with the bank"]</span>
@@ -70,7 +82,9 @@
                     </span>
                     @if (!item.Paused)
                     {
-                        <span class="meta">@Loc["Next on {0}", item.NextOn.ToString("d MMM yyyy")]</span>
+                        <span class="meta" data-testid="recurring-next">@(item.FromBank
+                            ? Loc["Filed when the bank charges it, next around {0}", item.NextOn.ToString("d MMM yyyy")]
+                            : Loc["Next on {0}", item.NextOn.ToString("d MMM yyyy")])</span>
                     }
                     @if (item.PreviousAmount is { } was)
                     {
@@ -111,6 +125,48 @@
 
     protected override async Task OnParametersSetAsync() =>
         _items = (await Recurring.ForGroupAsync(Group.Id))?.ToList() ?? [];
+
+    private async Task AddAsync()
+    {
+        IReadOnlyList<UserInfo> members = [];
+        IReadOnlyList<CategoryResponse> categories = [];
+        await Errors.TryAsync(async () => members = [.. await GroupsClient.GetGroupMembersAsync(Group.Id)]);
+        await Errors.TryAsync(async () =>
+            categories = [.. (await CategoriesClient.GetCategoriesAsync(Group.Id)).Where(category => !category.IsArchive)]);
+
+        var dialog = await DialogService.ShowAsync<RecurringExpenseDialog>(Loc["Add a repeating expense"].Value,
+            new DialogParameters<RecurringExpenseDialog>
+            {
+                {
+                    x => x.Details, new RecurringExpenseRequest
+                    {
+                        GroupId = Group.Id,
+                        PaidByUserId = UserLogin.User?.Id,
+                        Name = string.Empty,
+                        Frequency = RepeatFrequency.Monthly,
+                        StartsOn = DateOnly.FromDateTime(Clock.Today)
+                    }
+                },
+                { x => x.Members, members },
+                { x => x.Categories, categories },
+                { x => x.Currency, Group.Currency },
+                { x => x.Adding, true }
+            },
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseButton = true });
+
+        _ = AddWhenClosedAsync(dialog);
+    }
+
+    private async Task AddWhenClosedAsync(IDialogReference dialog)
+    {
+        if (await dialog.GetReturnValueAsync<RecurringExpenseRequest>() is { } added &&
+            await Recurring.CreateAsync(added) is not null &&
+            await Recurring.ForGroupAsync(Group.Id) is { } reloaded)
+        {
+            _items = [.. reloaded];
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private async Task EditAsync(RecurringExpenseResponse item)
     {

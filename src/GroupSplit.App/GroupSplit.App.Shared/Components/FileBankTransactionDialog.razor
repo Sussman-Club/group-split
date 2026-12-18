@@ -13,7 +13,6 @@
 @inject ApiErrorPresenter Errors
 @inject LocalClock Clock
 @inject IDialogService DialogService
-@inject IInboxClient InboxClient
 @implements IDisposable
 
 @*
@@ -183,21 +182,6 @@
                               ShowWhen="false"
                               ShowWhere="false"/>
 
-            @* A bank row is one charge, but the next one may be on its way: the rent, a
-               subscription. When the row looks like the latest of a monthly series in the
-               group picked, monthly is already chosen and the hint says why. *@
-            @if (!Row.IsCredit)
-            {
-                <MudSelect T="RepeatFrequency?" Value="@_repeat" ValueChanged="@OnRepeatPicked" Label="@Loc["Repeats"]"
-                           Variant="Variant.Outlined" HelperText="@RepeatHint" data-testid="file-repeat">
-                    <MudSelectItem T="RepeatFrequency?" Value="@((RepeatFrequency?)null)">@Loc["Doesn't repeat"]</MudSelectItem>
-                    @foreach (var frequency in Enum.GetValues<RepeatFrequency>())
-                    {
-                        <MudSelectItem T="RepeatFrequency?" Value="@((RepeatFrequency?)frequency)">@RepeatCopy.Every(frequency)</MudSelectItem>
-                    }
-                </MudSelect>
-            }
-
             @if (IsShared || !_chosen)
             {
                 <div style="border-top: 1px solid var(--gs-line); padding-top: 14px">
@@ -324,15 +308,6 @@
 
     private string _name = string.Empty;
     private string? _description;
-
-    /// <summary>How often it repeats from the next one on, or null to file it once.</summary>
-    private RepeatFrequency? _repeat;
-
-    /// <summary>Whether the person has picked a repeat themselves, which a group change keeps.</summary>
-    private bool _repeatPicked;
-
-    /// <summary>The monthly series this row looks like the latest of, or null.</summary>
-    private RecurringSeriesHint? _series;
     private IReadOnlyList<SplitInput>? _splits;
 
     /// <summary>Whether Add expense was refused over shares that do not add up.</summary>
@@ -457,50 +432,8 @@
             return;
         }
 
-        _series = Row.Repeats ?? await SeriesAsync();
         _suggestion = Row.Suggestion;
         await ApplySuggestionAsync();
-    }
-
-    /// <summary>
-    /// The row as its own page reads it, which is where the series is worked out: a row from
-    /// the listing does not carry it. Only a hint, so a failure is not worth a word.
-    /// </summary>
-    private async Task<RecurringSeriesHint?> SeriesAsync()
-    {
-        if (Row.IsCredit || Row.Status != InboxStatus.New)
-            return null;
-
-        try
-        {
-            return (await InboxClient.GetBankTransactionAsync(Row.Id))?.Repeats;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Whether the series is in the group chosen, Personal being the caller's own.</summary>
-    private bool SeriesFits =>
-        _series is { } series && _chosen &&
-        (_groupId ?? _groups.FirstOrDefault(group => group.IsPersonal)?.Id) == series.GroupId;
-
-    private string? RepeatHint => SeriesFits
-        ? Loc["Looks like this repeats every month ({0} times so far)", _series!.Count].Value
-        : null;
-
-    private void OnRepeatPicked(RepeatFrequency? frequency)
-    {
-        _repeatPicked = true;
-        _repeat = frequency;
-    }
-
-    /// <summary>Monthly where the series is, unless the person has said otherwise.</summary>
-    private void ApplySeries()
-    {
-        if (!_repeatPicked)
-            _repeat = SeriesFits ? RepeatFrequency.Monthly : null;
     }
 
     /// <summary>
@@ -508,20 +441,12 @@
     /// unless the person has already said otherwise. Only a preselection: whatever is
     /// selected when the button is pressed is what gets sent.
     /// </summary>
-    /// <remarks>
-    /// A monthly series wins over the classifier: three or more of these already went to
-    /// its group, and the repeat it offers only shows there.
-    /// </remarks>
     private async Task ApplySuggestionAsync()
     {
-        if (_pickedByHand)
+        if (_suggestion is not { } suggestion || _pickedByHand)
             return;
 
-        if (_series is { } series && _groups.FirstOrDefault(group => group.Id == series.GroupId) is { } seriesGroup)
-            _groupId = seriesGroup.IsPersonal ? null : seriesGroup.Id;
-        else if (_suggestion is not { } suggestion)
-            return;
-        else if (suggestion.IsPersonal)
+        if (suggestion.IsPersonal)
             _groupId = null;
         else if (_groups.Any(group => group.Id == suggestion.GroupId))
             _groupId = suggestion.GroupId;
@@ -540,7 +465,6 @@
     private async Task OnGroupChangedAsync()
     {
         var load = ++_groupLoad;
-        ApplySeries();
 
         // A stated division names people, and the people just changed. So does a rule,
         // which belongs to the group it came from.
@@ -836,9 +760,7 @@
             // The suggestion was on screen throughout, so pressing this is the person
             // saying they really did pay twice. Without it the API refuses, which is what
             // stops a duplicate reaching the ledger through a client that never asked.
-            FileAnyway = HasMatches,
-            // From the day the bank put on it, which is the day the expense is filed on.
-            Repeat = _repeat is { } frequency && !Row.IsCredit ? new RepeatExpenseRequest(frequency, Row.Date) : null
+            FileAnyway = HasMatches
         };
 
         MudDialog.Close(DialogResult.Ok(new Answer(request, Destination)));

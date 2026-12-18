@@ -24,6 +24,10 @@ namespace GroupSplit.Shared;
 /// What it cost before its bank charge last changed a fixed price, or null. The amount in
 /// <paramref name="Details"/> is the new one.
 /// </param>
+/// <param name="FromBank">
+/// Found in the payer's bank rather than set up by a person: each expense is filed when its
+/// charge comes, and <paramref name="NextOn"/> is the day it is expected around.
+/// </param>
 public sealed record RecurringExpenseResponse(
     Guid Id,
     Guid GroupId,
@@ -36,4 +40,5 @@ public sealed record RecurringExpenseResponse(
     bool PausedForNoCharge = false,
     RecurringOccurrenceResponse? LastOccurrence = null,
     RecurringOccurrenceResponse? NotSeen = null,
-    decimal? PreviousAmount = null);
+    decimal? PreviousAmount = null,
+    bool FromBank = false);

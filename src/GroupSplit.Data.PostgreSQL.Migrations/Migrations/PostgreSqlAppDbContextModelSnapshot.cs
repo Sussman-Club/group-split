@@ -177,6 +177,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Property<DateOnly?>("AuthorizedDate")
                         .HasColumnType("date");
 
+                    b.Property<DateTimeOffset?>("AutoFiledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("CategoryIconUrl")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
@@ -1028,6 +1031,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("FromBank")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");

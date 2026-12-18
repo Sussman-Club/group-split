@@ -55,10 +55,4 @@ public record FileBankTransactionRequest
     /// /inbox/{id}/link</c> instead.
     /// </remarks>
     public bool FileAnyway { get; set; }
-
-    /// <summary>
-    /// Also repeat the expense, from the occurrence after the row's day on. Null to file it
-    /// once. See <see cref="CreateTransactionRequest.Repeat"/>.
-    /// </summary>
-    public RepeatExpenseRequest? Repeat { get; set; }
 }

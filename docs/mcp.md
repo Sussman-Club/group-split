@@ -59,9 +59,9 @@ inbox receipt (otherwise `Manual`). Reads return `enteredByUserId`,
 Repeating expenses (rent, bills, subscriptions) have their own tools:
 `list_recurring_expenses`, `create_recurring_expense`, `repeat_expense`,
 `update_recurring_expense`, `set_recurring_expense_paused` and
-`stop_recurring_expense`. `create_expense` takes `repeat` (`frequency`, and `from`
-for the expense's day in the user's time zone) to save an expense and make it
-repeat in one call. Each occurrence becomes an ordinary expense on its day, with
+`stop_recurring_expense`. In the app they are added and changed only in the group's
+settings, under Repeating expenses; the expense dialogs do not offer to repeat. Each
+occurrence becomes an ordinary expense on its day, with
 source `Schedule`, entered by whoever last set the repeating expense up, changed
 it or resumed it. The `CreateDueRecurringExpenses` job creates them every hour
 through the same code as an expense typed in. A day that is refused, because the
@@ -95,22 +95,28 @@ synced since, is marked not seen and the payer gets a push. In
 repetition. A charge that posts later still links and clears it. Two not seen in a
 row pause the repeating expense with `pausedForNoCharge`; resuming clears it.
 
-Nothing is set up without the user asking, but a bank row that looks like the next
-charge of a monthly series says so. `get_bank_row` (`GET /inbox/{id}`) fills in
-`repeats` for a waiting row when, filed, it would be the latest of at least three
+Series nobody set up are found in the bank. After every sync, a waiting row is the next
+charge of a monthly series when, filed, it would be the latest of at least three
 expenses in one group with the same payer and the same merchant (or, without one, the
 same name ignoring case and punctuation), each 25 to 38 days after the one before, the
 latest within 40 days, the last three within 25% of each other, typically costing at
 least 1.00. Bills whose name changes are caught by category instead, among expenses
-filed from bank rows only, with amounts within 1% of each other. `repeats` names the
-group and how many times it has come, this row included. Occurrences of repeating
-expenses are never evidence. A running or paused repeating expense of the group
-covering the series means no hint; a stopped one only sets aside the expenses dated on
-or before the day it was stopped, so a new rent after a move is offered once it has
-come three times. The listing does not work this out for every row. Filing with
-`repeat` (`file_bank_row`, `POST /inbox/{id}/file`) records the expense and makes it
-repeat from the occurrence after the row's day, in one transaction. The app's filing
-dialog preselects Every month when the group picked is the series' group.
+filed from bank rows only, with amounts within 1% of each other. When the last three
+before the row (two, when there are only two) are in one category and divided alike,
+with the same people each taking the same share, the series becomes a repeating
+expense with `fromBank` set, built from the latest of them, and the row is filed as its
+first expense. Occurrences of repeating expenses are never evidence. A running or
+paused repeating expense of the group covering the series means it is not found again;
+a stopped one only sets aside the expenses dated on or before the day it was stopped,
+so a new rent after a move is found once it has come three times.
+
+One with `fromBank` gets no expense ahead of its charge and is never marked not seen.
+Its `nextOn` is the day the next charge is expected around. A waiting row that
+qualifies as an occurrence on one of its days, from `nextOn` on, is filed as its next
+expense, through the same code as a created occurrence and `link_bank_row`, so it takes
+the bank's day and amount. A month the bank shows nothing for is passed over. A row the
+app filed and somebody sent back to the inbox, by deleting its expense, is left for a
+person.
 
 ## Configuration
 

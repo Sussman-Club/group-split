@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 {
     [DbContext(typeof(PostgreSqlAppDbContext))]
-    [Migration("20261218044139_RecurringExpenses")]
+    [Migration("20261218161627_RecurringExpenses")]
     partial class RecurringExpenses
     {
         /// <inheritdoc />
@@ -179,6 +179,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.Property<DateOnly?>("AuthorizedDate")
                         .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("AutoFiledAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CategoryIconUrl")
                         .HasMaxLength(512)
@@ -1031,6 +1034,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("FromBank")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");

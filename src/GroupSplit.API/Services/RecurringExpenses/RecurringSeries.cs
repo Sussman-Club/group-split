@@ -12,11 +12,13 @@ namespace GroupSplit.API.Services.RecurringExpenses;
 /// <param name="Count">How many times it has come, the latest included.</param>
 /// <param name="AmountVaries">The last three were not all the same amount.</param>
 /// <param name="NameDrifts">It was found by category and amount, under more than one name.</param>
-public sealed record RecognizedSeries(Guid GroupId, int Count, bool AmountVaries, bool NameDrifts);
+/// <param name="Earlier">The expenses before the latest, oldest first.</param>
+public sealed record RecognizedSeries(Guid GroupId, int Count, bool AmountVaries, bool NameDrifts,
+    IReadOnlyList<Guid> Earlier);
 
 /// <summary>
-/// Recognizes monthly series in what somebody has been paying, so filing the next one from
-/// the bank can offer to repeat it. Nothing is set up without the person asking.
+/// Recognizes monthly series in what somebody has been paying, so the next charge of one
+/// can be filed from the bank on its own (see <see cref="IRecurringCharges"/>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,7 +28,7 @@ public sealed record RecognizedSeries(Guid GroupId, int Count, bool AmountVaries
 /// after the one before, the latest within <see cref="LatestWithinDays"/> days. The last
 /// <see cref="FewestInARow"/> must be within a quarter of each other; earlier ones may differ
 /// more, because a subscription's price rises over the years. A series that typically costs
-/// less than <see cref="SmallestAmount"/> is not worth offering.
+/// less than <see cref="SmallestAmount"/> is not worth filing on its own.
 /// </para>
 /// <para>
 /// Some bills change name: rent from a management company that renamed itself, insurance
@@ -40,8 +42,8 @@ public sealed record RecognizedSeries(Guid GroupId, int Count, bool AmountVaries
 /// <para>
 /// Expenses a repeating expense created are never evidence. A series a running or paused
 /// repeating expense of the group already covers -- same payer, same merchant or name -- is
-/// not offered again. A stopped one only sets aside the expenses dated on or before the day
-/// it was stopped: a new rent after a move is offered once it has come three times.
+/// not found again. A stopped one only sets aside the expenses dated on or before the day
+/// it was stopped: a new rent after a move is found once it has come three times.
 /// </para>
 /// </remarks>
 public interface IRecurringSeries
@@ -50,7 +52,7 @@ public interface IRecurringSeries
     /// The series a waiting bank row would be the latest of when filed, in whichever of its
     /// owner's groups has one, or null when none does.
     /// </summary>
-    Task<RecurringSeriesHint?> ForRow(BankTransaction row, Guid ownerId, CancellationToken ct = default);
+    Task<RecognizedSeries?> ForRow(BankTransaction row, Guid ownerId, CancellationToken ct = default);
 
     /// <summary>
     /// The series an expense is the latest of, whatever repeating expenses the group has:
@@ -80,7 +82,7 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
     /// <param name="StoppedOn">Null while it runs or is paused.</param>
     private sealed record Schedule(Guid GroupId, RecurringExpenseRequest Template, DateOnly? StoppedOn);
 
-    public async Task<RecurringSeriesHint?> ForRow(BankTransaction row, Guid ownerId, CancellationToken ct = default)
+    public async Task<RecognizedSeries?> ForRow(BankTransaction row, Guid ownerId, CancellationToken ct = default)
     {
         if (row.Amount <= 0)
         {
@@ -112,7 +114,7 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
             }
         }
 
-        return best is null ? null : new RecurringSeriesHint(best.GroupId, RepeatFrequency.Monthly, best.Count);
+        return best;
     }
 
     public async Task<RecognizedSeries?> ForExpense(Expense expense, CancellationToken ct = default)
@@ -245,7 +247,7 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
 
     private static RecognizedSeries Found(Candidate latest, List<Candidate> run, bool nameDrifts) =>
         new(latest.GroupId, run.Count, run.TakeLast(FewestInARow).Select(expense => expense.Amount).Distinct().Count() > 1,
-            nameDrifts);
+            nameDrifts, [.. run.Where(expense => expense != latest).Select(expense => expense.Id)]);
 
     /// <summary>
     /// The day on or before which the series' expenses do not count, because a repeating
@@ -296,8 +298,7 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
     }
 
     /// <summary>
-    /// The monthly run that ends with the latest expense, or null when it is not one worth
-    /// offering.
+    /// The monthly run that ends with the latest expense, or null when it is not one.
     /// </summary>
     private static List<Candidate>? Run(List<Candidate> ordered, DateOnly today)
     {

@@ -6024,9 +6024,6 @@
   <data name="Repeats" xml:space="preserve">
     <value>Se repite</value>
   </data>
-  <data name="Doesn&#x27;t repeat" xml:space="preserve">
-    <value>No se repite</value>
-  </data>
   <data name="Expenses it already added stay as they are." xml:space="preserve">
     <value>Los gastos que ya añadió se quedan como están.</value>
   </data>
@@ -6035,9 +6032,6 @@
   </data>
   <data name="Rent, bills and subscriptions" xml:space="preserve">
     <value>Alquiler, facturas y suscripciones</value>
-  </data>
-  <data name="Rent, bills and subscriptions, added on their day. To make one, choose how often it repeats when you add the expense." xml:space="preserve">
-    <value>Alquiler, facturas y suscripciones, añadidos en su día. Para crear uno, elige cada cuánto se repite al añadir el gasto.</value>
   </data>
   <data name="Nothing repeats yet" xml:space="preserve">
     <value>Todavía no se repite nada</value>
@@ -6129,7 +6123,22 @@
   <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
     <value>No aparece en el banco: ningún cargo coincidió con este gasto recurrente en siete días. Mantenlo, elimínalo o pausa la repetición desde Gastos recurrentes del grupo.</value>
   </data>
-  <data name="Looks like this repeats every month ({0} times so far)" xml:space="preserve">
-    <value>Parece que se repite cada mes ({0} veces hasta ahora)</value>
+  <data name="Rent, bills and subscriptions. The ones your bank charges every month are found and filed on their own; add any other here." xml:space="preserve">
+    <value>Alquiler, facturas y suscripciones. Los que tu banco cobra cada mes se detectan y se registran solos; añade aquí cualquier otro.</value>
+  </data>
+  <data name="Found in the bank" xml:space="preserve">
+    <value>Detectado en el banco</value>
+  </data>
+  <data name="Filed when the bank charges it, next around {0}" xml:space="preserve">
+    <value>Se registra cuando el banco lo cobra; el próximo, hacia el {0}</value>
+  </data>
+  <data name="Add a repeating expense" xml:space="preserve">
+    <value>Añadir un gasto que se repite</value>
+  </data>
+  <data name="New repeating expense" xml:space="preserve">
+    <value>Nuevo gasto que se repite</value>
+  </data>
+  <data name="First one on" xml:space="preserve">
+    <value>El primero, el</value>
   </data>
 </root>

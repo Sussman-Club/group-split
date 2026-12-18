@@ -1,7 +1,6 @@
 using GroupSplit.API.Errors;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking.Suggestions;
-using GroupSplit.API.Services.RecurringExpenses;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
@@ -76,12 +75,6 @@ public interface IInboxService
 
     /// <summary>Puts an ignored row back.</summary>
     Task Restore(Guid id, CancellationToken ct = default);
-
-    /// <summary>
-    /// The monthly series a waiting row looks like the latest of, so filing it can offer to
-    /// repeat it; null when there is none, or the row is not waiting.
-    /// </summary>
-    Task<RecurringSeriesHint?> Repeats(Guid id, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -107,9 +100,7 @@ public sealed class InboxService(
     ITransactionService transactions,
     IDuplicateMatcher matcher,
     IFilingSuggester suggester,
-    IAccountDataGuard accountData,
-    IRecurringSeries series,
-    IRecurringExpenseService recurring) : IInboxService
+    IAccountDataGuard accountData) : IInboxService
 {
     public Task<IQueryable<BankTransaction>> List(InboxFilter? filter, CancellationToken ct = default)
     {
@@ -246,26 +237,12 @@ public sealed class InboxService(
 
         await dbContext.SaveChangesAsync(ct);
 
-        // In the same transaction, so a repeat that is refused leaves the row waiting.
-        if (request.Repeat is { } repeat)
-        {
-            await recurring.Repeat(expense.Id, repeat with { From = row.Date }, ct);
-        }
-
         if (transaction is not null)
         {
             await transaction.CommitAsync(ct);
         }
 
         return expense;
-    }
-
-    public async Task<RecurringSeriesHint?> Repeats(Guid id, CancellationToken ct = default)
-    {
-        var row = await Owned().AsNoTracking()
-            .FirstOrDefaultAsync(row => row.Id == id && row.Status == BankTransactionStatus.New, ct);
-
-        return row is null ? null : await series.ForRow(row, userContext.User.Id, ct);
     }
 
     /// <summary>

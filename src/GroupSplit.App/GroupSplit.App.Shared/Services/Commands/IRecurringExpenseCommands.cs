@@ -14,6 +14,8 @@ public interface IRecurringExpenseCommands
 {
     Task<IReadOnlyList<RecurringExpenseResponse>?> ForGroupAsync(Guid groupId, CancellationToken ct = default);
 
+    Task<RecurringExpenseResponse?> CreateAsync(RecurringExpenseRequest request, CancellationToken ct = default);
+
     Task<RecurringExpenseResponse?> UpdateAsync(Guid id, RecurringExpenseRequest request, CancellationToken ct = default);
 
     Task<RecurringExpenseResponse?> SetPausedAsync(Guid id, bool paused, CancellationToken ct = default);

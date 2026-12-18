@@ -1,8 +1,9 @@
 @using GroupSplit.Shared
 @namespace GroupSplit.App.Shared.Components
 
-@* Changes a repeating expense's name, amount, payer and how often it comes round. Only the
-   occurrences still to come change; the category and split stay as they were set up. *@
+@* Adds a repeating expense, or changes one's name, amount, payer and how often it comes
+   round. A change touches only the occurrences still to come; the category and split stay as
+   they were set up. *@
 <MudDialog>
     <DialogContent>
         <MudForm @ref="_form" Model="_model">
@@ -34,12 +35,30 @@
                     <MudSelectItem T="RepeatFrequency" Value="@frequency">@RepeatCopy.Every(frequency)</MudSelectItem>
                 }
             </MudSelect>
-            <MudText Typo="Typo.body2" Class="gs-muted">@Loc["Expenses it already added stay as they are."]</MudText>
+            @if (Adding)
+            {
+                <MudDatePicker ShowToolbar="false" @bind-Date="_firstOn" Label="@Loc["First one on"]"
+                               Variant="Variant.Outlined" data-testid="recurring-first-on"/>
+                @if (Categories.Count > 0)
+                {
+                    <MudSelect T="Guid?" @bind-Value="_model.CategoryId" Label="@Loc["Category"]" Variant="Variant.Outlined"
+                               Clearable="true" data-testid="recurring-category">
+                        @foreach (var category in Categories)
+                        {
+                            <MudSelectItem T="Guid?" Value="@((Guid?)category.Id)">@category.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Class="gs-muted">@Loc["Expenses it already added stay as they are."]</MudText>
+            }
         </MudForm>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="@(() => MudDialog.Cancel())">@Loc["Cancel"]</MudButton>
-        <MudButton Variant="Variant.Filled" Class="gs-btn-pill" Color="Color.Primary" OnClick="@SubmitAsync">@Loc["Save"]</MudButton>
+        <MudButton Variant="Variant.Filled" Class="gs-btn-pill" Color="Color.Primary" OnClick="@SubmitAsync">@(Adding ? Loc["Add"] : Loc["Save"])</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -50,14 +69,33 @@
     [Parameter] public IReadOnlyList<UserInfo> Members { get; set; } = [];
     [Parameter] public string? Currency { get; set; }
 
+    /// <summary>A new one: the first day and the category are asked for too.</summary>
+    [Parameter] public bool Adding { get; set; }
+
+    /// <summary>The group's categories to pick from when adding.</summary>
+    [Parameter] public IReadOnlyList<CategoryResponse> Categories { get; set; } = [];
+
     private MudForm _form = null!;
     private RecurringExpenseRequest _model = null!;
+    private DateTime? _firstOn;
 
-    protected override void OnInitialized() => _model = Details with { };
+    protected override void OnInitialized()
+    {
+        _model = Details with { };
+        _firstOn = Details.StartsOn == default ? null : Details.StartsOn.ToDateTime(TimeOnly.MinValue);
+    }
 
     private async Task SubmitAsync()
     {
         await _form.ValidateAsync();
+        if (Adding)
+        {
+            if (_firstOn is not { } firstOn)
+                return;
+
+            _model.StartsOn = DateOnly.FromDateTime(firstOn);
+        }
+
         if (_form.IsValid)
             MudDialog.Close(DialogResult.Ok(_model));
     }

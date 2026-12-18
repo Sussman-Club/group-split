@@ -4,6 +4,7 @@ using GroupSplit.App.Shared.Components;
 using GroupSplit.App.Shared.Services.Commands;
 using GroupSplit.App.Shared.Services.Users;
 using GroupSplit.Shared;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -12,8 +13,9 @@ using MudBlazor;
 namespace GroupSplit.App.Web.Test.Components;
 
 /// <summary>
-/// A group's repeating expenses in its settings (#546): what comes round next, why one is
-/// held back, and pausing, changing and stopping one.
+/// A group's repeating expenses in its settings (#546), the only place one is added: what
+/// comes round next, why one is held back, the ones found in the bank, and adding, pausing,
+/// changing and stopping one.
 /// </summary>
 public class GroupRecurringExpensesTest : ComponentTest
 {
@@ -27,7 +29,12 @@ public class GroupRecurringExpensesTest : ComponentTest
     public GroupRecurringExpensesTest()
     {
         Services.AddSingleton(_recurring.Object);
-        Services.AddSingleton(Mock.Of<IGroupsClient>());
+        var groups = new Mock<IGroupsClient>();
+        groups.Setup(client => client.GetGroupMembersAsync(Flat, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        Services.AddSingleton(groups.Object);
+        var categories = new Mock<ICategoriesClient>();
+        categories.Setup(client => client.GetCategoriesAsync(Flat, It.IsAny<bool?>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        Services.AddSingleton(categories.Object);
         Services.AddSingleton(_transactions.Object);
         Services.AddScoped<IRecurringExpenseCommands, RecurringExpenseCommands>();
     }
@@ -184,6 +191,51 @@ public class GroupRecurringExpensesTest : ComponentTest
         await Button(section, "Pause it").ClickAsync(new MouseEventArgs());
 
         section.WaitForAssertion(() => Assert.NotNull(Action(section, "Resume Rent")));
+    }
+
+    [Fact]
+    public async Task One_found_in_the_bank_says_it_is_filed_when_the_bank_charges_it()
+    {
+        Listing(ARent() with { FromBank = true });
+
+        var (section, _) = await RenderAsync();
+
+        Assert.Contains("Found in the bank", section.Find("[data-testid=recurring-from-bank]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Filed when the bank charges it, next around 1 Dec 2026",
+            section.Find("[data-testid=recurring-next]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task One_set_up_by_hand_is_not_marked_as_found_in_the_bank()
+    {
+        Listing(ARent());
+
+        var (section, _) = await RenderAsync();
+
+        Assert.Empty(section.FindAll("[data-testid=recurring-from-bank]"));
+    }
+
+    [Fact]
+    public async Task Adding_one_sets_it_up_in_the_group_and_lists_it()
+    {
+        _recurring.SetupSequence(client => client.GetRecurringExpensesAsync(Flat, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([])
+            .ReturnsAsync([ARent()]);
+        _recurring.Setup(client => client.CreateRecurringExpenseAsync(It.IsAny<RecurringExpenseRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ARent());
+
+        var (section, dialogs) = await RenderAsync();
+        await Button(section, "New repeating expense").ClickAsync(new MouseEventArgs());
+        var inputs = dialogs.FindAll("input");
+        await inputs[0].InputAsync(new ChangeEventArgs { Value = "Rent" });
+        await dialogs.FindAll("input")[1].ChangeAsync(new ChangeEventArgs { Value = "900" });
+        await dialogs.FindAll("button").Last(button => button.TextContent.Trim() == "Add").ClickAsync(new MouseEventArgs());
+
+        section.WaitForAssertion(() => Assert.Single(section.FindAll("[data-testid=recurring-expense]")));
+        _recurring.Verify(client => client.CreateRecurringExpenseAsync(It.Is<RecurringExpenseRequest>(request =>
+                request.GroupId == Flat && request.Name == "Rent" && request.Amount == 900 &&
+                request.Frequency == RepeatFrequency.Monthly && request.StartsOn != default),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static IElement Button(IRenderedComponent<GroupRecurringExpenses> section, string text) =>

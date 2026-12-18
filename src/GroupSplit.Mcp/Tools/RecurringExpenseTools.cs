@@ -6,12 +6,12 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 public sealed class RecurringExpenseTools
 {
-    [McpServerTool(Name = "list_recurring_expenses", ReadOnly = true, Destructive = false, Idempotent = true), Description("List a group's repeating expenses that have not been stopped, the next due first. Each says its next day, whether it is paused, and why its next day could not be created when something is in the way (problem). When the payer has a bank linked, lastOccurrence.bankCheck says whether its charge was matched (Confirmed: the expense took the bank's date and amount) and notSeen names the latest occurrence with no charge within seven days of its day; pausedForNoCharge means two in a row had none and the app paused it. previousAmount is set when a fixed price changed at the bank; details.amount is the new one.")]
+    [McpServerTool(Name = "list_recurring_expenses", ReadOnly = true, Destructive = false, Idempotent = true), Description("List a group's repeating expenses that have not been stopped, the next due first. Each says its next day, whether it is paused, and why its next day could not be created when something is in the way (problem). When the payer has a bank linked, lastOccurrence.bankCheck says whether its charge was matched (Confirmed: the expense took the bank's date and amount) and notSeen names the latest occurrence with no charge within seven days of its day; pausedForNoCharge means two in a row had none and the app paused it. previousAmount is set when a fixed price changed at the bank; details.amount is the new one. fromBank means the app found it in the payer's bank: each expense is filed when its charge arrives, none ahead of it, and nextOn is when the next charge is expected.")]
     public static Task<ICollection<RecurringExpenseResponse>> ListRecurringExpenses(Recurring_expensesClient client, Guid groupId, CancellationToken ct = default) =>
         client.GetRecurringExpensesAsync(groupId, ct);
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "create_recurring_expense", ReadOnly = false, Destructive = false, Idempotent = false), Description("Set up an expense that repeats weekly, monthly or yearly from startsOn. Each occurrence becomes an ordinary expense on its day, with source Schedule. A startsOn in the past only fixes the day; nothing before today is created. Fields mean what they mean on create_expense. To record today's and repeat it, pass repeat on create_expense instead. Confirm the amount, payer and split with the user first.")]
+    [McpServerTool(Name = "create_recurring_expense", ReadOnly = false, Destructive = false, Idempotent = false), Description("Set up an expense that repeats weekly, monthly or yearly from startsOn. Each occurrence becomes an ordinary expense on its day, with source Schedule. A startsOn in the past only fixes the day; nothing before today is created. Fields mean what they mean on create_expense. Confirm the amount, payer and split with the user first.")]
     public static Task<RecurringExpenseResponse> CreateRecurringExpense(Recurring_expensesClient client, RecurringExpenseRequest recurring, CancellationToken ct = default) =>
         client.CreateRecurringExpenseAsync(recurring, ct);
 
@@ -31,7 +31,7 @@ public sealed class RecurringExpenseTools
         paused ? client.PauseRecurringExpenseAsync(recurringExpenseId, ct) : client.ResumeRecurringExpenseAsync(recurringExpenseId, ct);
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "stop_recurring_expense", ReadOnly = false, Destructive = true, Idempotent = true), Description("Stop a repeating expense for good, after the user confirms. Expenses it already created stay, and the expenses up to today no longer count toward the hint get_bank_row gives.")]
+    [McpServerTool(Name = "stop_recurring_expense", ReadOnly = false, Destructive = true, Idempotent = true), Description("Stop a repeating expense for good, after the user confirms. Expenses it already created stay, and the expenses up to today no longer count when the app looks for repeating charges in the bank.")]
     public static async Task StopRecurringExpense(Recurring_expensesClient client, Guid recurringExpenseId, CancellationToken ct = default) =>
         await client.StopRecurringExpenseAsync(recurringExpenseId, ct);
 }

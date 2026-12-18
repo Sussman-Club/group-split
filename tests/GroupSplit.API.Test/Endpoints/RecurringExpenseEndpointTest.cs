@@ -7,8 +7,8 @@ using GroupSplit.Shared;
 namespace GroupSplit.API.Test.Endpoints;
 
 /// <summary>
-/// Repeating expenses over HTTP (#546): one asked for with the expense itself, and the group's
-/// list, pause and stop.
+/// Repeating expenses over HTTP (#546): adding one, as the group's settings do, and the
+/// group's list, pause and stop.
 /// </summary>
 public class RecurringExpenseEndpointTest
 {
@@ -17,21 +17,21 @@ public class RecurringExpenseEndpointTest
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task An_expense_saved_with_repeat_is_listed_from_the_next_month_and_can_be_paused_and_stopped()
+    public async Task One_added_is_listed_from_its_first_day_and_can_be_paused_and_stopped()
     {
         await using var host = await ApiEndpointHost.StartAsync();
         var group = await Read<GroupResponse>(await host.Client.PostAsJsonAsync("/groups",
             new CreateGroupRequest { Name = "Home" }, Json, Ct));
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var firstOn = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(1);
 
         // On the wire by name, as an agent or the app sends it.
-        var created = await host.Client.PostAsJsonAsync("/transactions", new
+        var created = await host.Client.PostAsJsonAsync("/recurring-expenses", new
         {
             groupId = group.Id,
             name = "Rent",
             amount = 900,
-            dateTime = DateTimeOffset.UtcNow,
-            repeat = new { frequency = "Monthly", from = today }
+            frequency = "Monthly",
+            startsOn = firstOn
         }, Json, Ct);
         created.EnsureSuccessStatusCode();
 
@@ -39,7 +39,8 @@ public class RecurringExpenseEndpointTest
             $"/recurring-expenses?groupId={group.Id}", Json, Ct) ?? []);
         Assert.Equal("Rent", listed.Details.Name);
         Assert.Equal(RepeatFrequency.Monthly, listed.Details.Frequency);
-        Assert.Equal(today.AddMonths(1), listed.NextOn);
+        Assert.Equal(firstOn, listed.NextOn);
+        Assert.False(listed.FromBank);
 
         var paused = await Read<RecurringExpenseResponse>(
             await host.Client.PostAsync($"/recurring-expenses/{listed.Id}/pause", null, Ct));

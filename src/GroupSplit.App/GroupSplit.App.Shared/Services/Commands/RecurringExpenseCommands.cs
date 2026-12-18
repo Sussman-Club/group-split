@@ -27,6 +27,19 @@ public sealed class RecurringExpenseCommands(
         return done ? loaded : null;
     }
 
+    public async Task<RecurringExpenseResponse?> CreateAsync(RecurringExpenseRequest request,
+        CancellationToken ct = default)
+    {
+        RecurringExpenseResponse? created = null;
+        var done = await errors.TryAsync(async () =>
+        {
+            created = await recurring.CreateRecurringExpenseAsync(request, ct);
+            snackbar.Add(UiText.Format($"{created.Details.Name} added."), Severity.Success);
+        }, UiText.Get("Could not save the repeating expense."));
+
+        return done ? created : null;
+    }
+
     public async Task<RecurringExpenseResponse?> UpdateAsync(Guid id, RecurringExpenseRequest request,
         CancellationToken ct = default)
     {

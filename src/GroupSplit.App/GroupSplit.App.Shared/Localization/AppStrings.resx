@@ -6024,9 +6024,6 @@
   <data name="Repeats" xml:space="preserve">
     <value>Repeats</value>
   </data>
-  <data name="Doesn&#x27;t repeat" xml:space="preserve">
-    <value>Doesn't repeat</value>
-  </data>
   <data name="Expenses it already added stay as they are." xml:space="preserve">
     <value>Expenses it already added stay as they are.</value>
   </data>
@@ -6035,9 +6032,6 @@
   </data>
   <data name="Rent, bills and subscriptions" xml:space="preserve">
     <value>Rent, bills and subscriptions</value>
-  </data>
-  <data name="Rent, bills and subscriptions, added on their day. To make one, choose how often it repeats when you add the expense." xml:space="preserve">
-    <value>Rent, bills and subscriptions, added on their day. To make one, choose how often it repeats when you add the expense.</value>
   </data>
   <data name="Nothing repeats yet" xml:space="preserve">
     <value>Nothing repeats yet</value>
@@ -6129,7 +6123,22 @@
   <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
     <value>Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses.</value>
   </data>
-  <data name="Looks like this repeats every month ({0} times so far)" xml:space="preserve">
-    <value>Looks like this repeats every month ({0} times so far)</value>
+  <data name="Rent, bills and subscriptions. The ones your bank charges every month are found and filed on their own; add any other here." xml:space="preserve">
+    <value>Rent, bills and subscriptions. The ones your bank charges every month are found and filed on their own; add any other here.</value>
+  </data>
+  <data name="Found in the bank" xml:space="preserve">
+    <value>Found in the bank</value>
+  </data>
+  <data name="Filed when the bank charges it, next around {0}" xml:space="preserve">
+    <value>Filed when the bank charges it, next around {0}</value>
+  </data>
+  <data name="Add a repeating expense" xml:space="preserve">
+    <value>Add a repeating expense</value>
+  </data>
+  <data name="New repeating expense" xml:space="preserve">
+    <value>New repeating expense</value>
+  </data>
+  <data name="First one on" xml:space="preserve">
+    <value>First one on</value>
   </data>
 </root>

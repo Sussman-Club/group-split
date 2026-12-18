@@ -25,6 +25,12 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                 type: "uuid",
                 nullable: true);
 
+            migrationBuilder.AddColumn<DateTimeOffset>(
+                name: "AutoFiledAt",
+                table: "BankTransaction",
+                type: "timestamp with time zone",
+                nullable: true);
+
             migrationBuilder.CreateTable(
                 name: "RecurringExpense",
                 columns: table => new
@@ -43,6 +49,7 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     PausedForNoCharge = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                     NameDrifts = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                     PreviousAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: true),
+                    FromBank = table.Column<bool>(type: "boolean", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
@@ -112,6 +119,10 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
             migrationBuilder.DropColumn(
                 name: "RecurringExpenseId",
                 table: "Transaction");
+
+            migrationBuilder.DropColumn(
+                name: "AutoFiledAt",
+                table: "BankTransaction");
         }
     }
 }

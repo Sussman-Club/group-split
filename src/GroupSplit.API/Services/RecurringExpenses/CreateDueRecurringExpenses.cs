@@ -49,7 +49,9 @@ internal sealed class CreateDueRecurringExpensesHandler(
         await using (var scope = scopes.CreateAsyncScope())
         {
             due = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<RecurringExpense>()
-                .Where(recurring => recurring.StoppedAt == null && recurring.PausedAt == null && recurring.NextOn <= today)
+                // One found in the bank waits for its charge instead.
+                .Where(recurring => recurring.StoppedAt == null && recurring.PausedAt == null && !recurring.FromBank &&
+                                    recurring.NextOn <= today)
                 .Select(recurring => recurring.Id)
                 .ToListAsync(cancellationToken);
         }
@@ -96,7 +98,7 @@ internal sealed class CreateDueRecurringExpensesHandler(
                     .FirstOrDefaultAsync(r => r.Id == id, ct);
 
                 if (recurring is null || recurring.StoppedAt is not null || recurring.PausedAt is not null ||
-                    recurring.NextOn > today)
+                    recurring.FromBank || recurring.NextOn > today)
                 {
                     return;
                 }

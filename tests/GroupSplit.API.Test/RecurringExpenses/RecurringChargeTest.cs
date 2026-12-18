@@ -242,11 +242,8 @@ public class RecurringChargeTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         await inbox.File(first.Id, new FileBankTransactionRequest { GroupId = group }, Ct);
         _clock.SetUtcNow(At(2026, 10, 11));
         var second = await Row(Me.Id, 12.34m, new DateOnly(2026, 10, 10), "Peacock", "s1", peacock);
-        await inbox.File(second.Id, new FileBankTransactionRequest
-        {
-            GroupId = group,
-            Repeat = new RepeatExpenseRequest(RepeatFrequency.Monthly, null)
-        }, Ct);
+        var filed = await inbox.File(second.Id, new FileBankTransactionRequest { GroupId = group }, Ct);
+        await Recurring.Repeat(filed.Id, new RepeatExpenseRequest(RepeatFrequency.Monthly, null), Ct);
 
         await RunOn(2026, 11, 10);
         await Row(Me.Id, 14.58m, new DateOnly(2026, 11, 10), "Peacock", "o1", peacock);
