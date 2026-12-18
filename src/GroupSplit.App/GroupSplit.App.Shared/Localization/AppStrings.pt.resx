@@ -6243,4 +6243,55 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>Não foi possível copiar. Selecione o endereço e copie à mão.</value>
   </data>
+  <data name="{0}'s share" xml:space="preserve">
+    <value>Parte de {0}</value>
+  </data>
+  <data name="Filed from the bank" xml:space="preserve">
+    <value>Adicionado a partir do banco</value>
+  </data>
+  <data name="Added automatically" xml:space="preserve">
+    <value>Adicionado automaticamente</value>
+  </data>
+  <data name="Changed automatically" xml:space="preserve">
+    <value>Alterado automaticamente</value>
+  </data>
+  <data name="Deleted automatically" xml:space="preserve">
+    <value>Eliminado automaticamente</value>
+  </data>
+  <data name="You recorded this repayment" xml:space="preserve">
+    <value>Registou este pagamento</value>
+  </data>
+  <data name="{0} recorded this repayment" xml:space="preserve">
+    <value>{0} registou este pagamento</value>
+  </data>
+  <data name="You added this" xml:space="preserve">
+    <value>Adicionou isto</value>
+  </data>
+  <data name="{0} added this" xml:space="preserve">
+    <value>{0} adicionou isto</value>
+  </data>
+  <data name="You changed this" xml:space="preserve">
+    <value>Alterou isto</value>
+  </data>
+  <data name="{0} changed this" xml:space="preserve">
+    <value>{0} alterou isto</value>
+  </data>
+  <data name="You deleted this" xml:space="preserve">
+    <value>Eliminou isto</value>
+  </data>
+  <data name="{0} deleted this" xml:space="preserve">
+    <value>{0} eliminou isto</value>
+  </data>
+  <data name="Added on its day by a repeating expense" xml:space="preserve">
+    <value>Adicionado no seu dia por uma despesa que se repete</value>
+  </data>
+  <data name="Changed once since it was added" xml:space="preserve">
+    <value>Alterado uma vez desde que foi adicionado</value>
+  </data>
+  <data name="Changed {0} times since it was added" xml:space="preserve">
+    <value>Alterado {0} vezes desde que foi adicionado</value>
+  </data>
+  <data name="Not changed since it was added" xml:space="preserve">
+    <value>Sem alterações desde que foi adicionado</value>
+  </data>
 </root>

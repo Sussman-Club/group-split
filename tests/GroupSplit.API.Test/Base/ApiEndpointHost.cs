@@ -170,6 +170,7 @@ internal sealed class ApiEndpointHost : IAsyncDisposable
         // The production list, so a test host cannot drift from what actually runs.
         builder.Services.AddDomainServices();
         builder.Services.AddReceiptInboxEvents<AppDbContext>();
+        builder.Services.AddTransactionHistory<AppDbContext>();
         builder.Services.AddApiValidation();
         builder.Services.AddApiErrorHandling();
         builder.Services.AddApiRateLimiting();
