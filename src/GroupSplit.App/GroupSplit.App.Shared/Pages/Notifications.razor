@@ -41,44 +41,53 @@ else if (_items.Count == 0)
 }
 else
 {
-    <ul class="gs-card gs-notifications">
-        @foreach (var run in Runs())
-        {
-            if (run.Count == 1)
-            {
-                <li @key="run[0].Id">@Row(run[0], TextOf(run[0]))</li>
-                continue;
-            }
-
-            var head = run[0];
-            var open = _expanded.Contains(head.Id);
-            var unread = run.Any(n => n.ReadAt is null);
-            <li @key="head.Id">
-                <button type="button" class="gs-notification @(unread ? "unread" : null)" aria-expanded="@(open ? "true" : "false")"
-                        @onclick="() => ToggleAsync(run)">
-                    <span class="gs-row-icon"><MudIcon Icon="@IconOf(head.Kind)" /></span>
-                    <span class="gs-notification-body">
-                        <span class="gs-notification-text">@GroupedTextOf(head, run.Count)</span>
-                        <span class="meta">@When(head.CreatedAt)</span>
-                    </span>
-                    @if (unread)
-                    {
-                        <span class="gs-notification-dot" role="img" aria-label="@Loc["Unread"]"></span>
-                    }
-                    <MudIcon Class="gs-notification-chevron" Icon="@(open ? Icons.Material.Rounded.ExpandLess : Icons.Material.Rounded.ExpandMore)" />
-                </button>
-                @if (open)
+    @foreach (var day in Days())
+    {
+        <section class="gs-notifications-day" @key="day.Label">
+            <h2>@day.Label</h2>
+            <ul class="gs-card gs-notifications">
+                @foreach (var run in day.Runs)
                 {
-                    <ul class="gs-notification-children">
-                        @foreach (var notification in run)
+                    if (run.Count == 1)
+                    {
+                        <li @key="run[0].Id">@Row(run[0], TextOf(run[0]))</li>
+                        continue;
+                    }
+
+                    var head = run[0];
+                    var open = _expanded.Contains(head.Id);
+                    var unread = run.Any(n => n.ReadAt is null);
+                    <li @key="head.Id">
+                        <button type="button" class="gs-notification @(unread ? "unread" : null)" aria-expanded="@(open ? "true" : "false")"
+                                @onclick="() => ToggleAsync(run)">
+                            <span class="gs-row-icon @ToneOf(head.Kind)">
+                                <MudIcon Icon="@IconOf(head.Kind)" />
+                                <span class="gs-notification-count" aria-hidden="true">@run.Count</span>
+                            </span>
+                            <span class="gs-notification-body">
+                                <span class="gs-notification-text">@GroupedTextOf(head, run.Count)</span>
+                                <span class="meta">@TimeOf(head.CreatedAt)</span>
+                            </span>
+                            @if (unread)
+                            {
+                                <span class="gs-notification-dot" role="img" aria-label="@Loc["Unread"]"></span>
+                            }
+                            <MudIcon Class="gs-notification-chevron" Icon="@(open ? Icons.Material.Rounded.ExpandLess : Icons.Material.Rounded.ExpandMore)" />
+                        </button>
+                        @if (open)
                         {
-                            <li @key="notification.Id">@Row(notification, notification.SubjectName ?? TextOf(notification))</li>
+                            <ul class="gs-notification-children">
+                                @foreach (var notification in run)
+                                {
+                                    <li @key="notification.Id">@Row(notification, notification.SubjectName ?? TextOf(notification))</li>
+                                }
+                            </ul>
                         }
-                    </ul>
+                    </li>
                 }
-            </li>
-        }
-    </ul>
+            </ul>
+        </section>
+    }
 
     @if (_items.Count < _total)
     {
@@ -189,6 +198,26 @@ else
         return runs;
     }
 
+    /// <summary>The runs under the day they happened on, as the person's calendar has it.</summary>
+    private List<(string Label, List<List<NotificationResponse>> Runs)> Days()
+    {
+        var days = new List<(string Label, List<List<NotificationResponse>> Runs)>();
+        foreach (var run in Runs())
+        {
+            var label = Clock.Relative(run[0].CreatedAt);
+            if (days.Count > 0 && days[^1].Label == label)
+            {
+                days[^1].Runs.Add(run);
+            }
+            else
+            {
+                days.Add((label, [run]));
+            }
+        }
+
+        return days;
+    }
+
     /// <summary>Opening a row of several shows each one, and counts as having seen them.</summary>
     private async Task ToggleAsync(List<NotificationResponse> run)
     {
@@ -205,14 +234,18 @@ else
 
     private RenderFragment Row(NotificationResponse notification, string text) =>
         @<button type="button" class="gs-notification @(notification.ReadAt is null ? "unread" : null)" @onclick="() => OpenAsync(notification)">
-            <span class="gs-row-icon"><MudIcon Icon="@IconOf(notification.Kind)" /></span>
+            <span class="gs-row-icon @ToneOf(notification.Kind)"><MudIcon Icon="@IconOf(notification.Kind)" /></span>
             <span class="gs-notification-body">
                 <span class="gs-notification-text">@text</span>
-                <span class="meta">@When(notification.CreatedAt)</span>
+                <span class="meta">@TimeOf(notification.CreatedAt)</span>
             </span>
             @if (notification.ReadAt is null)
             {
                 <span class="gs-notification-dot" role="img" aria-label="@Loc["Unread"]"></span>
+            }
+            @if (notification.Route is not null)
+            {
+                <MudIcon Class="gs-notification-go" Icon="@Icons.Material.Rounded.ChevronRight" />
             }
         </button>;
 
@@ -244,8 +277,7 @@ else
         }
     }
 
-    private string When(DateTimeOffset at) =>
-        $"{Clock.Relative(at)}, {Clock.FormatTime(TimeOnly.FromDateTime(Clock.Local(at).DateTime))}";
+    private string TimeOf(DateTimeOffset at) => Clock.FormatTime(TimeOnly.FromDateTime(Clock.Local(at).DateTime));
 
     /// <summary>
     /// The sentence in the reader's language. The two about a repeating expense name it and
@@ -281,6 +313,17 @@ else
             _ => TextOf(n)
         };
     }
+
+    /// <summary>The colour of the row's mark: what it is about, read at a glance.</summary>
+    private static string? ToneOf(PushNotificationKind kind) => kind switch
+    {
+        PushNotificationKind.ExpenseCreated or PushNotificationKind.ExpenseChanged
+            or PushNotificationKind.RecurringPriceChanged or PushNotificationKind.RecurringFoundInBank => "tone-expense",
+        PushNotificationKind.Settlement => "tone-settled",
+        PushNotificationKind.PaymentRequest => "tone-request",
+        PushNotificationKind.BankSyncIssue or PushNotificationKind.RecurringChargeNotSeen => "tone-attention",
+        _ => null
+    };
 
     private static string IconOf(PushNotificationKind kind) => kind switch
     {
