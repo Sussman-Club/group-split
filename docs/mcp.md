@@ -97,11 +97,12 @@ repetition. A charge that posts later still links and clears it. Two not seen in
 row pause the repeating expense with `pausedForNoCharge`; resuming clears it.
 
 Series nobody set up are found in the bank. After every sync, and in the daily run, a waiting
-row is the next charge of a monthly series when, filed, it would be the latest of at least
+row is the next charge of a monthly or yearly series when, filed, it would be the latest of at least
 three expenses in one group with the same merchant (or, without one, the same name
 ignoring case and punctuation), each 25 to 38 days after the one before, the latest
 within 40 days, the last three within 25% of each other, typically costing at least
-1.00. Who paid does not matter, so a bill that moved to another member's card is still
+1.00. A yearly series needs only two, 350 to 380 days apart with nothing else from
+the merchant in between, within 25% of each other. Who paid does not matter, so a bill that moved to another member's card is still
 one series, unless the row's owner pays that merchant in another group of theirs, which
 makes it their own subscription. A merchant the group was charged by twice within 20 days
 in the last six months is a shop, not a bill, and is never a series. Bills whose name

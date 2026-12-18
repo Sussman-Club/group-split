@@ -8,17 +8,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GroupSplit.API.Services.RecurringExpenses;
 
-/// <summary>A monthly series an expense or a bank row is the latest of.</summary>
+/// <summary>A monthly or yearly series an expense or a bank row is the latest of.</summary>
 /// <param name="Count">How many times it has come, the latest included.</param>
 /// <param name="AmountVaries">The last three were not all the same amount.</param>
 /// <param name="NameDrifts">It was found by category and amount, under more than one name.</param>
 /// <param name="Earlier">The expenses before the latest, oldest first.</param>
+/// <param name="Frequency">Monthly or yearly.</param>
 public sealed record RecognizedSeries(Guid GroupId, int Count, bool AmountVaries, bool NameDrifts,
-    IReadOnlyList<Guid> Earlier);
+    IReadOnlyList<Guid> Earlier, RepeatFrequency Frequency);
 
 /// <summary>
-/// Recognizes monthly series in what somebody has been paying, so the next charge of one
-/// can be filed from the bank on its own (see <see cref="IRecurringCharges"/>).
+/// Recognizes monthly and yearly series in what somebody has been paying, so the next
+/// charge of one can be filed from the bank on its own (see <see cref="IRecurringCharges"/>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -29,6 +30,12 @@ public sealed record RecognizedSeries(Guid GroupId, int Count, bool AmountVaries
 /// <see cref="FewestInARow"/> must be within a quarter of each other; earlier ones may differ
 /// more, because a subscription's price rises over the years. A series that typically costs
 /// less than <see cref="SmallestAmount"/> is not worth filing on its own.
+/// </para>
+/// <para>
+/// A yearly series needs only <see cref="FewestYearly"/>, each between
+/// <see cref="ShortestYearlyGap"/> and <see cref="LongestYearlyGap"/> days after the one
+/// before with nothing else from the merchant in between, and within a quarter of each
+/// other. Waiting for a third would take two years.
 /// </para>
 /// <para>
 /// Who paid does not matter: in a shared home the phone bill moves from one card to another.
@@ -82,6 +89,21 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
     internal const decimal DriftSpread = 0.01m;
     internal const int ShoppingGap = 20;
     internal const int ShoppingWithinDays = 180;
+    internal const int FewestYearly = 2;
+    internal const int ShortestYearlyGap = 350;
+    internal const int LongestYearlyGap = 380;
+
+    /// <summary>
+    /// How often a series comes: how many it takes, and the fewest and most days between two.
+    /// </summary>
+    private sealed record Rhythm(RepeatFrequency Frequency, int Fewest, int Shortest, int Longest)
+    {
+        public static readonly Rhythm Monthly = new(RepeatFrequency.Monthly, FewestInARow, ShortestGap, LongestGap);
+        public static readonly Rhythm Yearly = new(RepeatFrequency.Yearly, FewestYearly, ShortestYearlyGap, LongestYearlyGap);
+
+        /// <summary>The ones a merchant's charges are tried against, most telling first.</summary>
+        public static readonly Rhythm[] All = [Monthly, Yearly];
+    }
 
     /// <summary>Two years back from the latest: enough to say how many times it has come.</summary>
     private const int LookBackDays = 730;
@@ -218,9 +240,15 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
             return null;
         }
 
-        if (Run(Ending(latest, same.Where(expense => expense.On > since)), today) is { } run)
+        var earlier = Ending(latest, same.Where(expense => expense.On > since));
+        foreach (var rhythm in Rhythm.All)
         {
-            return run[^2].PayerId != latest.PayerId && paysElsewhere ? null : Found(latest, run, nameDrifts: false);
+            if (Run(earlier, today, rhythm) is { } run)
+            {
+                return run[^2].PayerId != latest.PayerId && paysElsewhere
+                    ? null
+                    : Found(latest, run, nameDrifts: false, rhythm);
+            }
         }
 
         if (latest.Source != TransactionSource.Bank)
@@ -234,7 +262,7 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
         // explains.
         var explained = history
             .GroupBy(Key)
-            .Where(same => same.Key != key && Run(Dated(same), today) is not null)
+            .Where(same => same.Key != key && Run(Dated(same), today, Rhythm.Monthly) is not null)
             .SelectMany(same => same)
             .Select(expense => expense.Id)
             .ToHashSet();
@@ -260,19 +288,19 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
 
             var cluster = Clusters([.. pool.Where(expense => expense.CategoryId == categoryId && expense.On > after), asLatest])
                 .First(cluster => cluster.Contains(asLatest));
-            if (Run(Ending(asLatest, cluster.Where(expense => expense != asLatest)), today) is { } drifting &&
+            if (Run(Ending(asLatest, cluster.Where(expense => expense != asLatest)), today, Rhythm.Monthly) is { } drifting &&
                 (best is null || drifting.Count > best.Count))
             {
-                best = Found(asLatest, drifting, nameDrifts: true);
+                best = Found(asLatest, drifting, nameDrifts: true, Rhythm.Monthly);
             }
         }
 
         return best;
     }
 
-    private static RecognizedSeries Found(Candidate latest, List<Candidate> run, bool nameDrifts) =>
+    private static RecognizedSeries Found(Candidate latest, List<Candidate> run, bool nameDrifts, Rhythm rhythm) =>
         new(latest.GroupId, run.Count, run.TakeLast(FewestInARow).Select(expense => expense.Amount).Distinct().Count() > 1,
-            nameDrifts, [.. run.Where(expense => expense != latest).Select(expense => expense.Id)]);
+            nameDrifts, [.. run.Where(expense => expense != latest).Select(expense => expense.Id)], rhythm.Frequency);
 
     /// <summary>
     /// The day on or before which the series' expenses do not count, because a repeating
@@ -334,9 +362,13 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
     }
 
     /// <summary>
-    /// The monthly run that ends with the latest expense, or null when it is not one.
+    /// The run in that rhythm that ends with the latest expense, or null when it is not one.
     /// </summary>
-    private static List<Candidate>? Run(List<Candidate> ordered, DateOnly today)
+    /// <remarks>
+    /// Counted back from the latest one expense at a time, so anything else of it in between
+    /// ends the run.
+    /// </remarks>
+    private static List<Candidate>? Run(List<Candidate> ordered, DateOnly today, Rhythm rhythm)
     {
         var latest = ordered[^1];
         if (latest.On < today.AddDays(-LatestWithinDays))
@@ -348,7 +380,7 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
         for (var i = ordered.Count - 2; i >= 0; i--)
         {
             var gap = run[0].On.DayNumber - ordered[i].On.DayNumber;
-            if (gap is < ShortestGap or > LongestGap ||
+            if (gap < rhythm.Shortest || gap > rhythm.Longest ||
                 !string.Equals(ordered[i].Currency, latest.Currency, StringComparison.OrdinalIgnoreCase))
             {
                 break;
@@ -357,13 +389,15 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
             run.Insert(0, ordered[i]);
         }
 
-        if (run.Count < FewestInARow)
+        if (run.Count < rhythm.Fewest)
         {
             return null;
         }
 
-        var last = run.TakeLast(FewestInARow).Select(expense => expense.Amount).Order().ToList();
-        if (last[^1] > last[0] * (1 + AmountSpread) || last[FewestInARow / 2] < SmallestAmount)
+        // The middle one is what it typically costs; of two, the lower.
+        var last = run.TakeLast(rhythm.Fewest).Select(expense => expense.Amount).Order().ToList();
+        var typical = last[(last.Count - 1) / 2];
+        if (last[^1] > last[0] * (1 + AmountSpread) || typical < SmallestAmount)
         {
             return null;
         }

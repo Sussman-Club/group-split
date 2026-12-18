@@ -118,7 +118,8 @@ public sealed class SendPushNotificationHandler(AppDbContext db, IPushSender sen
                 var template = System.Text.Json.JsonSerializer.Deserialize<RecurringExpenseRequest>(found,
                     new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
                 groupName = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "{0} comes every month, so it is now filed from your bank on its own in {1}.", template.Name, groupName);
+                    "{0} comes every {1}, so it is now filed from your bank on its own in {2}.", template.Name,
+                    template.Frequency == RepeatFrequency.Yearly ? "year" : "month", groupName);
             }
 
             if (job.Kind == PushNotificationKind.PaymentRequest)

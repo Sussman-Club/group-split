@@ -6123,8 +6123,8 @@
   <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
     <value>No aparece en el banco: ningún cargo coincidió con este gasto recurrente en siete días. Mantenlo, elimínalo o pausa la repetición desde Gastos recurrentes del grupo.</value>
   </data>
-  <data name="Rent, bills and subscriptions. The ones your bank charges every month are found and filed on their own; add any other here." xml:space="preserve">
-    <value>Alquiler, facturas y suscripciones. Los que tu banco cobra cada mes se detectan y se registran solos; añade aquí cualquier otro.</value>
+  <data name="Rent, bills and subscriptions. The ones your bank charges every month or every year are found and filed on their own; add any other here." xml:space="preserve">
+    <value>Alquiler, facturas y suscripciones. Los que tu banco cobra cada mes o cada año se detectan y se registran solos; añade aquí cualquier otro.</value>
   </data>
   <data name="Found in the bank" xml:space="preserve">
     <value>Detectado en el banco</value>

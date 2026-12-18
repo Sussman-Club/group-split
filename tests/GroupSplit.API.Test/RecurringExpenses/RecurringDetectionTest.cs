@@ -122,6 +122,43 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
     }
 
     [Fact]
+    public async Task A_charge_a_year_after_the_last_is_a_yearly_series()
+    {
+        var group = await AGroup();
+        await Expense(group, "Domain renewal", 99, 11, 20, year: 2025);
+
+        var seen = await SeenFor("Domain renewal", 99, 11, 18);
+
+        Assert.Equal(RepeatFrequency.Yearly, seen?.Frequency);
+        Assert.Equal(2, seen?.Count);
+    }
+
+    [Theory]
+    [InlineData(350, true)]
+    [InlineData(380, true)]
+    [InlineData(349, false)]
+    [InlineData(381, false)]
+    public async Task Gaps_from_350_to_380_days_count_as_a_year(int gap, bool recognized)
+    {
+        var group = await AGroup();
+        var last = new DateOnly(2026, 11, 20);
+        var before = last.AddDays(-gap);
+        await Expense(group, "Insurance", 600, before.Month, before.Day, year: before.Year);
+
+        Assert.Equal(recognized, await SeenFor("Insurance", 600, last.Month, last.Day) is not null);
+    }
+
+    [Fact]
+    public async Task A_merchant_charged_in_between_is_not_yearly()
+    {
+        var group = await AGroup();
+        await Expense(group, "Apple", 99, 11, 20, year: 2025);
+        await Expense(group, "Apple", 99, 5, 3);
+
+        Assert.Null(await SeenFor("Apple", 99, 11, 18));
+    }
+
+    [Fact]
     public async Task A_series_whose_payer_changed_is_still_one()
     {
         var group = await AGroup();
@@ -217,6 +254,22 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         Assert.True(listed.FromBank);
         Assert.Equal(new DateOnly(2026, 12, 5), listed.NextOn);
         Assert.Equal(filed.RecurringExpenseId, listed.Id);
+    }
+
+    [Fact]
+    public async Task A_yearly_charge_is_filed_on_its_own_and_expected_a_year_later()
+    {
+        var group = await AGroup();
+        await Expense(group, "Domain renewal", 99, 11, 20, year: 2025);
+        var row = await Row("Domain renewal", 99, 11, 18);
+
+        await Sync();
+
+        Assert.Equal(99, (await Filed(row)).Amount);
+        var listed = Assert.Single(await Recurring.InGroup(group, Ct));
+        Assert.True(listed.FromBank);
+        Assert.Equal(RepeatFrequency.Yearly, listed.Details.Frequency);
+        Assert.Equal(new DateOnly(2027, 11, 18), listed.NextOn);
     }
 
     [Fact]
@@ -616,7 +669,7 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
 
     private async Task<Expense> Expense(Guid group, string name, decimal amount, int month, int day,
         TransactionSource source = TransactionSource.Manual, Guid? category = null, List<SplitInput>? splits = null,
-        Guid? paidBy = null) =>
+        Guid? paidBy = null, int year = 2026) =>
         await GetService<ITransactionService>().Create(new CreateTransactionRequest
         {
             GroupId = group,
@@ -625,7 +678,7 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
             Amount = amount,
             CategoryId = category,
             Splits = splits,
-            DateTime = At(2026, month, day)
+            DateTime = At(year, month, day)
         }, source, Ct);
 
     /// <summary>

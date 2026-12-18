@@ -158,7 +158,7 @@ internal sealed class RecurringExpenseService(
         CancellationToken ct = default)
     {
         var expense = await Repeated(seen.Earlier[^1], ct);
-        var template = await TemplateFrom(expense, RepeatFrequency.Monthly, chargedOn, ct, userContext.User.Id);
+        var template = await TemplateFrom(expense, seen.Frequency, chargedOn, ct, userContext.User.Id);
 
         var recurring = new RecurringExpense
         {
