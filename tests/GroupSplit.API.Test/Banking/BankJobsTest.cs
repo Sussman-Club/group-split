@@ -64,6 +64,8 @@ public class BankJobsTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         var dispatched = _jobs.Jobs.OfType<SyncBankConnection>().Select(job => job.ConnectionId).Order().ToList();
 
         Assert.Equal(new[] { active.Id, alsoActive.Id }.Order(), dispatched);
+        // Swept syncs wait behind a webhook's or a person's own (#336).
+        Assert.All(_jobs.Jobs.OfType<SyncBankConnection>(), job => Assert.True(((IDeferrableJob)job).Deferred));
     }
 
     [Fact]
