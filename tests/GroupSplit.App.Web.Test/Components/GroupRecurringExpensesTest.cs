@@ -206,6 +206,22 @@ public class GroupRecurringExpensesTest : ComponentTest
     }
 
     [Fact]
+    public async Task One_found_in_the_bank_whose_charge_did_not_come_says_so_and_can_be_paused()
+    {
+        Listing(ARent() with { FromBank = true, MissedOn = new DateOnly(2026, 11, 1) });
+        _recurring.Setup(client => client.PauseRecurringExpenseAsync(Rent, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ARent() with { FromBank = true, Paused = true, MissedOn = new DateOnly(2026, 11, 1) });
+
+        var (section, _) = await RenderAsync();
+
+        Assert.Contains("No charge came from Ana's bank around 1 Nov 2026.",
+            section.Find("[data-testid=recurring-missed]").TextContent, StringComparison.Ordinal);
+        await Button(section, "Pause it").ClickAsync(new MouseEventArgs());
+
+        section.WaitForAssertion(() => Assert.NotNull(Action(section, "Resume Rent")));
+    }
+
+    [Fact]
     public async Task One_set_up_by_hand_is_not_marked_as_found_in_the_bank()
     {
         Listing(ARent());

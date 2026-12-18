@@ -29,6 +29,10 @@ namespace GroupSplit.Shared;
 /// Found in the payer's bank rather than set up by a person: each expense is filed when its
 /// charge comes, and <paramref name="NextOn"/> is the day it is expected around.
 /// </param>
+/// <param name="MissedOn">
+/// For one found in the bank: the day its latest charge was expected and did not come, or null
+/// while its charges keep coming.
+/// </param>
 public sealed record RecurringExpenseResponse(
     Guid Id,
     Guid GroupId,
@@ -42,4 +46,5 @@ public sealed record RecurringExpenseResponse(
     RecurringOccurrenceResponse? LastOccurrence = null,
     RecurringOccurrenceResponse? NotSeen = null,
     decimal? PreviousAmount = null,
-    bool FromBank = false);
+    bool FromBank = false,
+    DateOnly? MissedOn = null);

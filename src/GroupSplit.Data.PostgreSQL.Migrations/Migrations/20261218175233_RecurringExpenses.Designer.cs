@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 {
     [DbContext(typeof(PostgreSqlAppDbContext))]
-    [Migration("20261218161627_RecurringExpenses")]
+    [Migration("20261218175233_RecurringExpenses")]
     partial class RecurringExpenses
     {
         /// <inheritdoc />
@@ -20,7 +20,7 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1040,6 +1040,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("MissedOn")
+                        .HasColumnType("date");
 
                     b.Property<bool>("NameDrifts")
                         .ValueGeneratedOnAdd()

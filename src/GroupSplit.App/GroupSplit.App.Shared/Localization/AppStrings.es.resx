@@ -6141,4 +6141,10 @@
   <data name="First one on" xml:space="preserve">
     <value>El primero, el</value>
   </data>
+  <data name="No charge came from your bank around {0}." xml:space="preserve">
+    <value>No llegó ningún cargo de tu banco hacia el {0}.</value>
+  </data>
+  <data name="No charge came from {0}&#x27;s bank around {1}." xml:space="preserve">
+    <value>No llegó ningún cargo del banco de {0} hacia el {1}.</value>
+  </data>
 </root>

@@ -50,6 +50,7 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     NameDrifts = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                     PreviousAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: true),
                     FromBank = table.Column<bool>(type: "boolean", nullable: false),
+                    MissedOn = table.Column<DateOnly>(type: "date", nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>

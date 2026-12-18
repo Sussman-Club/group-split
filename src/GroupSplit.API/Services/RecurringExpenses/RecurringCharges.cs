@@ -29,6 +29,9 @@ namespace GroupSplit.API.Services.RecurringExpenses;
 /// (<see cref="RecurringExpense.FromBank"/>). Its expenses are filed from its charges as they
 /// come, that one first, and none is created ahead of the bank. A charge may come from any
 /// member's bank: whoever's card it was is its payer, and the next ones are expected from them.
+/// One charge of a few times the usual amount pays that many months at once, and the months it
+/// covers are not expected. When an expected charge does not come, the payer is told, and two
+/// in a row pause it, as two occurrences not seen do.
 /// </para>
 /// </remarks>
 public interface IRecurringCharges
@@ -45,7 +48,10 @@ public interface IRecurringCharges
     /// </summary>
     Task MatchAll(CancellationToken ct = default);
 
-    /// <summary>Marks the occurrences whose window has closed without a charge.</summary>
+    /// <summary>
+    /// Marks the occurrences whose window has closed without a charge, and the expected
+    /// charges of the ones found in the bank that did not come.
+    /// </summary>
     Task FlagNotSeen(CancellationToken ct = default);
 }
 
@@ -324,7 +330,7 @@ internal sealed class RecurringCharges(
     {
         for (var round = 0; round < MostRounds; round++)
         {
-            List<(Guid Recurring, Guid Row, DateOnly Expected)> pairs;
+            List<(Guid Recurring, Guid Row, DateOnly Expected, int Months)> pairs;
             await using (var scope = scopes.CreateAsyncScope())
             {
                 pairs = await BankPairs(scope.ServiceProvider.GetRequiredService<AppDbContext>(), payerId, ct);
@@ -336,11 +342,11 @@ internal sealed class RecurringCharges(
             }
 
             var filed = 0;
-            foreach (var (recurring, row, expected) in pairs)
+            foreach (var (recurring, row, expected, months) in pairs)
             {
                 try
                 {
-                    await FileCharge(payerId, recurring, row, expected, ct);
+                    await FileCharge(payerId, recurring, row, expected, months, ct);
                     filed++;
                 }
                 catch (DbUpdateConcurrencyException)
@@ -382,7 +388,7 @@ internal sealed class RecurringCharges(
     /// its merchant in another group: that charge is their own subscription.
     /// </para>
     /// </remarks>
-    private static async Task<List<(Guid Recurring, Guid Row, DateOnly Expected)>> BankPairs(AppDbContext context,
+    private static async Task<List<(Guid Recurring, Guid Row, DateOnly Expected, int Months)>> BankPairs(AppDbContext context,
         Guid payerId, CancellationToken ct)
     {
         var schedules = (await Running(context)
@@ -423,7 +429,7 @@ internal sealed class RecurringCharges(
         }
 
         var series = await SeriesOf(context, [.. schedules.Select(schedule => schedule.Recurring.Id)], ct);
-        var picks = new List<(Guid Recurring, Guid Row, DateOnly Expected)>();
+        var picks = new List<(Guid Recurring, Guid Row, DateOnly Expected, int Months)>();
         foreach (var (recurring, template) in schedules)
         {
             var ranked = rows
@@ -441,24 +447,28 @@ internal sealed class RecurringCharges(
                         Amount = template.Amount,
                         DateTime = Midday(expected)
                     };
-                    return (Row: row, Expected: expected, Charge: charge);
+                    var months = Qualifies(row, charge, series[recurring.Id]) ? 1
+                        : recurring.Frequency == RepeatFrequency.Monthly ? MonthsAtOnce(row, charge, series[recurring.Id])
+                        : 0;
+                    return (Row: row, Expected: expected, Charge: charge, Months: months);
                 })
-                .Where(candidate => Qualifies(candidate.Row, candidate.Charge, series[recurring.Id]))
+                .Where(candidate => candidate.Months > 0)
                 .Select(candidate => (candidate.Row, candidate.Expected, Days: DaysApart(candidate.Row, candidate.Charge),
-                    Off: Math.Abs(candidate.Row.Amount - template.Amount)))
+                    Off: Math.Abs(candidate.Row.Amount - template.Amount * candidate.Months), candidate.Months))
                 .OrderBy(candidate => candidate.Expected)
                 .ThenBy(candidate => candidate.Days)
+                .ThenBy(candidate => candidate.Months)
                 .ThenBy(candidate => candidate.Off)
                 .ToList();
 
             if (ranked.Count == 0 ||
                 ranked.Count > 1 && ranked[1].Expected == ranked[0].Expected && ranked[1].Days == ranked[0].Days &&
-                ranked[1].Off == ranked[0].Off)
+                ranked[1].Months == ranked[0].Months && ranked[1].Off == ranked[0].Off)
             {
                 continue;
             }
 
-            picks.Add((recurring.Id, ranked[0].Row.Id, ranked[0].Expected));
+            picks.Add((recurring.Id, ranked[0].Row.Id, ranked[0].Expected, ranked[0].Months));
         }
 
         return picks.GroupBy(pick => pick.Row).Where(same => same.Count() == 1).Select(same => same.Single()).ToList();
@@ -473,9 +483,12 @@ internal sealed class RecurringCharges(
     /// Moving <see cref="RecurringExpense.NextOn"/> past the expected day is saved with the
     /// expense, and is a concurrency token, so a charge is filed once however many runs see it.
     /// A charge from another member's bank makes them its payer, and the payer of the ones
-    /// still to come.
+    /// still to come. One that pays <paramref name="months"/> at once is filed as one expense
+    /// of its full amount, and the next charge is expected after the months it covers; its
+    /// amount is not the new price.
     /// </remarks>
-    private async Task FileCharge(Guid payerId, Guid recurringId, Guid rowId, DateOnly expected, CancellationToken ct)
+    private async Task FileCharge(Guid payerId, Guid recurringId, Guid rowId, DateOnly expected, int months,
+        CancellationToken ct)
     {
         Guid occurrenceId;
         await using (var scope = scopes.CreateAsyncScope())
@@ -487,8 +500,15 @@ internal sealed class RecurringCharges(
                 .FirstAsync(r => r.Id == recurringId, ct);
             services.GetRequiredService<ICurrentUserInitializer>().Initialize(recurring.EnteredBy);
 
-            recurring.NextOn = Recurrence.After(recurring.StartsOn, recurring.Frequency, expected);
+            var next = expected;
+            for (var month = 0; month < months; month++)
+            {
+                next = Recurrence.After(recurring.StartsOn, recurring.Frequency, next);
+            }
+
+            recurring.NextOn = next;
             recurring.Problem = null;
+            recurring.MissedOn = null;
             var template = Read(recurring.Template);
             if (template.PaidByUserId != payerId)
             {
@@ -500,7 +520,7 @@ internal sealed class RecurringCharges(
                 .CreateOccurrence(template.On(expected), recurring.Id, ct)).Id;
         }
 
-        await Link(payerId, occurrenceId, rowId, ct);
+        await Link(payerId, occurrenceId, rowId, ct, followThePrice: months == 1);
     }
 
     /// <summary>What matching needs to know about one repeating expense.</summary>
@@ -527,11 +547,7 @@ internal sealed class RecurringCharges(
             return false;
         }
 
-        var knownMerchant = row.MerchantId is { } merchant &&
-                            (merchant == occurrence.MerchantId || series.Merchants.Contains(merchant));
-        var samePlace = knownMerchant ||
-                        (row.MerchantId is null || occurrence.MerchantId is null) &&
-                        DuplicateMatcher.ReadsLike(row, occurrence);
+        var samePlace = SamePlace(row, occurrence, series, out var knownMerchant);
 
         if (samePlace &&
             (row.Amount == occurrence.Amount ||
@@ -545,10 +561,49 @@ internal sealed class RecurringCharges(
     }
 
     /// <summary>
+    /// A merchant the series has already been charged by, or -- when the row or the
+    /// occurrence names none -- names that read alike.
+    /// </summary>
+    private static bool SamePlace(BankTransaction row, Expense occurrence, Series series, out bool knownMerchant)
+    {
+        knownMerchant = row.MerchantId is { } merchant &&
+                        (merchant == occurrence.MerchantId || series.Merchants.Contains(merchant));
+        return knownMerchant ||
+               (row.MerchantId is null || occurrence.MerchantId is null) && DuplicateMatcher.ReadsLike(row, occurrence);
+    }
+
+    /// <summary>
+    /// How many months <paramref name="row"/> pays at once when it is a few times the
+    /// occurrence's amount from the same place -- an insurer paid ahead -- or 0 when it is not.
+    /// </summary>
+    /// <remarks>
+    /// Between 2 and <see cref="MostMonthsAtOnce"/>, and within a quarter of one month's
+    /// amount of that many: 504.74 against 126.29 is four months.
+    /// </remarks>
+    internal static int MonthsAtOnce(BankTransaction row, Expense occurrence, Series series)
+    {
+        if (occurrence.Amount <= 0 ||
+            !string.Equals(row.Currency, occurrence.Currency, StringComparison.OrdinalIgnoreCase) ||
+            DaysApart(row, occurrence) > WindowDays ||
+            !SamePlace(row, occurrence, series, out _))
+        {
+            return 0;
+        }
+
+        var ratio = row.Amount / occurrence.Amount;
+        var months = (int)Math.Round(ratio, MidpointRounding.AwayFromZero);
+        return months is >= 2 and <= MostMonthsAtOnce && Math.Abs(ratio - months) <= VariableShare ? months : 0;
+    }
+
+    /// <summary>A year paid at once is the most one charge is taken to cover.</summary>
+    internal const int MostMonthsAtOnce = 12;
+
+    /// <summary>
     /// Links the row as the payer, after moving the expense to the bank's day and amount and
     /// dividing the new amount the way the occurrence was divided. One save.
     /// </summary>
-    private async Task Link(Guid payerId, Guid occurrenceId, Guid rowId, CancellationToken ct)
+    private async Task Link(Guid payerId, Guid occurrenceId, Guid rowId, CancellationToken ct,
+        bool followThePrice = true)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -570,7 +625,11 @@ internal sealed class RecurringCharges(
                 .ForGroup(PushNotificationKind.ExpenseChanged, expense.GroupId, payerId, ct);
         }
 
-        await FollowThePrice(services, expense, row.Amount, ct);
+        if (followThePrice)
+        {
+            await FollowThePrice(services, expense, row.Amount, ct);
+        }
+
         expense.DateTime = Midday(row.AuthorizedDate ?? row.Date);
         row.AutoFiledAt = clock.GetUtcNow();
 
@@ -724,16 +783,99 @@ internal sealed class RecurringCharges(
         {
             await Flag(id, ct);
         }
+
+        await FlagMissed(ct);
+    }
+
+    /// <summary>
+    /// For each running one found in the bank whose expected charge's window has closed:
+    /// the charge did not come.
+    /// </summary>
+    /// <remarks>
+    /// Runs after the day's rows were filed, so a charge that came is already filed and has
+    /// moved <see cref="RecurringExpense.NextOn"/> on.
+    /// </remarks>
+    private async Task FlagMissed(CancellationToken ct)
+    {
+        var closedBefore = Today.AddDays(-WindowDays);
+        List<Guid> due;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            due = await Running(scope.ServiceProvider.GetRequiredService<AppDbContext>())
+                .Where(recurring => recurring.FromBank && recurring.NextOn < closedBefore)
+                .Select(recurring => recurring.Id)
+                .ToListAsync(ct);
+        }
+
+        foreach (var id in due)
+        {
+            try
+            {
+                await Miss(id, ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // A charge was filed for it, or another run marked it, meanwhile.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Records that the charge expected on its next day did not come, when its payer's bank
+    /// has been read since, and moves on to the one after; the second in a row pauses it.
+    /// </summary>
+    private async Task Miss(Guid id, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var recurring = await context.Set<RecurringExpense>().FirstAsync(r => r.Id == id, ct);
+        var payerId = Read(recurring.Template).PaidByUserId!.Value;
+        var day = recurring.NextOn;
+
+        if (!await Watched(context, payerId, day, ct))
+        {
+            return;
+        }
+
+        var again = recurring.MissedOn is { } missed &&
+                    Recurrence.After(recurring.StartsOn, recurring.Frequency, missed) == day;
+        recurring.MissedOn = day;
+        recurring.NextOn = Recurrence.After(recurring.StartsOn, recurring.Frequency, day);
+        if (again)
+        {
+            recurring.PausedAt = clock.GetUtcNow();
+            recurring.PausedForNoCharge = true;
+        }
+
+        await scope.ServiceProvider.GetRequiredService<PushNotificationQueue>()
+            .ForGroup(PushNotificationKind.RecurringChargeNotSeen, recurring.GroupId, Guid.Empty, ct,
+                recurring.Id, [payerId]);
+        await context.SaveChangesAsync(ct);
+
+        logger.LogInformation("Repeating expense {Recurring} found in the bank had no charge around {Day}{Paused}.",
+            recurring.Id, day, again ? "; paused" : "");
+    }
+
+    /// <summary>
+    /// Whether the user's bank was linked by <paramref name="day"/> and has synced since its
+    /// window closed: a broken or newly linked connection is no evidence that a charge did
+    /// not happen.
+    /// </summary>
+    private static Task<bool> Watched(AppDbContext context, Guid userId, DateOnly day, CancellationToken ct)
+    {
+        var linkedBy = Midnight(day.AddDays(1));
+        var syncedAfter = Midnight(day.AddDays(WindowDays + 1));
+        return context.Set<BankConnection>().AnyAsync(connection =>
+            connection.UserId == userId &&
+            connection.Status == BankConnectionStatus.Active &&
+            connection.LinkedAt < linkedBy &&
+            connection.LastSyncedAt >= syncedAfter, ct);
     }
 
     /// <summary>
     /// Marks one occurrence not seen, when its payer's bank has been read since its window
     /// closed, and pauses its repeating expense when the one before it was not seen either.
     /// </summary>
-    /// <remarks>
-    /// Only a bank that was linked by the occurrence's day and has synced since: a broken or
-    /// newly linked connection is no evidence that a charge did not happen.
-    /// </remarks>
     private async Task Flag(Guid id, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -742,16 +884,7 @@ internal sealed class RecurringCharges(
             .Include(expense => expense.RecurringExpense)
             .FirstAsync(expense => expense.Id == id, ct);
 
-        var day = Day(occurrence);
-        var linkedBy = Midnight(day.AddDays(1));
-        var syncedAfter = Midnight(day.AddDays(WindowDays + 1));
-        var watched = await context.Set<BankConnection>().AnyAsync(connection =>
-            connection.UserId == occurrence.UserId &&
-            connection.Status == BankConnectionStatus.Active &&
-            connection.LinkedAt < linkedBy &&
-            connection.LastSyncedAt >= syncedAfter, ct);
-
-        if (!watched)
+        if (!await Watched(context, occurrence.UserId, Day(occurrence), ct))
         {
             return;
         }

@@ -280,6 +280,7 @@ internal sealed class RecurringExpenseService(
             recurring.EnteredById = userContext.User.Id;
             recurring.Problem = null;
             recurring.PausedForNoCharge = false;
+            recurring.MissedOn = null;
             await dbContext.SaveChangesAsync(ct);
             await CreateWhatIsDue(recurring, ct);
         }
@@ -381,7 +382,8 @@ internal sealed class RecurringExpenseService(
                 Occurrence(row.Id, notSeenOnly: false),
                 Occurrence(row.Id, notSeenOnly: true),
                 row.PreviousAmount,
-                row.FromBank))
+                row.FromBank,
+                row.MissedOn))
             .ToList();
     }
 

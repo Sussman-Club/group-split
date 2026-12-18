@@ -115,13 +115,19 @@ paused repeating expense of the group covering the series means it is not found 
 a stopped one only sets aside the expenses dated on or before the day it was stopped,
 so a new rent after a move is found once it has come three times.
 
-One with `fromBank` gets no expense ahead of its charge and is never marked not seen.
-Its `nextOn` is the day the next charge is expected around. A waiting row that
+One with `fromBank` gets no expense ahead of its charge and no occurrence is marked not
+seen. Its `nextOn` is the day the next charge is expected around. A waiting row that
 qualifies as an occurrence on one of its days, from `nextOn` on, is filed as its next
 expense, through the same code as a created occurrence and `link_bank_row`, so it takes
 the bank's day and amount. The row can come from any member's bank: its owner becomes
 the payer of that expense and of the ones still to come, unless they pay the merchant in
-another group. A month the bank shows nothing for is passed over. A row the
+another group. A row of 2 to 12 times the usual amount, within a quarter of one month's
+amount, pays that many months at once: it is filed as one expense of its full amount, the
+usual amount stays as it was, and `nextOn` moves past the months it covers. When the
+expected charge has not come seven days after `nextOn`, once the payer's bank has synced
+since, the listing shows `missedOn`, the payer gets a push, and `nextOn` moves to the next
+month; a second one in a row pauses it with `pausedForNoCharge`. A charge filed, or
+resuming it, clears `missedOn`. A row the
 app filed and somebody sent back to the inbox, by deleting its expense, is left for a
 person.
 

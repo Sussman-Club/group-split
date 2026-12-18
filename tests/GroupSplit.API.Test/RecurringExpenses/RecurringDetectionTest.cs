@@ -413,6 +413,126 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         Assert.Equal(BankTransactionStatus.New, (await Reload(december)).Status);
     }
 
+    // ---- a charge that does not come ---------------------------------------------------------
+
+    [Fact]
+    public async Task A_charge_that_did_not_come_tells_the_payer_and_the_second_in_a_row_pauses_it()
+    {
+        var group = await AGroup();
+        await Device(Me.Id);
+        await Expense(group, "Internet", 40, 9, 5);
+        await Expense(group, "Internet", 40, 10, 5);
+        await Row("Internet", 40, 11, 5, "nov");
+        await Sync();
+
+        await Synced(At(2026, 12, 13));
+        await Daily(2026, 12, 13);
+
+        var listed = Assert.Single(await Recurring.InGroup(group, Ct));
+        Assert.Equal(new DateOnly(2026, 12, 5), listed.MissedOn);
+        Assert.Equal(new DateOnly(2027, 1, 5), listed.NextOn);
+        Assert.False(listed.Paused);
+        Assert.Equal(Me.Id, Assert.Single(await Pushes(PushNotificationKind.RecurringChargeNotSeen)).UserId);
+
+        await Synced(new DateTimeOffset(2027, 1, 13, 13, 0, 0, TimeSpan.Zero));
+        await Daily(2027, 1, 13);
+
+        listed = Assert.Single(await Recurring.InGroup(group, Ct));
+        Assert.True(listed.PausedForNoCharge);
+        Assert.Equal(new DateOnly(2027, 1, 5), listed.MissedOn);
+    }
+
+    [Fact]
+    public async Task A_charge_that_comes_after_a_missed_one_clears_it()
+    {
+        var group = await AGroup();
+        await Expense(group, "Internet", 40, 9, 5);
+        await Expense(group, "Internet", 40, 10, 5);
+        await Row("Internet", 40, 11, 5, "nov");
+        await Sync();
+        await Synced(At(2026, 12, 13));
+        await Daily(2026, 12, 13);
+
+        _clock.SetUtcNow(new DateTimeOffset(2027, 1, 5, 13, 0, 0, TimeSpan.Zero));
+        var january = await Row("Internet", 40, new DateOnly(2027, 1, 5), "jan");
+        await Sync();
+
+        await Filed(january);
+        Assert.Null(Assert.Single(await Recurring.InGroup(group, Ct)).MissedOn);
+    }
+
+    [Fact]
+    public async Task A_bank_that_has_not_synced_since_is_no_evidence_a_charge_did_not_come()
+    {
+        var group = await AGroup();
+        await Expense(group, "Internet", 40, 9, 5);
+        await Expense(group, "Internet", 40, 10, 5);
+        await Row("Internet", 40, 11, 5, "nov");
+        await Sync();
+        await Synced(At(2026, 12, 6));
+
+        await Daily(2026, 12, 13);
+
+        var listed = Assert.Single(await Recurring.InGroup(group, Ct));
+        Assert.Null(listed.MissedOn);
+        Assert.Equal(new DateOnly(2026, 12, 5), listed.NextOn);
+    }
+
+    [Fact]
+    public async Task A_charge_of_several_months_at_once_is_filed_whole_and_those_months_are_not_expected()
+    {
+        var group = await AGroup();
+        await Expense(group, "Geico", 126.29m, 9, 23);
+        await Expense(group, "Geico", 131.35m, 10, 23);
+        await Row("Geico", 128.40m, 11, 23, "nov");
+        await Sync();
+
+        var prepaid = await Row("Geico", 504.74m, 12, 23, "dec");
+        await Sync();
+
+        Assert.Equal(504.74m, (await Filed(prepaid)).Amount);
+        var listed = Assert.Single(await Recurring.InGroup(group, Ct));
+        Assert.Equal(new DateOnly(2027, 4, 23), listed.NextOn);
+        Assert.Equal(128.40m, listed.Details.Amount);
+
+        await Synced(new DateTimeOffset(2027, 2, 2, 13, 0, 0, TimeSpan.Zero));
+        await Daily(2027, 2, 2);
+        Assert.Null(Assert.Single(await Recurring.InGroup(group, Ct)).MissedOn);
+    }
+
+    [Theory]
+    [InlineData(504.74, 4)]
+    [InlineData(252.58, 2)]
+    [InlineData(126.29, 0)]
+    [InlineData(190, 0)]
+    [InlineData(2000, 0)]
+    public void How_many_months_a_charge_pays_at_once(decimal amount, int months)
+    {
+        var row = new BankTransaction
+        {
+            Date = new DateOnly(2026, 12, 23),
+            Amount = amount,
+            Currency = "USD",
+            Description = "GEICO",
+            MerchantName = "Geico",
+            RawJson = "{}",
+            ProviderTransactionId = "x",
+            ImportedAt = At(2026, 12, 23)
+        };
+        var occurrence = new Expense
+        {
+            Name = "Geico",
+            Amount = 126.29m,
+            Currency = "USD",
+            DateTime = At(2026, 12, 23),
+            EnteredById = Guid.Empty,
+            Source = TransactionSource.Schedule
+        };
+
+        Assert.Equal(months, RecurringCharges.MonthsAtOnce(row, occurrence,
+            new RecurringCharges.Series(true, new HashSet<Guid>(), 126.29m, false)));
+    }
+
     // ---- names that drift ------------------------------------------------------------------
 
     [Fact]
@@ -559,6 +679,15 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         using var scope = ServiceProvider.CreateScope();
         await ActivatorUtilities.CreateInstance<CreateDueRecurringExpensesHandler>(scope.ServiceProvider)
             .HandleAsync(new CreateDueRecurringExpenses(), Ct);
+        DbContext.ChangeTracker.Clear();
+    }
+
+    /// <summary>The caller's bank was last read at <paramref name="at"/>.</summary>
+    private async Task Synced(DateTimeOffset at)
+    {
+        var connection = await DbContext.Set<BankConnection>().SingleAsync(c => c.Id == _connection, Ct);
+        connection.LastSyncedAt = at;
+        await DbContext.SaveChangesAsync(Ct);
         DbContext.ChangeTracker.Clear();
     }
 

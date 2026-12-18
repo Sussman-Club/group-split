@@ -84,5 +84,12 @@ public class RecurringExpense : Entity
     /// </summary>
     public bool FromBank { get; set; }
 
+    /// <summary>
+    /// For one found in the bank: the day its latest charge was expected and did not come,
+    /// once its payer's bank had been read since. Null while its charges keep coming; a charge
+    /// filed, or resuming it, clears it. Two expected days in a row missed pause it.
+    /// </summary>
+    public DateOnly? MissedOn { get; set; }
+
     public required DateTimeOffset CreatedAt { get; set; }
 }

@@ -106,6 +106,20 @@
                             </div>
                         </MudAlert>
                     }
+                    @if (item.FromBank && item.MissedOn is { } missedOn)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" data-testid="recurring-missed">
+                            <div>@(item.Details.PaidByUserId == UserLogin.User?.Id
+                                ? Loc["No charge came from your bank around {0}.", missedOn.ToString("d MMM yyyy")]
+                                : Loc["No charge came from {0}'s bank around {1}.", item.PaidByUserName, missedOn.ToString("d MMM yyyy")])</div>
+                            @if (!item.Paused)
+                            {
+                                <div class="gs-inline" style="gap: 4px">
+                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => SetPausedAsync(item, true))">@Loc["Pause it"]</MudButton>
+                                </div>
+                            }
+                        </MudAlert>
+                    }
                     @if (item.Problem is { } problem)
                     {
                         <MudAlert Severity="Severity.Warning" Dense="true" data-testid="recurring-problem">
