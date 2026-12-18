@@ -682,6 +682,23 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.ToTable("MerchantRedirect");
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.PaidUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Operation")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Operation");
+
+                    b.ToTable("PaidUsage");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.PendingBankLink", b =>
                 {
                     b.Property<Guid>("Id")

@@ -8,6 +8,8 @@ public static class StaffOperationsApi
     public static void MapStaffOperations(this RouteGroupBuilder group)
     {
         group.MapGet("/team", (StaffTeamService team, CancellationToken ct) => team.ListAsync(ct));
+        // Today's use of each paid model call against its daily cap (#461).
+        group.MapGet("/paid-operations", (PaidOperationGate gate, CancellationToken ct) => gate.List(ct));
         group.MapGet("/activity", (string? resource, Guid? resourceId, int? page, StaffActivityService activity, CancellationToken ct) =>
             activity.ListAsync(resource, resourceId, page ?? 0, ct));
         group.MapGet("/users", (string? search, SupportUserService users, CancellationToken ct) => users.SearchAsync(search, ct));
