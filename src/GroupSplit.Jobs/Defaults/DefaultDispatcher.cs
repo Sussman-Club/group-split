@@ -6,7 +6,7 @@ internal class DefaultDispatcher(DefaultJobQueue jobQueue) : IJobDispatcher
     {
         ArgumentNullException.ThrowIfNull(job);
         var envelope = new DefaultJobEnvelope(job);
-        await jobQueue.JobsChannel.Writer.WriteAsync(envelope, cancellationToken).ConfigureAwait(false);
+        await jobQueue.WriteAsync(envelope, cancellationToken).ConfigureAwait(false);
         return new DefaultJobHandle(envelope.Completion);
     }
 
@@ -14,7 +14,7 @@ internal class DefaultDispatcher(DefaultJobQueue jobQueue) : IJobDispatcher
     {
         ArgumentNullException.ThrowIfNull(job);
         var envelope = new DefaultJobEnvelope(job);
-        await jobQueue.JobsChannel.Writer.WriteAsync(envelope, cancellationToken).ConfigureAwait(false);
+        await jobQueue.WriteAsync(envelope, cancellationToken).ConfigureAwait(false);
         return new DefaultJobHandle<TResult>(envelope.Completion);
     }
 }
