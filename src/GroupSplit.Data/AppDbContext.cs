@@ -92,6 +92,14 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(device => device.UserId);
             entity.HasOne<User>().WithMany().HasForeignKey(device => device.UserId).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.Property(notification => notification.Text).HasMaxLength(Notification.TextLength).IsRequired();
+            entity.HasIndex(notification => new { notification.UserId, notification.CreatedAt });
+            // The daily sweep removes by age across every account.
+            entity.HasIndex(notification => notification.CreatedAt);
+            entity.HasOne<User>().WithMany().HasForeignKey(notification => notification.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<BackgroundJob>(entity =>
         {
             entity.Property(job => job.Type).HasMaxLength(128).IsRequired();

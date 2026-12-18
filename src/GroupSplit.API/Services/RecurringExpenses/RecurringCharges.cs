@@ -622,7 +622,7 @@ internal sealed class RecurringCharges(
         {
             await Redivide(services, expense, row.Amount, ct);
             await services.GetRequiredService<PushNotificationQueue>()
-                .ForGroup(PushNotificationKind.ExpenseChanged, expense.GroupId, payerId, ct);
+                .ForGroup(PushNotificationKind.ExpenseChanged, expense.GroupId, payerId, ct, expense.Id);
         }
 
         if (followThePrice)

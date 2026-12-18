@@ -49,6 +49,7 @@ public static class DomainServiceExtensions
                 .Add<SendPushNotification>(SendPushNotification.Name));
             services.TryAddSingleton<IPushSender, FirebasePushSender>();
             services.AddScoped<PushNotificationQueue>();
+            services.AddScoped<NotificationRetention>();
             services.AddOptions<PaidOperationOptions>();
             services.AddSingleton<PaidOperationGate>();
             services.AddBackgroundJobs();
@@ -60,10 +61,12 @@ public static class DomainServiceExtensions
                     .AddJobHandler<SendPushNotification, SendPushNotificationHandler>()
                     .AddJobHandler<SweepPendingLoginDeletions, SweepPendingLoginDeletionsHandler>()
                     .AddJobHandler<SweepStaffActivity, SweepStaffActivityHandler>()
+                    .AddJobHandler<SweepNotifications, SweepNotificationsHandler>()
                     .AddJobHandler<CreateDueRecurringExpenses, CreateDueRecurringExpensesHandler>()
                 .JobsBuilder
                     .Scheduler.Add(new SweepPendingLoginDeletions(), SweepPendingLoginDeletionsHandler.Schedule)
                     .Add(new CreateDueRecurringExpenses(), CreateDueRecurringExpensesHandler.Schedule)
+                    .Add(new SweepNotifications(), SweepNotificationsHandler.Schedule)
                     .Add(new SweepStaffActivity(), JobSchedule.Every(TimeSpan.FromHours(1), DateTimeOffset.UtcNow.AddMinutes(1)));
             services.AddScoped<IGroupService, GroupService>();
             services.AddScoped<IGroupJoiner, GroupJoiner>();
@@ -122,6 +125,7 @@ public static class DomainServiceExtensions
             routes.MapGroupApi();
             routes.MapUserApi();
             routes.MapPushApi();
+            routes.MapNotificationsApi();
             routes.MapSettlementRequestsApi();
             routes.MapInvitationsApi();
             routes.MapTransaction();
