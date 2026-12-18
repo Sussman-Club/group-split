@@ -1,0 +1,108 @@
+@using GroupSplit.Shared
+@using GroupSplit.App.Shared.Services.Errors
+@inject ITagsClient TagsClient
+@inject ApiErrorPresenter Errors
+
+@*
+    The tags an expense carries (#565), picked from its group's. Each is a toggle; a new one
+    can be made here without leaving the expense, since "Mexico trip" usually comes to mind
+    while the first expense of the trip is being recorded.
+*@
+
+<div class="gs-tag-picker" role="group" aria-label="@Loc["Tags"]">
+    @foreach (var tag in _tags)
+    {
+        var on = Selected.Contains(tag.Id);
+        <button type="button" class="gs-tag-choice @(on ? "on" : null)" aria-pressed="@(on ? "true" : "false")"
+                @key="tag.Id" @onclick="() => ToggleAsync(tag.Id)">
+            @if (on)
+            {
+                <MudIcon Icon="@Icons.Material.Rounded.Check" Size="Size.Small" />
+            }
+            <span>@tag.Name</span>
+        </button>
+    }
+
+    @if (_adding)
+    {
+        @* Not a form: the expense dialogs are one already, and Enter is handled here instead. *@
+        <div class="gs-tag-new">
+            <MudTextField @bind-Value="_newName" Immediate="true" MaxLength="64" AutoFocus="true"
+                          Placeholder="@Loc["New tag"]" aria-label="@Loc["New tag"]"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_busy"
+                          OnKeyUp="@(e => e.Key == "Enter" ? CreateAsync() : Task.CompletedTask)" />
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="CreateAsync"
+                       Disabled="@(_busy || string.IsNullOrWhiteSpace(_newName))">@Loc["Add"]</MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Class="gs-btn-quiet" OnClick="() => _adding = false">@Loc["Cancel"]</MudButton>
+        </div>
+    }
+    else
+    {
+        <button type="button" class="gs-tag-choice add" @onclick="() => _adding = true">
+            <MudIcon Icon="@Icons.Material.Rounded.Add" Size="Size.Small" />
+            <span>@Loc["New tag"]</span>
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>The expense's group, whose tags are offered. A personal expense passes the owner's id.</summary>
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+
+    [Parameter] public IReadOnlyList<Guid> Selected { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<Guid>> SelectedChanged { get; set; }
+
+    /// <summary>The group's tags as read, and again when one is made here, for a caller that names them.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<GroupTagResponse>> TagsChanged { get; set; }
+
+    private IReadOnlyList<GroupTagResponse> _tags = [];
+    private Guid? _loadedFor;
+    private bool _adding, _busy;
+    private string _newName = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == GroupId) return;
+
+        // Set first: a pick of another group while this read is out starts its own, and an
+        // answer for the group that was left is dropped below.
+        _loadedFor = GroupId;
+        var load = GroupId;
+        IReadOnlyList<GroupTagResponse> loaded = [];
+        await Errors.TryAsync(async () => loaded = [.. await TagsClient.GetTagsAsync(load)], Loc["Could not load the tags."]);
+
+        if (load == _loadedFor)
+        {
+            _tags = loaded;
+            await TagsChanged.InvokeAsync(_tags);
+        }
+    }
+
+    private Task ToggleAsync(Guid id) =>
+        SelectedChanged.InvokeAsync(Selected.Contains(id) ? [.. Selected.Where(tag => tag != id)] : [.. Selected, id]);
+
+    private async Task CreateAsync()
+    {
+        var name = _newName.Trim();
+        if (name.Length == 0) return;
+
+        _busy = true;
+        try
+        {
+            GroupTagResponse? created = null;
+            if (await Errors.TryAsync(async () => created = await TagsClient.CreateTagAsync(new CreateTagRequest { GroupId = GroupId, Name = name }),
+                    Loc["Could not save the tag."]) && created is not null)
+            {
+                _tags = [.. _tags.Append(created).OrderBy(tag => tag.Name, StringComparer.CurrentCultureIgnoreCase)];
+                await TagsChanged.InvokeAsync(_tags);
+                _newName = "";
+                _adding = false;
+                await SelectedChanged.InvokeAsync([.. Selected, created.Id]);
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

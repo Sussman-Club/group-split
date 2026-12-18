@@ -110,6 +110,16 @@
                                   MerchantIdChanged="@OnMerchantChangedAsync"
                                   MerchantName="@_merchantName"
                                   MerchantLogoUrl="@_merchantLogo"/>
+                @if (TagGroupId is { } tagGroup)
+                {
+                    <details class="gs-expense-disclosure" open="@(_openedTagIds.Count > 0)">
+                        <summary>@Loc["Tags"]<span>@(_model.TagIds is { Count: > 0 } picked ? Loc["{0} picked", picked.Count].Value : Loc["Optional"].Value)</span></summary>
+                        <div class="gs-expense-disclosure-body">
+                            <TagPicker GroupId="@tagGroup" Selected="@(_model.TagIds ?? [])" SelectedChanged="@(ids => _model.TagIds = ids)"
+                                       TagsChanged="@(tags => _groupTags = tags)" />
+                        </div>
+                    </details>
+                }
                 <details class="gs-expense-disclosure" open="@_showDetailErrors">
                     <summary>@Loc["Note"]<span>@Loc["Optional"]</span></summary>
                     <div class="gs-expense-disclosure-body">
@@ -404,6 +414,22 @@
 
     private Guid? _openedMerchantId;
 
+    /// <summary>The tags it carried when the dialog opened (#565), and the names of the group's.</summary>
+    private IReadOnlyList<Guid> _openedTagIds = [];
+    private IReadOnlyList<TagResponse> _openedTags = [];
+    private IReadOnlyList<GroupTagResponse> _groupTags = [];
+
+    /// <summary>Whose tags are offered: the group's, or for a personal expense the owner's own group.</summary>
+    private Guid? TagGroupId => _model.GroupId ?? Login.User?.Id;
+
+    private static bool SameTags(IReadOnlyList<Guid>? before, IReadOnlyList<Guid>? after) =>
+        (before ?? []).ToHashSet().SetEquals(after ?? []);
+
+    private string TagNames(IReadOnlyList<Guid>? ids) => ids is not { Count: > 0 }
+        ? Loc["No tags"].Value
+        : string.Join(", ", ids.Select(id => _groupTags.FirstOrDefault(tag => tag.Id == id)?.Name
+                                             ?? _openedTags.FirstOrDefault(tag => tag.Id == id)?.Name ?? "?"));
+
     /// <summary>
     /// What the expense is divided into today, which is where the editor starts from when
     /// somebody takes the division over. The grid hands this dialog a listing row, which
@@ -582,6 +608,10 @@
                 _openedCategoryId = details.CategoryId;
                 _model.CategoryId = details.CategoryId;
             }
+
+            _openedTags = details.Tags;
+            _openedTagIds = [.. details.Tags.Select(tag => tag.Id)];
+            _model.TagIds = _openedTagIds;
 
             if (_openedMerchantId is null && details.MerchantId is not null)
             {
@@ -886,6 +916,8 @@
         _decisions?.Close();
 
         _model.CategoryId = null;
+        // A group's tags are its own: they stay with the group this is leaving.
+        _model.TagIds = [];
         _model.Splits = null;
         // Belongs to the group this is leaving, and the API refuses one from anywhere else.
         _model.SplitRuleId = null;
@@ -1209,7 +1241,8 @@
             new(Loc["Group"].Value, Original.GroupName ?? Loc["Personal"].Value, Where, OriginalGroupId != _model.GroupId),
             new(Loc["Copy.Sentence.Paid_by"].Value, Original.PaidByUserName, PayerChoices.FirstOrDefault(x => x.Id == _model.PaidByUserId).Label(), Original.PaidByUserId != _model.PaidByUserId),
             new(Loc["Category"].Value, Original.Category ?? Loc["No category"].Value, _categories.FirstOrDefault(x => x.CategoryId == _model.CategoryId)?.Name ?? Loc["No category"].Value, _openedCategoryId != _model.CategoryId),
-            new(Loc["Merchant"].Value, Original.MerchantName ?? Loc["No merchant"].Value, _merchantName ?? Loc["No merchant"].Value, _openedMerchantId != _model.MerchantId)
+            new(Loc["Merchant"].Value, Original.MerchantName ?? Loc["No merchant"].Value, _merchantName ?? Loc["No merchant"].Value, _openedMerchantId != _model.MerchantId),
+            new(Loc["Tags"].Value, TagNames(_openedTagIds), TagNames(_model.TagIds), !SameTags(_openedTagIds, _model.TagIds))
         };
         if (_model.SplitRuleId != _openedSplitRuleId)
             changes.Add(new(Loc["Split rule"].Value, RuleLabel(_openedSplitRuleId), RuleLabel(_model.SplitRuleId), true));
@@ -1231,6 +1264,7 @@
             GroupId = OriginalGroupId,
             CategoryId = _openedCategoryId,
             MerchantId = _openedMerchantId,
+            TagIds = _openedTagIds,
             SplitRuleId = _openedSplitRuleId,
             PaidByUserId = Original.PaidByUserId,
             Splits = _storedSplits
@@ -1245,7 +1279,7 @@
     private async Task Cancel()
     {
         if (_transcribingAttachmentId is not null) return;
-        if (!_initializing && !_failed && (_model.Amount != Original.Amount || _model.Name != Original.Name || _model.Description != Original.Description || Clock.Edited(Original.DateTime, _selectedDate, _selectedTime) != Original.DateTime || _model.PaidByUserId != Original.PaidByUserId || _model.GroupId != OriginalGroupId || _model.CategoryId != _openedCategoryId || _model.MerchantId != _openedMerchantId || _model.SplitRuleId != _openedSplitRuleId || _redivide || !(_model.Splits ?? _storedSplits).SequenceEqual(_storedSplits)))
+        if (!_initializing && !_failed && (_model.Amount != Original.Amount || _model.Name != Original.Name || _model.Description != Original.Description || Clock.Edited(Original.DateTime, _selectedDate, _selectedTime) != Original.DateTime || _model.PaidByUserId != Original.PaidByUserId || _model.GroupId != OriginalGroupId || _model.CategoryId != _openedCategoryId || _model.MerchantId != _openedMerchantId || !SameTags(_openedTagIds, _model.TagIds) || _model.SplitRuleId != _openedSplitRuleId || _redivide || !(_model.Splits ?? _storedSplits).SequenceEqual(_storedSplits)))
         {
             var dialog = await DialogService.ShowAsync<ConfirmationDialog>(Loc["Discard changes?"].Value,
                 new DialogParameters<ConfirmationDialog>
@@ -1291,6 +1325,10 @@
 
         if (original.MerchantId != updated.MerchantId)
             patch.Replace(x => x.MerchantId, updated.MerchantId);
+
+        // The whole set, and only when it moved. A tag never changes the split.
+        if (!SameTags(original.TagIds, updated.TagIds))
+            patch.Replace(x => x.TagIds, updated.TagIds ?? []);
 
         if (original.PaidByUserId != updated.PaidByUserId)
             patch.Replace(x => x.PaidByUserId, updated.PaidByUserId);

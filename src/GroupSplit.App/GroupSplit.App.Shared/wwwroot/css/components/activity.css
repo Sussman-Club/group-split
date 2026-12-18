@@ -79,3 +79,7 @@
 
 /* Every virtual item stays the same height for stable scroll offsets. */
 .gs-ledger-listing .gs-virtual-row { height: 96px; box-sizing: border-box; }
+
+/* An entry's tags (#565), on one line so the fixed-height rows of the listing still fit. */
+.gs-feed-tags { display: flex; gap: 4px; overflow: hidden; min-width: 0; }
+.gs-feed-tags .gs-tag { height: 18px; padding: 0 7px; text-transform: none; letter-spacing: 0; font-weight: 700; }

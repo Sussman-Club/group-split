@@ -176,3 +176,9 @@
 .gs-archived-groups[open] > summary { margin-bottom: 20px; }
 
 .gs-archived-label { display: inline-flex; align-items: center; gap: 8px; }
+
+/* A group's tags (#565): a name field with its button, and a row that renames in place. */
+.gs-tags-add { display: flex; align-items: center; gap: 8px; }
+.gs-tags-add .mud-input-control { flex: 1; margin: 0; }
+.gs-tags-rename { min-width: 0; }
+.gs-tags-rename .mud-input-control { margin: 0; }

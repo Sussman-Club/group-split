@@ -1,0 +1,180 @@
+@using GroupSplit.Shared
+@using GroupSplit.App.Shared.Services.Errors
+@inject ITagsClient TagsClient
+@inject ApiErrorPresenter Errors
+@inject IDialogService DialogService
+@inject DataChangeNotifier Changes
+
+@*
+    A group's tags (#565): the labels that cut across its categories -- a trip, a wedding,
+    "tax deductible". Managed here beside the categories, and lighter than them: a tag has
+    no rule, is never archived and can always be deleted, since it only ever labels.
+*@
+
+<section id="group-tags" class="gs-card gs-card-pad gs-settings-section" aria-labelledby="group-tags-title">
+    <div class="gs-card-title">
+        <h3 id="group-tags-title">@Loc["Tags"]</h3>
+    </div>
+
+    <p class="gs-settings-description">@Loc["Tags label expenses across categories, such as a trip, a wedding or tax deductible. They never change how an expense is split."]</p>
+
+    <form class="gs-tags-add" @onsubmit="CreateAsync" @onsubmit:preventDefault="true">
+        <MudTextField @bind-Value="_newName" Immediate="true" MaxLength="64"
+                      Placeholder="@Loc["New tag"]" aria-label="@Loc["New tag"]"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_busy" />
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary" Class="gs-btn-pill"
+                   StartIcon="@Icons.Material.Outlined.Add" Disabled="@(_busy || string.IsNullOrWhiteSpace(_newName))">@Loc["Add"]</MudButton>
+    </form>
+
+    @if (!_loaded)
+    {
+        <Waiting Rows="2" />
+    }
+    else if (_tags.Count == 0)
+    {
+        <div class="gs-empty">
+            <MudIcon Icon="@Icons.Material.Outlined.Sell" />
+            <h3>@Loc["No tags yet"]</h3>
+            <span>@Loc["Add one for a trip or an event, then pick it when you record an expense."]</span>
+        </div>
+    }
+    else
+    {
+        <div class="gs-list">
+            @foreach (var tag in _tags)
+            {
+                <div class="gs-row gs-row-has-actions" @key="tag.Id">
+                    <span class="gs-avatar sm tile ink"><MudIcon Icon="@Icons.Material.Outlined.Sell" Size="Size.Small" /></span>
+
+                    @if (_editing == tag.Id)
+                    {
+                        <form class="gs-tags-rename" @onsubmit="() => RenameAsync(tag)" @onsubmit:preventDefault="true">
+                            <MudTextField @bind-Value="_editName" Immediate="true" MaxLength="64" AutoFocus="true"
+                                          aria-label="@Loc["Tag name"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_busy" />
+                        </form>
+                        <span class="gs-row-actions gs-inline" style="gap: 2px">
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@_busy" OnClick="() => RenameAsync(tag)">@Loc["Save"]</MudButton>
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Class="gs-btn-quiet" OnClick="() => _editing = null">@Loc["Cancel"]</MudButton>
+                        </span>
+                    }
+                    else
+                    {
+                        <span style="min-width: 0">
+                            <span class="title"><span>@tag.Name</span></span>
+                            <span class="meta">@Count(tag.ExpenseCount)</span>
+                        </span>
+
+                        <span class="gs-row-actions gs-inline" style="gap: 2px">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                           aria-label="@(Loc["Rename {0}", tag.Name].Value)"
+                                           OnClick="() => StartRename(tag)" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error"
+                                           aria-label="@(Loc["Delete {0}", tag.Name].Value)"
+                                           OnClick="() => DeleteAsync(tag)" />
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+
+    private IReadOnlyList<GroupTagResponse> _tags = [];
+    private bool _loaded, _busy;
+    private string _newName = "";
+    private Guid? _editing;
+    private string _editName = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // The prerender shows the waiting rows; the live page reads once.
+        if (!RendererInfo.IsInteractive) return;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IReadOnlyList<GroupTagResponse> loaded = [];
+        if (await Errors.TryAsync(async () => loaded = [.. await TagsClient.GetTagsAsync(GroupId)], Loc["Could not load the tags."]))
+        {
+            _tags = loaded;
+        }
+
+        _loaded = true;
+    }
+
+    private string Count(int expenses) => expenses == 1 ? Loc["1 expense"] : Loc["{0} expenses", expenses];
+
+    private async Task CreateAsync()
+    {
+        var name = _newName.Trim();
+        if (name.Length == 0) return;
+
+        await WriteAsync(async () =>
+        {
+            await TagsClient.CreateTagAsync(new CreateTagRequest { GroupId = GroupId, Name = name });
+            _newName = "";
+        }, Loc["Could not save the tag."]);
+    }
+
+    private void StartRename(GroupTagResponse tag)
+    {
+        _editing = tag.Id;
+        _editName = tag.Name;
+    }
+
+    private async Task RenameAsync(GroupTagResponse tag)
+    {
+        var name = _editName.Trim();
+        if (name.Length == 0 || name == tag.Name)
+        {
+            _editing = null;
+            return;
+        }
+
+        await WriteAsync(async () =>
+        {
+            await TagsClient.UpdateTagAsync(tag.Id, new UpdateTagRequest { Name = name });
+            _editing = null;
+        }, Loc["Could not save the tag."]);
+    }
+
+    private async Task DeleteAsync(GroupTagResponse tag)
+    {
+        var parameters = new DialogParameters<ConfirmationDialog>
+        {
+            { dialog => dialog.ContentText, Loc["Delete the tag '{0}'? It comes off the expenses that carry it. They keep their category and their split.", tag.Name].Value },
+            { dialog => dialog.ButtonText, Loc["Delete"].Value },
+            { dialog => dialog.Color, Color.Error }
+        };
+
+        var dialog = await DialogService.ShowAsync<ConfirmationDialog>(Loc["Delete tag"].Value, parameters);
+        if (!await dialog.ConfirmedAsync()) return;
+
+        await WriteAsync(() => TagsClient.DeleteTagAsync(tag.Id), Loc["Could not delete the tag."]);
+    }
+
+    /// <summary>
+    /// A tag's name is printed against its expenses wherever they are listed, so every write
+    /// announces a change to the transactions, as the category commands do.
+    /// </summary>
+    private async Task WriteAsync(Func<Task> write, string failure)
+    {
+        _busy = true;
+        try
+        {
+            if (await Errors.TryAsync(write, failure))
+            {
+                await Changes.NotifyTransactionsChangedAsync();
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

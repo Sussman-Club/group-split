@@ -559,6 +559,25 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             // CategoryService catches.
         });
 
+        modelBuilder.Entity<Tag>(entity =>
+        {
+            entity.Property(tag => tag.Name).HasMaxLength(Tag.NameLength).IsRequired();
+
+            entity.HasOne(tag => tag.Group)
+                .WithMany(group => group.Tags)
+                .HasForeignKey(tag => tag.GroupId)
+                .IsRequired();
+
+            // Cascades from both sides: deleting a tag takes it off its expenses, and
+            // deleting an expense takes its tags off it. Neither touches the other.
+            entity.HasMany(tag => tag.Transactions)
+                .WithMany(transaction => transaction.Tags)
+                .UsingEntity(join => join.ToTable("TransactionTag"));
+
+            // Unique on (GroupId, lower(Name)) as categories are, written in the Tags
+            // migration under the name IX_Tag_GroupId_Name that TagService catches.
+        });
+
         modelBuilder.Entity<TransactionSplit>(entity =>
         {
             entity.Property(split => split.Amount).IsRequired().HasPrecision(18, 2);

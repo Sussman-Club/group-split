@@ -87,6 +87,7 @@ public static class DomainServiceExtensions
                 provider.GetService<IConfiguration>()?["Mcp:ExchangeClientId"]));
             services.AddSplitRuleServices();
             services.AddScoped<ICategoryService, CategoryService>();
+            services.AddScoped<ITagService, TagService>();
             services.AddScoped<IMerchantService, MerchantService>();
             services.AddScoped<MerchantImageService>();
             services.AddScoped<ISplitRuleService, SplitRuleService>();
@@ -128,6 +129,7 @@ public static class DomainServiceExtensions
             routes.MapReceiptsApi();
             routes.MapReceiptAttachmentsApi();
             routes.MapCategoriesApi();
+            routes.MapTagsApi();
             routes.MapSplitRulesApi();
             routes.MapMerchantsApi();
             routes.MapRecurringExpensesApi();

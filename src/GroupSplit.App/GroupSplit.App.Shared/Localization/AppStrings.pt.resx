@@ -6180,4 +6180,64 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>Não foi possível copiar. Selecione o endereço e copie à mão.</value>
   </data>
+  <data name="Tags" xml:space="preserve">
+    <value>Etiquetas</value>
+  </data>
+  <data name="New tag" xml:space="preserve">
+    <value>Nova etiqueta</value>
+  </data>
+  <data name="Could not load the tags." xml:space="preserve">
+    <value>Não foi possível carregar as etiquetas.</value>
+  </data>
+  <data name="Could not save the tag." xml:space="preserve">
+    <value>Não foi possível guardar a etiqueta.</value>
+  </data>
+  <data name="Could not delete the tag." xml:space="preserve">
+    <value>Não foi possível eliminar a etiqueta.</value>
+  </data>
+  <data name="Tags label expenses across categories, such as a trip, a wedding or tax deductible. They never change how an expense is split." xml:space="preserve">
+    <value>As etiquetas marcam despesas de qualquer categoria, como uma viagem, um casamento ou o que é dedutível. Nunca mudam como uma despesa é dividida.</value>
+  </data>
+  <data name="No tags yet" xml:space="preserve">
+    <value>Ainda não há etiquetas</value>
+  </data>
+  <data name="Add one for a trip or an event, then pick it when you record an expense." xml:space="preserve">
+    <value>Adicione uma para uma viagem ou um evento e escolha-a ao registar uma despesa.</value>
+  </data>
+  <data name="Tag name" xml:space="preserve">
+    <value>Nome da etiqueta</value>
+  </data>
+  <data name="Rename {0}" xml:space="preserve">
+    <value>Mudar o nome de {0}</value>
+  </data>
+  <data name="1 expense" xml:space="preserve">
+    <value>1 despesa</value>
+  </data>
+  <data name="Delete the tag &#x27;{0}&#x27;? It comes off the expenses that carry it. They keep their category and their split." xml:space="preserve">
+    <value>Eliminar a etiqueta «{0}»? Sai das despesas que a têm. Mantêm a categoria e a divisão.</value>
+  </data>
+  <data name="Delete tag" xml:space="preserve">
+    <value>Eliminar etiqueta</value>
+  </data>
+  <data name="{0} picked" xml:space="preserve">
+    <value>{0} escolhidas</value>
+  </data>
+  <data name="No tags" xml:space="preserve">
+    <value>Sem etiquetas</value>
+  </data>
+  <data name="Any tag" xml:space="preserve">
+    <value>Qualquer etiqueta</value>
+  </data>
+  <data name="Tagged {0}" xml:space="preserve">
+    <value>Com a etiqueta {0}</value>
+  </data>
+  <data name="selected tag" xml:space="preserve">
+    <value>etiqueta escolhida</value>
+  </data>
+  <data name="That tag no longer exists." xml:space="preserve">
+    <value>Essa etiqueta já não existe.</value>
+  </data>
+  <data name="This group already has a tag with that name." xml:space="preserve">
+    <value>Este grupo já tem uma etiqueta com esse nome.</value>
+  </data>
 </root>

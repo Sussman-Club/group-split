@@ -743,3 +743,13 @@
 .gs-guide-tip { background: var(--gs-teal-soft); padding: 16px; border-radius: 12px; }
 .gs-guide-head { color: var(--gs-teal); font-size: .8rem; margin-bottom: 8px; }
 @media (max-width: 480px) { .gs-start { padding: 16px; } .gs-start-row { flex-wrap: wrap; } .gs-start-row .mud-button-root { margin-left: 40px; } }
+
+/* Tags on an expense (#565): toggles from the group's tags, and a way to make one in place. */
+.gs-tag-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gs-tag-choice { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 14px; border: 1px solid var(--gs-line); border-radius: var(--gs-radius-pill); background: var(--gs-surface); color: var(--gs-ink-2); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.gs-tag-choice:hover { border-color: var(--gs-teal); }
+.gs-tag-choice:focus-visible { outline: 2px solid var(--gs-teal); outline-offset: 2px; }
+.gs-tag-choice.on { border-color: var(--gs-teal); background: var(--gs-teal-soft); color: var(--gs-teal); }
+.gs-tag-choice.add { border-style: dashed; color: var(--gs-muted); }
+.gs-tag-new { display: flex; align-items: center; gap: 4px; flex: 1 1 240px; }
+.gs-tag-new .mud-input-control { flex: 1 1 auto; margin: 0; }
