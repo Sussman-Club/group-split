@@ -425,7 +425,7 @@ else
                 x => x.ContentText,
                 Loc["Record that {0} paid {1} {2}? ", payment.FromUserName, payment.ToUserName, payment.Amount.ToMoney()].Value +
                 Loc["Both of them are guests, so this goes in the group's ledger for them."].Value +
-                (through is { } paymentDay ? " " + Loc["Payment date: {0:d}.", paymentDay].Value : "")
+                (through is { } paymentDay ? " " + Loc["Payment date: {0:d MMM yyyy}.", paymentDay].Value : "")
             },
             { x => x.ButtonText, Loc["Record"].Value }
         };

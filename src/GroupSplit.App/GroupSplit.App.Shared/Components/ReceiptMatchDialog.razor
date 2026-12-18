@@ -9,7 +9,7 @@
             <div class="gs-match-source">
                 <div class="gs-inline" style="justify-content: space-between">
                     <div><div class="gs-match-source-name">@(Row.MerchantDisplayName ?? Row.Receipt.MerchantName ?? Loc["Receipt"].Value)</div>
-                        <div class="gs-muted">@Row.Receipt.PurchaseDate?.ToString("d")</div></div>
+                        <div class="gs-muted">@Row.Receipt.PurchaseDate?.ToString("d MMM yyyy")</div></div>
                     <Money Value="@Row.Receipt.Total" Currency="@Row.Currency" />
                 </div>
             </div>
@@ -23,7 +23,7 @@
                                 role="radio" aria-checked="@(_selectedId == candidate.Id ? "true" : "false")"
                                 @onclick="@(() => _selectedId = candidate.Id)">
                             <span class="gs-match-choice-copy"><span class="title">@candidate.Name</span>
-                                <span class="meta">@(candidate.GroupName ?? Loc["Personal"].Value) · @Clock.Day(candidate.DateTime).ToString("d")@if (!string.IsNullOrWhiteSpace(candidate.PaidByUserName)) { <text> · @Loc["{0} paid", candidate.PaidByUserName]</text> }</span>
+                                <span class="meta">@(candidate.GroupName ?? Loc["Personal"].Value) · @Clock.Day(candidate.DateTime).ToString("d MMM yyyy")@if (!string.IsNullOrWhiteSpace(candidate.PaidByUserName)) { <text> · @Loc["{0} paid", candidate.PaidByUserName]</text> }</span>
                                 @if (Row.Receipt.PurchaseDate is { } receiptDay) { <span class="meta">@Loc["Date difference: {0} days", Math.Abs(Clock.Day(candidate.DateTime).DayNumber - receiptDay.DayNumber)]</span> }
                                 @if (candidate.Id == InitialId) { <span class="gs-match-recommended">@Loc["Suggested match"]</span> }</span>
                             <Money Value="@candidate.Amount" Currency="@candidate.Currency" />
