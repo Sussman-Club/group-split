@@ -107,6 +107,7 @@ public static class DomainServiceExtensions
             services.AddScoped<StaffActivityRetention>();
             services.AddScoped<StaffSavedViewService>();
             services.AddScoped<SupportUserService>();
+            services.AddScoped<SignUpFunnelService>();
             services.AddScoped<ReceiptImportService>();
 
             return services;
