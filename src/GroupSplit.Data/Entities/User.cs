@@ -38,6 +38,16 @@ public class User : Entity
     public string? Email { get; set; }
 
     /// <summary>
+    /// When the row was written: for an account, when it signed up; for a stand-in, when a
+    /// group named them. The sign-up funnel groups accounts by it (#590).
+    /// </summary>
+    /// <remarks>
+    /// Rows from before it existed carry the earliest group they joined or were added to, or
+    /// the day the column was added.
+    /// </remarks>
+    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
     /// Which of the three things this row is: somebody with an account, a stand-in a group
     /// named, or an account that has been deleted and anonymised.
     /// </summary>
