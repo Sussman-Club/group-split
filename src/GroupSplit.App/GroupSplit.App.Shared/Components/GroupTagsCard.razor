@@ -18,12 +18,15 @@
 
     <p class="gs-settings-description">@Loc["Tags label expenses across categories, such as a trip, a wedding or tax deductible. They never change how an expense is split."]</p>
 
+    @* Disabled only while saving, not while the box is empty: the browser drops an Enter whose
+       submit button is disabled, and the button would still be disabled for a moment after
+       the first letters, until the server has them. An empty name is ignored on submit. *@
     <form class="gs-tags-add" @onsubmit="CreateAsync" @onsubmit:preventDefault="true">
         <MudTextField @bind-Value="_newName" Immediate="true" MaxLength="64"
                       Placeholder="@Loc["New tag"]" aria-label="@Loc["New tag"]"
                       Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_busy" />
         <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Outlined" Color="Color.Primary" Class="gs-btn-pill"
-                   StartIcon="@Icons.Material.Outlined.Add" Disabled="@(_busy || string.IsNullOrWhiteSpace(_newName))">@Loc["Add"]</MudButton>
+                   StartIcon="@Icons.Material.Outlined.Add" Disabled="@_busy">@Loc["Add"]</MudButton>
     </form>
 
     @if (!_loaded)
