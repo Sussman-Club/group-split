@@ -108,16 +108,16 @@ public sealed class RealmDefinitionTests
     /// <summary>
     /// The lookup runs on the brokered email, and anything that ran before it and showed a
     /// form -- a profile review, above all -- would let the person signing in replace that
-    /// email with someone else's. Detect then link is all the flow may do.
+    /// email with someone else's. With sign-up off, detect then link is all the flow may do.
     /// </summary>
     [Fact]
-    public void Every_first_broker_login_goes_straight_from_the_providers_address_to_the_link()
+    public void With_sign_up_off_google_goes_straight_from_its_address_to_the_link()
     {
         var definition = KeycloakRealmDefinition.Load();
 
         foreach (var provider in Providers())
         {
-            var flow = KeycloakRealmDefinition.Flow(definition, provider["firstBrokerLoginFlowAlias"]!.GetValue<string>())!;
+            var flow = KeycloakRealmDefinition.Flow(definition, KeycloakRealmDefinition.FirstBrokerLoginFlows(provider)[0])!;
 
             Assert.Equal(
                 [
@@ -126,6 +126,46 @@ public sealed class RealmDefinitionTests
                 ],
                 KeycloakRealmDefinition.Steps(flow));
         }
+    }
+
+    /// <summary>
+    /// With sign-up on, anybody can register an address they do not own, so an account with
+    /// that address proves nothing. The person signing in with Google has to give the
+    /// account's password before it is linked (#358).
+    /// </summary>
+    [Fact]
+    public void With_sign_up_on_google_links_only_after_the_accounts_password()
+    {
+        var definition = KeycloakRealmDefinition.Load();
+
+        foreach (var provider in Providers())
+        {
+            Assert.Equal("first broker login, sign-up ${SELF_REGISTRATION_ENABLED}",
+                provider["firstBrokerLoginFlowAlias"]!.GetValue<string>());
+            var flow = KeycloakRealmDefinition.Flow(definition, KeycloakRealmDefinition.FirstBrokerLoginFlows(provider)[1])!;
+
+            Assert.Equal(
+                [
+                    new FlowStep("idp-detect-existing-broker-user", "REQUIRED"),
+                    new FlowStep("idp-username-password-form", "REQUIRED")
+                ],
+                KeycloakRealmDefinition.Steps(flow));
+        }
+    }
+
+    /// <summary>
+    /// Sign-up and mail verification are one switch: an account nobody has to verify can be
+    /// opened for anyone's address.
+    /// </summary>
+    [Fact]
+    public void Sign_up_and_mail_verification_follow_one_switch()
+    {
+        var realm = KeycloakRealmDefinition.Load();
+
+        Assert.Equal("${SELF_REGISTRATION_ENABLED}", realm["registrationAllowed"]!.GetValue<string>());
+        Assert.Equal("${SELF_REGISTRATION_ENABLED}", realm["verifyEmail"]!.GetValue<string>());
+        Assert.Contains("registrationAllowed", KeycloakRealmDefinition.ManagedSettings);
+        Assert.Contains("verifyEmail", KeycloakRealmDefinition.ManagedSettings);
     }
 
     /// <summary>

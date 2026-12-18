@@ -168,6 +168,25 @@ public static class KeycloakRealmDefinition
             .FirstOrDefault(flow => flow["alias"]?.GetValue<string>() == alias);
 
     /// <summary>
+    /// Every flow <paramref name="provider"/>'s first broker login can name. A placeholder in
+    /// the alias is a switch, such as <c>SELF_REGISTRATION_ENABLED</c>, so it is resolved both
+    /// ways: the flow for each setting is kept ready, and flipping the switch only repoints
+    /// the provider.
+    /// </summary>
+    public static IReadOnlyList<string> FirstBrokerLoginFlows(JsonObject provider)
+    {
+        var alias = provider["firstBrokerLoginFlowAlias"]!;
+
+        return KeycloakPlaceholders.IsPlaceholder(alias)
+            ?
+            [
+                .. new[] { "false", "true" }.Select(value =>
+                    KeycloakPlaceholders.Expand(alias, _ => value)!.GetValue<string>())
+            ]
+            : [alias.GetValue<string>()];
+    }
+
+    /// <summary>
     /// The authenticators of a flow in the order Keycloak runs them, each with its requirement.
     /// </summary>
     public static IReadOnlyList<FlowStep> Steps(JsonObject flow) =>
@@ -388,7 +407,10 @@ public static class KeycloakRealmDefinition
                     $"Identity provider '{managed.Alias}' in the Keycloak realm definition is missing managed config '{name}'.");
             }
 
-            ValidateManagedFlow(definition, provider["firstBrokerLoginFlowAlias"]!.GetValue<string>());
+            foreach (var alias in FirstBrokerLoginFlows(provider))
+            {
+                ValidateManagedFlow(definition, alias);
+            }
         }
 
         return definition;
