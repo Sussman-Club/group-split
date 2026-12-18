@@ -18,6 +18,48 @@ public sealed class FirebasePushMessageTest
         Assert.Equal("3600", message.Webpush.Headers["TTL"]);
     }
 
+    /// <summary>An expense's push opens the expense itself, on the web and in the app alike.</summary>
+    [Theory]
+    [InlineData(PushNotificationKind.ExpenseCreated)]
+    [InlineData(PushNotificationKind.ExpenseChanged)]
+    public void An_expense_push_opens_the_expense(PushNotificationKind kind)
+    {
+        var groupId = Guid.NewGuid();
+        var expenseId = Guid.NewGuid();
+        var message = FirebasePushSender.CreateMessage("token", groupId, "Trip", Guid.NewGuid(),
+            DateTimeOffset.UtcNow, kind, webBaseUrl: "https://groupsplit.example/", expenseId: expenseId);
+
+        var route = $"/groups/{groupId}/activity?expense={expenseId}";
+        Assert.Equal(route, message.Data["route"]);
+        Assert.Equal(expenseId.ToString(), message.Data["expenseId"]);
+        Assert.Equal("https://groupsplit.example" + route, message.Webpush.FcmOptions.Link);
+    }
+
+    /// <summary>
+    /// Several expenses in one group replace each other on the device under one tag, and the
+    /// last says how many; a payment request each stands on its own.
+    /// </summary>
+    [Fact]
+    public void Grouped_kinds_replace_each_other_per_group_and_say_how_many()
+    {
+        var groupId = Guid.NewGuid();
+        var deliveryId = Guid.NewGuid();
+        var message = FirebasePushSender.CreateMessage("token", groupId, "Home", deliveryId,
+            DateTimeOffset.UtcNow, PushNotificationKind.ExpenseCreated, webBaseUrl: "https://groupsplit.example/", count: 3);
+
+        var tag = $"ExpenseCreated:{groupId}";
+        Assert.Equal("3 expenses were added to Home.", message.Notification.Body);
+        Assert.Equal(tag, message.Android.Notification.Tag);
+        Assert.Equal(tag, message.Webpush.Notification.Tag);
+        Assert.True(message.Webpush.Notification.Renotify);
+        Assert.Equal(tag, message.Apns.Headers["apns-collapse-id"]);
+
+        var request = FirebasePushSender.CreateMessage("token", groupId, "Home", deliveryId,
+            DateTimeOffset.UtcNow, PushNotificationKind.PaymentRequest, "request-token", "https://groupsplit.example/");
+        Assert.Equal(deliveryId.ToString(), request.Android.Notification.Tag);
+        Assert.Null(request.Webpush.Notification);
+    }
+
     [Fact]
     public void Web_link_requires_a_valid_https_origin()
     {

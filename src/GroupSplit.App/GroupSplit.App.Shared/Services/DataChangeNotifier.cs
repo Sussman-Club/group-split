@@ -34,6 +34,10 @@ public sealed class DataChangeNotifier
     public event Func<Task>? BankDataChanged;
 
     public event Func<Task>? ReceiptsChanged;
+
+    /// <summary>Notifications were marked read, so the unread count on the bell is behind.</summary>
+    public event Func<Task>? NotificationsChanged;
+    public Task NotifyNotificationsChangedAsync() => RaiseAsync(NotificationsChanged);
     public Task NotifyReceiptsChangedAsync() => RaiseAsync(ReceiptsChanged);
 
     public Task NotifyTransactionsChangedAsync() => RaiseAsync(TransactionsChanged);

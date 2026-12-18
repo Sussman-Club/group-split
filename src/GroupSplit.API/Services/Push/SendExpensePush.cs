@@ -20,8 +20,10 @@ public sealed class SendExpensePushHandler(SendPushNotificationHandler delivery)
             PushNotificationKind.ExpenseCreated), ct);
 }
 
+/// <param name="QueuedAt">When a grouped kind was queued: the push then stands for every unread
+/// one of its kind in the group, and is left to a later one if there is a later one (#567).</param>
 public sealed record SendPushNotification(Guid DeviceId, Guid UserId, Guid GroupId, Guid DeliveryId,
-    DateTimeOffset ExpiresAt, PushNotificationKind Kind, Guid? SubjectId = null) : IJob
+    DateTimeOffset ExpiresAt, PushNotificationKind Kind, Guid? SubjectId = null, DateTimeOffset? QueuedAt = null) : IJob
 {
     public const string Name = "push.send-notification";
 }
@@ -48,6 +50,8 @@ public sealed class SendPushNotificationHandler(AppDbContext db, IPushSender sen
 
         string? groupName = null;
         string? requestToken = null;
+        Guid? expenseId = null;
+        var count = 1;
         if (job.Kind == PushNotificationKind.BankSyncIssue)
         {
             var relevant = await db.Set<BankConnection>().AnyAsync(b => b.Id == job.SubjectId
@@ -98,10 +102,7 @@ public sealed class SendPushNotificationHandler(AppDbContext db, IPushSender sen
                     return;
                 }
 
-                var template = System.Text.Json.JsonSerializer.Deserialize<RecurringExpenseRequest>(changed.Template,
-                    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
-                groupName = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "{0} went from {1:0.00} to {2:0.00}.", template.Name, changed.PreviousAmount, template.Amount);
+                groupName = PushNotificationText.Recurring(job.Kind, changed.Template, changed.PreviousAmount, groupName)!;
             }
 
             if (job.Kind == PushNotificationKind.RecurringFoundInBank)
@@ -115,11 +116,32 @@ public sealed class SendPushNotificationHandler(AppDbContext db, IPushSender sen
                     return;
                 }
 
-                var template = System.Text.Json.JsonSerializer.Deserialize<RecurringExpenseRequest>(found,
-                    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
-                groupName = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "{0} comes every {1}, so it is now filed from your bank on its own in {2}.", template.Name,
-                    template.Frequency == RepeatFrequency.Yearly ? "year" : "month", groupName);
+                groupName = PushNotificationText.Recurring(job.Kind, found, null, groupName)!;
+            }
+
+            if (job.QueuedAt is { } queuedAt)
+            {
+                // One push for all of them: the latest one queued sends it, saying how many are
+                // still unread from the last day, and none goes if they have all been read.
+                var unread = await db.Set<Notification>()
+                    .Where(n => n.UserId == job.UserId && n.Kind == job.Kind && n.GroupId == job.GroupId
+                                && n.ReadAt == null && n.CreatedAt > now.AddDays(-1))
+                    .Select(n => n.CreatedAt).ToListAsync(ct);
+                if (unread.Count == 0 || unread.Any(at => at > queuedAt))
+                {
+                    return;
+                }
+
+                count = unread.Count;
+            }
+
+            // Opens the expense itself, while it is still in the group the push is about and the
+            // push is about that one expense.
+            if (count == 1 && job.Kind is PushNotificationKind.ExpenseCreated or PushNotificationKind.ExpenseChanged
+                && job.SubjectId is { } subject
+                && await db.Set<Expense>().AnyAsync(e => e.Id == subject && e.GroupId == job.GroupId, ct))
+            {
+                expenseId = subject;
             }
 
             if (job.Kind == PushNotificationKind.PaymentRequest)
@@ -136,10 +158,36 @@ public sealed class SendPushNotificationHandler(AppDbContext db, IPushSender sen
             }
         }
         if (!await sender.SendAsync(device.Token, job.GroupId, groupName ?? "", job.DeliveryId, ct,
-            job.Kind, requestToken))
+            job.Kind, requestToken, expenseId, count))
         {
             db.Remove(device);
             await db.SaveChangesAsync(ct);
         }
+    }
+}
+
+/// <summary>
+/// The sentences of a repeating expense's own notifications, which name the expense rather
+/// than the group. One place, so the push and the notification list say the same thing.
+/// </summary>
+internal static class PushNotificationText
+{
+    private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    /// <summary>The sentence for <paramref name="kind"/>, or null for any other kind or a price that never changed.</summary>
+    public static string? Recurring(PushNotificationKind kind, string template, decimal? previousAmount, string groupName)
+    {
+        var details = System.Text.Json.JsonSerializer.Deserialize<RecurringExpenseRequest>(template, Json)!;
+        return kind switch
+        {
+            PushNotificationKind.RecurringPriceChanged when previousAmount is { } was => string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "{0} went from {1:0.00} to {2:0.00}.", details.Name, was, details.Amount),
+            PushNotificationKind.RecurringFoundInBank => string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "{0} comes every {1}, so it is now filed from your bank on its own in {2}.", details.Name,
+                details.Frequency == RepeatFrequency.Yearly ? "year" : "month", groupName),
+            _ => null
+        };
     }
 }

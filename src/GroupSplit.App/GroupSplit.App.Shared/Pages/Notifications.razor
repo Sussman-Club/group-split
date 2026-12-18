@@ -1,0 +1,295 @@
+@page "/notifications"
+@using GroupSplit.App.Shared.Services
+@using GroupSplit.Shared
+@inject IUsersClient Users
+@inject NavigationManager Nav
+@inject DataChangeNotifier Changes
+@inject LocalClock Clock
+
+<PageTitle>@Loc["Notifications - Group Split"]</PageTitle>
+
+<div class="gs-page-head">
+    <div>
+        <h1>@Loc["Notifications"]</h1>
+        <p>@Loc["What happened in your groups, whether or not your phone showed it. Kept for 90 days."]</p>
+    </div>
+    @if (_unread > 0)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="gs-btn-pill"
+                   StartIcon="@Icons.Material.Rounded.DoneAll" Disabled="@_busy" OnClick="MarkAllAsync">@Loc["Mark all as read"]</MudButton>
+    }
+</div>
+
+@if (_loading)
+{
+    <LoadView Loading="true" />
+}
+else if (_loadFailed)
+{
+    <div class="gs-card gs-card-pad" role="alert">
+        <p>@Loc["Couldn't load your notifications."]</p>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="gs-btn-pill" OnClick="LoadAsync">@Loc["Try again"]</MudButton>
+    </div>
+}
+else if (_items.Count == 0)
+{
+    <div class="gs-card gs-card-pad gs-notifications-empty">
+        <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.NotificationsNone" /></span>
+        <h2>@Loc["Nothing yet"]</h2>
+        <p>@Loc["When someone adds an expense, settles up or asks you to pay, it shows here."]</p>
+    </div>
+}
+else
+{
+    <ul class="gs-card gs-notifications">
+        @foreach (var run in Runs())
+        {
+            if (run.Count == 1)
+            {
+                <li @key="run[0].Id">@Row(run[0], TextOf(run[0]))</li>
+                continue;
+            }
+
+            var head = run[0];
+            var open = _expanded.Contains(head.Id);
+            var unread = run.Any(n => n.ReadAt is null);
+            <li @key="head.Id">
+                <button type="button" class="gs-notification @(unread ? "unread" : null)" aria-expanded="@(open ? "true" : "false")"
+                        @onclick="() => ToggleAsync(run)">
+                    <span class="gs-row-icon"><MudIcon Icon="@IconOf(head.Kind)" /></span>
+                    <span class="gs-notification-body">
+                        <span class="gs-notification-text">@GroupedTextOf(head, run.Count)</span>
+                        <span class="meta">@When(head.CreatedAt)</span>
+                    </span>
+                    @if (unread)
+                    {
+                        <span class="gs-notification-dot" role="img" aria-label="@Loc["Unread"]"></span>
+                    }
+                    <MudIcon Class="gs-notification-chevron" Icon="@(open ? Icons.Material.Rounded.ExpandLess : Icons.Material.Rounded.ExpandMore)" />
+                </button>
+                @if (open)
+                {
+                    <ul class="gs-notification-children">
+                        @foreach (var notification in run)
+                        {
+                            <li @key="notification.Id">@Row(notification, notification.SubjectName ?? TextOf(notification))</li>
+                        }
+                    </ul>
+                }
+            </li>
+        }
+    </ul>
+
+    @if (_items.Count < _total)
+    {
+        <div class="gs-notifications-more">
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Disabled="@_busy" OnClick="MoreAsync">@Loc["Show more"]</MudButton>
+        </div>
+    }
+}
+
+@code {
+    private const int PageSize = 25;
+
+    private readonly List<NotificationResponse> _items = [];
+    private readonly HashSet<Guid> _expanded = [];
+    private int _page, _total, _unread;
+    private bool _loading = true, _loadFailed, _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The prerender shows the loading state; the live page reads once.
+        if (!RendererInfo.IsInteractive) return;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadFailed = false;
+        _items.Clear();
+        _page = 0;
+        try
+        {
+            await ReadPageAsync();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or ApiException)
+        {
+            _loadFailed = true;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task MoreAsync()
+    {
+        _busy = true;
+        try
+        {
+            await ReadPageAsync();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or ApiException)
+        {
+            // The ones already on screen stay; pressing again asks again.
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ReadPageAsync()
+    {
+        var page = await Users.GetNotificationsAsync(page: _page + 1, pageSize: PageSize);
+        _page = page.Page;
+        _total = page.TotalCount;
+        _unread = page.UnreadCount;
+        // A notification that arrived since the last page pushes the rest down one: skip what is shown.
+        _items.AddRange(page.Items.Where(item => _items.All(shown => shown.Id != item.Id)));
+    }
+
+    private async Task OpenAsync(NotificationResponse notification)
+    {
+        if (notification.ReadAt is null)
+        {
+            await MarkReadAsync([notification.Id]);
+        }
+
+        if (notification.Route is { } route)
+        {
+            Nav.NavigateTo(route);
+        }
+    }
+
+    private Task MarkAllAsync() => MarkReadAsync(null);
+
+    /// <summary>
+    /// The list as it reads: one after another of the same kind in the same group are one
+    /// row (#567), so a bank sync that filed eight expenses is not eight lines of the same
+    /// sentence. The kinds that ask for something are never put together.
+    /// </summary>
+    private List<List<NotificationResponse>> Runs()
+    {
+        var runs = new List<List<NotificationResponse>>();
+        foreach (var notification in _items)
+        {
+            if (runs.Count > 0 && runs[^1][0] is var head && PushNotificationKinds.Grouped(head.Kind)
+                && head.Kind == notification.Kind && head.GroupId == notification.GroupId)
+            {
+                runs[^1].Add(notification);
+            }
+            else
+            {
+                runs.Add([notification]);
+            }
+        }
+
+        return runs;
+    }
+
+    /// <summary>Opening a row of several shows each one, and counts as having seen them.</summary>
+    private async Task ToggleAsync(List<NotificationResponse> run)
+    {
+        if (!_expanded.Remove(run[0].Id))
+        {
+            _expanded.Add(run[0].Id);
+            var unread = run.Where(n => n.ReadAt is null).Select(n => n.Id).ToList();
+            if (unread.Count > 0)
+            {
+                await MarkReadAsync(unread);
+            }
+        }
+    }
+
+    private RenderFragment Row(NotificationResponse notification, string text) =>
+        @<button type="button" class="gs-notification @(notification.ReadAt is null ? "unread" : null)" @onclick="() => OpenAsync(notification)">
+            <span class="gs-row-icon"><MudIcon Icon="@IconOf(notification.Kind)" /></span>
+            <span class="gs-notification-body">
+                <span class="gs-notification-text">@text</span>
+                <span class="meta">@When(notification.CreatedAt)</span>
+            </span>
+            @if (notification.ReadAt is null)
+            {
+                <span class="gs-notification-dot" role="img" aria-label="@Loc["Unread"]"></span>
+            }
+        </button>;
+
+    private async Task MarkReadAsync(IReadOnlyList<Guid>? ids)
+    {
+        _busy = true;
+        try
+        {
+            await Users.MarkNotificationsReadAsync(new MarkNotificationsReadRequest(ids));
+            var now = DateTimeOffset.UtcNow;
+            for (var i = 0; i < _items.Count; i++)
+            {
+                if (_items[i].ReadAt is null && (ids is null || ids.Contains(_items[i].Id)))
+                {
+                    _items[i] = _items[i] with { ReadAt = now };
+                }
+            }
+
+            _unread = ids is null ? 0 : Math.Max(0, _unread - ids.Count);
+            await Changes.NotifyNotificationsChangedAsync();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or ApiException)
+        {
+            // Still unread, and still shown as unread; opening it goes on regardless.
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private string When(DateTimeOffset at) =>
+        $"{Clock.Relative(at)}, {Clock.FormatTime(TimeOnly.FromDateTime(Clock.Local(at).DateTime))}";
+
+    /// <summary>
+    /// The sentence in the reader's language. The two about a repeating expense name it and
+    /// its amounts, so they are shown as the server wrote them.
+    /// </summary>
+    private string TextOf(NotificationResponse n)
+    {
+        var group = n.GroupName ?? "";
+        return n.Kind switch
+        {
+            PushNotificationKind.ExpenseCreated => Loc["An expense was added to {0}.", group],
+            PushNotificationKind.ExpenseChanged => Loc["An expense was changed in {0}.", group],
+            PushNotificationKind.Settlement => Loc["A settlement was recorded in {0}.", group],
+            PushNotificationKind.PaymentRequest => Loc["You have a payment request in {0}.", group],
+            PushNotificationKind.InvitationAccepted => Loc["A guest joined {0}.", group],
+            PushNotificationKind.BankSyncIssue => Loc["A linked bank needs your attention."],
+            PushNotificationKind.StaffTicketCreated => Loc["A new support ticket is ready to review."],
+            PushNotificationKind.StaffCustomerReplied => Loc["A customer replied to a support ticket."],
+            PushNotificationKind.RecurringChargeNotSeen => Loc["A repeating expense in {0} has no matching charge in your bank.", group],
+            _ => n.Text
+        };
+    }
+
+    private string GroupedTextOf(NotificationResponse n, int count)
+    {
+        var group = n.GroupName ?? "";
+        return n.Kind switch
+        {
+            PushNotificationKind.ExpenseCreated => Loc["{1} expenses were added to {0}.", group, count],
+            PushNotificationKind.ExpenseChanged => Loc["{1} expenses were changed in {0}.", group, count],
+            PushNotificationKind.Settlement => Loc["{1} settlements were recorded in {0}.", group, count],
+            PushNotificationKind.InvitationAccepted => Loc["{1} guests joined {0}.", group, count],
+            _ => TextOf(n)
+        };
+    }
+
+    private static string IconOf(PushNotificationKind kind) => kind switch
+    {
+        PushNotificationKind.Settlement or PushNotificationKind.PaymentRequest => Icons.Material.Rounded.Payments,
+        PushNotificationKind.InvitationAccepted => Icons.Material.Rounded.PersonAdd,
+        PushNotificationKind.BankSyncIssue => Icons.Material.Rounded.AccountBalance,
+        PushNotificationKind.StaffTicketCreated or PushNotificationKind.StaffCustomerReplied => Icons.Material.Rounded.SupportAgent,
+        PushNotificationKind.RecurringChargeNotSeen or PushNotificationKind.RecurringPriceChanged
+            or PushNotificationKind.RecurringFoundInBank => Icons.Material.Rounded.EventRepeat,
+        _ => Icons.Material.Rounded.ReceiptLong
+    };
+}

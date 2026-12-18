@@ -160,8 +160,6 @@ public class TransactionService(
     IReceiptAttachmentService receiptAttachments,
     IReceiptFiles receiptFiles,
     IReceiptService receipts,
-    GroupSplit.API.Services.BackgroundJobs.IBackgroundJobQueue backgroundJobs,
-    TimeProvider clock,
     PushNotificationQueue notifications,
     IEntryChannel entryChannel) : ITransactionService
 {
@@ -407,7 +405,7 @@ public class TransactionService(
         }
 
         dbContext.Add(expense);
-        await GroupSplit.API.Services.Push.ExpensePushQueue.Enqueue(dbContext, backgroundJobs, clock, group.Id, currentUser.Id, ct);
+        await notifications.ForGroup(PushNotificationKind.ExpenseCreated, group.Id, currentUser.Id, ct, expense.Id);
         await dbContext.SaveChangesAsync(ct);
 
         return expense;
@@ -1073,7 +1071,7 @@ public class TransactionService(
         DepartedPositions.RefuseIfMoved(departed, expense, recordedIn);
 
         await notifications.ForGroup(PushNotificationKind.ExpenseChanged, expense.GroupId,
-            userContext.User.Id, ct);
+            userContext.User.Id, ct, expense.Id);
         if (recordedIn != expense.GroupId)
         {
             await notifications.ForGroup(PushNotificationKind.ExpenseChanged, recordedIn, userContext.User.Id, ct);

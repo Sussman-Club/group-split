@@ -6147,4 +6147,67 @@
   <data name="No charge came from {0}&#x27;s bank around {1}." xml:space="preserve">
     <value>No llegó ningún cargo del banco de {0} hacia el {1}.</value>
   </data>
+  <data name="Notifications, {0} unread" xml:space="preserve">
+    <value>Notificaciones, {0} sin leer</value>
+  </data>
+  <data name="Notifications - Group Split" xml:space="preserve">
+    <value>Notificaciones - Group Split</value>
+  </data>
+  <data name="What happened in your groups, whether or not your phone showed it. Kept for 90 days." xml:space="preserve">
+    <value>Lo que pasó en tus grupos, aunque el móvil no te lo mostrara. Se guarda 90 días.</value>
+  </data>
+  <data name="Mark all as read" xml:space="preserve">
+    <value>Marcar todas como leídas</value>
+  </data>
+  <data name="Couldn&#x27;t load your notifications." xml:space="preserve">
+    <value>No se pudieron cargar tus notificaciones.</value>
+  </data>
+  <data name="Nothing yet" xml:space="preserve">
+    <value>Nada todavía</value>
+  </data>
+  <data name="When someone adds an expense, settles up or asks you to pay, it shows here." xml:space="preserve">
+    <value>Cuando alguien añada un gasto, salde cuentas o te pida un pago, aparecerá aquí.</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>Sin leer</value>
+  </data>
+  <data name="An expense was added to {0}." xml:space="preserve">
+    <value>Se añadió un gasto en {0}.</value>
+  </data>
+  <data name="An expense was changed in {0}." xml:space="preserve">
+    <value>Se cambió un gasto en {0}.</value>
+  </data>
+  <data name="A settlement was recorded in {0}." xml:space="preserve">
+    <value>Se registró una liquidación en {0}.</value>
+  </data>
+  <data name="You have a payment request in {0}." xml:space="preserve">
+    <value>Tienes una solicitud de pago en {0}.</value>
+  </data>
+  <data name="A guest joined {0}." xml:space="preserve">
+    <value>Un invitado se unió a {0}.</value>
+  </data>
+  <data name="A linked bank needs your attention." xml:space="preserve">
+    <value>Un banco conectado necesita tu atención.</value>
+  </data>
+  <data name="A new support ticket is ready to review." xml:space="preserve">
+    <value>Hay un nuevo ticket de soporte para revisar.</value>
+  </data>
+  <data name="A customer replied to a support ticket." xml:space="preserve">
+    <value>Un cliente respondió a un ticket de soporte.</value>
+  </data>
+  <data name="A repeating expense in {0} has no matching charge in your bank." xml:space="preserve">
+    <value>Un gasto repetido en {0} no tiene un cargo que coincida en tu banco.</value>
+  </data>
+  <data name="{1} expenses were added to {0}." xml:space="preserve">
+    <value>Se añadieron {1} gastos en {0}.</value>
+  </data>
+  <data name="{1} expenses were changed in {0}." xml:space="preserve">
+    <value>Se cambiaron {1} gastos en {0}.</value>
+  </data>
+  <data name="{1} settlements were recorded in {0}." xml:space="preserve">
+    <value>Se registraron {1} liquidaciones en {0}.</value>
+  </data>
+  <data name="{1} guests joined {0}." xml:space="preserve">
+    <value>{1} invitados se unieron a {0}.</value>
+  </data>
 </root>

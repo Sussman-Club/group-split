@@ -154,6 +154,19 @@ html:not([data-gs-ready]) .gs-group-card {
 }
 .gs-topbar-help:hover { background: var(--gs-teal-glow); }
 .gs-topbar-help:focus-visible { outline: 2px solid var(--gs-teal); outline-offset: 2px; }
+
+/* The notification list's way in: a round button, its unread count on the corner. */
+.gs-topbar-bell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    color: var(--gs-ink);
+}
+.gs-topbar-bell:hover { background: var(--gs-teal-soft); }
+.gs-topbar-bell:focus-visible { outline: 2px solid var(--gs-teal); outline-offset: 2px; }
 .gs-topbar-help-short { display: none; }
 @media (max-width: 820px) {
     .gs-topbar-help-full { display: none; }
