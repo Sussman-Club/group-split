@@ -71,6 +71,7 @@ history -- but nothing about the join link changes: a guest never had a way to r
 | Read the group, its members, balances, activity | ✓ | — nobody signs in as a stand-in; whoever holds the link is a stranger until they claim it | ✗ 404 `GROUP_NOT_FOUND` | ✗ 404 `GROUP_NOT_FOUND` |
 | Read a particular expense | ✓ any in the group | — | ✓ only ones they paid for; otherwise ✗ 404 `TRANSACTION_NOT_FOUND` | ✗ 404 `TRANSACTION_NOT_FOUND` |
 | Change or delete an expense they can read | ✓, subject to the departed rows below | — | ✗ 409 `TRANSACTION_GROUP_LEFT` | ✗ 404 |
+| Link one of their bank rows to an expense they paid | ✓ | — | ✗ 409 `TRANSACTION_GROUP_LEFT` | ✗ 404 `TRANSACTION_NOT_FOUND` |
 | Add an expense to the group | ✓ | — | ✗ 404 `GROUP_NOT_FOUND` | ✗ 404 `GROUP_NOT_FOUND` |
 | Be the payer of a new expense | ✓ | ✓ | ✗ 409 `TRANSACTION_PAYER_NOT_IN_GROUP` | ✗ 409 `TRANSACTION_PAYER_NOT_IN_GROUP` |
 | Hold a share of a new or re-divided expense | ✓ | ✓ | ✗ 409 `SPLIT_USER_NOT_IN_GROUP` | ✗ 409 `SPLIT_USER_NOT_IN_GROUP` |
@@ -80,7 +81,7 @@ history -- but nothing about the join link changes: a guest never had a way to r
 | Appear in the group's balances | ✓ | ✓ marked `isGuest` | ✗ listed under past members instead (a removed guest marked `isGuest`) | ✗ |
 | Appear in the settlement plan | ✓ | ‡ ✓ like anybody else (used to be left out) | ✗ | ✗ |
 | Be settled with, or named in a repayment | ✓ | ‡ ✓ recorded by a member, at either end -- guest↔guest included (used to be 409 `SETTLEMENT_WITH_PENDING_INVITEE`) | ✗ 404 `USER_NOT_FOUND` | ✗ 404 `USER_NOT_FOUND` |
-| Settle up or record a repayment | ✓ (not with themselves: `SETTLEMENT_WITH_SELF`) | — | ✗ 404 `GROUP_NOT_FOUND` | ✗ 404 |
+| Settle up or record a repayment | ✓ (not with themselves: `SETTLEMENT_WITH_SELF`) | — | ✗ 404 `GROUP_NOT_FOUND` | ✗ 404, before any member's account is locked |
 | Add guests | ✓ | — | ✗ 404 `GROUP_NOT_FOUND` | ✗ 404 |
 | Issue, replace or stop a guest's link | ✓ any guest's | — | ✗ 404 | ✗ 404 |
 | Decline a guest's link ("this isn't me") | ✓ whoever holds the link | — | ✓ whoever holds the link, unless it predates their departure (below) | ✓ whoever holds the link; ‡ the link stops and the guest stays (used to hand their position to a member) |
@@ -91,6 +92,52 @@ history -- but nothing about the join link changes: a guest never had a way to r
 | Follow the join link | ✓ already in, not an error | — | † ✗ 409 `GROUP_REJOIN_NEEDS_NEW_INVITATION` for a link made at or before they left; a newer one brings them back | ✓ joins as themselves |
 | Claim a guest's link | † ✓ after confirming in the app: merges the guest into them; ‡ repayments between the two are deleted, since they would be self-payments | — | † same rule as the join link | ✓ takes the guest's place; † of two claiming at once, one gets in and the other gets 404 `GROUP_INVITATION_NOT_FOUND` |
 | Have what they paid or owed on an expense change | ✓ | ✓ | † ✗ never: any edit, re-division, move, bill division or delete that would is 409 `TRANSACTION_MOVES_DEPARTED_BALANCE`, naming them | — |
+
+## Records only their owner sees
+
+Group membership decides the table above. The records below are scoped to an account
+instead, so being in the same group does not let anybody else see them. Another account
+gets a 404, except where the table says otherwise:
+
+| Record | Owner | What a group member sees |
+| --- | --- | --- |
+| Bank connection and its accounts | Whoever linked it | Nothing |
+| Bank row in the inbox | The connection's owner | Nothing until the owner files it; then the expense, with its merchant |
+| Receipt in the receipt inbox, and its file | Whoever uploaded it | Nothing until it is filed; then the receipt and its file on the expense |
+| Merchant | Shared directory | Only merchants on expenses, bank rows or receipts the caller can read; nobody but staff can rename or delete one |
+| Settlement request | The recipient opens it and records the repayment; the requester can cancel it. Anybody else gets 403 `FORBIDDEN` | The repayment, once recorded |
+| Support report | Whoever reported it | Nothing; staff see it, and internal notes stay with staff |
+
+A receipt file on an expense follows the expense: whoever can read the expense can list
+and download it, and only current members can add or delete one.
+
+Taking the bill off an expense (`DELETE /transactions/{id}/receipt`), which any member may
+do, does not cost the uploader their copy. A bill that came from somebody's receipt inbox
+goes back there as waiting, with its original file, the same as when the expense itself is
+deleted. Only a bill typed straight onto the expense is removed.
+
+Only the files the uploader added go back with the bill. A file another member added to the
+expense stays on it when the bill comes off, and goes with the expense when it is deleted.
+It used to follow the bill into the uploader's inbox, where they could read or delete it
+after leaving the group.
+
+## Settled after the access review (#456, #607)
+
+- Merchants are a shared directory. `POST /merchants` with a name the directory already
+  knows answers with that merchant, and a `merchantId` only has to exist; `GET /merchants`
+  still lists only the merchants on the caller's own expenses, bank rows and receipts.
+- A filed receipt is readable by its uploader only while they can read its expense: they
+  paid it, or they are still in its group. After leaving, it is not found.
+- A bank row is always filed as paid by its owner. A member deleting the expense sends
+  the row back to the owner's inbox, since the charge is unaccounted for again.
+- Members see each other's email. Past members are listed by name only.
+- A row filed with no name and no merchant is named after its description without card
+  digits, payment words or reference numbers.
+
+Settling with one person and recording a repayment no longer lock anybody's account before
+checking that the caller may act on them; `StrangerLockTest` covers all three ways in.
+A receipt line naming another group's split rule version is refused as not found, the same
+as an id that does not exist.
 
 ## What a departure fixes in place
 

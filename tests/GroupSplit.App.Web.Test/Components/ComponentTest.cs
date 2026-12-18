@@ -26,6 +26,34 @@ namespace GroupSplit.App.Web.Test.Components;
 /// </remarks>
 public abstract class ComponentTest : BunitContext
 {
+    /// <summary>
+    /// Renders as the live page unless the test said otherwise. Components skip their reads
+    /// during a prerender (#593); a test about the prerender calls SetRendererInfo first.
+    /// </summary>
+    /// <remarks>
+    /// Set on the first render rather than here: setting it starts the renderer, and after
+    /// that no test could add the services it needs.
+    /// </remarks>
+    public override IRenderedComponent<TComponent> Render<TComponent>(Action<ComponentParameterCollectionBuilder<TComponent>>? parameterBuilder = null)
+    {
+        if (!_rendererInfoSet)
+        {
+            _rendererInfoSet = true;
+            SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", isInteractive: true));
+        }
+
+        return base.Render(parameterBuilder);
+    }
+
+    private bool _rendererInfoSet;
+
+    /// <summary>Renders the prerender's way, with no interactivity.</summary>
+    protected void RenderAsPrerender()
+    {
+        _rendererInfoSet = true;
+        SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Static", isInteractive: false));
+    }
+
     protected ComponentTest()
     {
         // Loose: these tests are about what a component asks the server for and what it
@@ -46,6 +74,8 @@ public abstract class ComponentTest : BunitContext
         var receiptInbox = new Mock<IReceiptsClient>();
         receiptInbox.Setup(client => client.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<ReceiptInboxResponse>());
         Services.AddSingleton(receiptInbox.Object);
+        Services.AddSingleton<InboxCountsTracker>();
+        Services.AddSingleton<DashboardTracker>();
         Services.AddSingleton<InboxOverview>();
         // The inbox header opens the change stream; here it stays open and says nothing.
         Services.AddSingleton<ReceiptInboxChangesClient>(new SilentReceiptInboxChanges());

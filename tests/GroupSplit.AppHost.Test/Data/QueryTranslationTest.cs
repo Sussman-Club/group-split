@@ -3,6 +3,7 @@ using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking;
+using GroupSplit.API.Services.PersonalData;
 using GroupSplit.AppHost.Test.Base;
 using Aspire.Hosting.Testing;
 using GroupSplit.Data;
@@ -93,13 +94,19 @@ public class QueryTranslationTest(AppHostFixture appHost) : IAsyncLifetime
         }
     }
 
+    /// <summary>The seeded "Home" group, the shared group with the most seeded expenses.</summary>
+    private static readonly Guid SeededHome = Guid.Parse("12345678-9ABC-DEF0-1234-56789ABCDEF0");
+
+    /// <remarks>
+    /// A seeded group, by id. Any shared group of theirs used to do, unordered, and that
+    /// could be one another test had just made for itself: the guest added here once landed
+    /// in DoubleSubmitTest's group, which then split its dinner three ways (#612).
+    /// </remarks>
     private async Task<Guid> AGroupOfTheirs()
     {
         var groups = await Service<IGroupService>().GetAllGroups(Ct);
-        var me = Service<ICurrentUser>().User.Id;
 
-        // A shared one: the personal group has no invitations, guests or balances to read.
-        return await groups.Where(group => group.Id != me).Select(group => group.Id).FirstAsync(Ct);
+        return await groups.Where(group => group.Id == SeededHome).Select(group => group.Id).SingleAsync(Ct);
     }
 
     [Fact(Timeout = 120_000)]
@@ -382,6 +389,39 @@ public class QueryTranslationTest(AppHostFixture appHost) : IAsyncLifetime
         // The seeded user has spent at seeded shops, so the single read has a row to find.
         Assert.NotEmpty(everything);
         Assert.Equal(everything[0].Id, (await merchants.Get(everything[0].Id, Ct)).Id);
+    }
+
+    /// <summary>
+    /// The receipts already on an expense: the caller's groups read as a list of ids, then
+    /// an OR between that list and the payer, beside two subqueries for the receipt and its
+    /// files.
+    /// </summary>
+    [Fact(Timeout = 120_000)]
+    public async Task The_added_receipts_page_translates()
+    {
+        await Service<ReceiptInboxService>().Page(ReceiptInboxListStatus.Added, "a", null, null,
+            new PageRequest(), Ct);
+    }
+
+    /// <summary>
+    /// The personal data export, every part of it. Each list is a separate read over the
+    /// caller's visible groups and expenses, and none of them runs until it is enumerated.
+    /// </summary>
+    [Fact(Timeout = 120_000)]
+    public async Task The_personal_data_export_translates()
+    {
+        var export = await Service<IPersonalDataReader>().Read(Ct);
+
+        await export.Groups.ToListAsync(Ct);
+        await export.Memberships.ToListAsync(Ct);
+        await export.Transactions.ToListAsync(Ct);
+        await export.People.ToListAsync(Ct);
+        await export.Categories.ToListAsync(Ct);
+        await export.Receipts.ToListAsync(Ct);
+        await export.BankConnections.ToListAsync(Ct);
+        await export.BankAccounts.ToListAsync(Ct);
+        await export.BankTransactions.ToListAsync(Ct);
+        await export.SettlementRequests.ToListAsync(Ct);
     }
 
     [Fact(Timeout = 120_000)]
@@ -794,5 +834,28 @@ public class QueryTranslationTest(AppHostFixture appHost) : IAsyncLifetime
         catch (ConflictException)
         {
         }
+    }
+
+    /// <summary>
+    /// The receipt lists paged, searched and dated on the server, the badge's count and the
+    /// inbox's matches for many rows at once (#593), on the real database.
+    /// </summary>
+    [Fact(Timeout = 120_000)]
+    public async Task The_receipt_pages_count_and_row_matches_translate()
+    {
+        var receipts = Service<ReceiptInboxService>();
+        IReadOnlyList<ReceiptInboxResponse> waiting = [];
+        foreach (var status in Enum.GetValues<ReceiptInboxListStatus>())
+        {
+            await receipts.Page(status, "a", new DateOnly(2020, 1, 1), new DateOnly(2030, 12, 31), new PageRequest(), Ct);
+            var page = await receipts.Page(status, null, null, null, new PageRequest(1, 10), Ct);
+            if (status == ReceiptInboxListStatus.Waiting)
+            {
+                waiting = page.Items;
+            }
+        }
+
+        await receipts.CountWaiting(Ct);
+        await receipts.Matches(new ReceiptInboxMatchesRequest { ReceiptIds = [.. waiting.Select(row => row.Id).DefaultIfEmpty(Guid.NewGuid())] }, Ct);
     }
 }

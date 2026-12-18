@@ -2,41 +2,42 @@ using System.ComponentModel;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 [McpServerToolType]
 public sealed class ReceiptTools
 {
-    [McpServerTool(Name = "get_receipt", ReadOnly = true, Destructive = false, Idempotent = true), Description("Get an expense's saved itemized receipt.")]
+    [McpServerTool(Name = "get_receipt", ReadOnly = true), Description("Get an expense's saved itemized receipt.")]
     public static Task<ReceiptResponse> GetReceipt(ReceiptsClient client, Guid expenseId, CancellationToken ct = default) =>
         client.GetReceiptAsync(expenseId, ct);
 
-    [McpServerTool(Name = "list_receipt_inbox", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your pending receipt inbox items, newest first, 25 per page. search matches the merchant, expense or a line name; from and to bound the purchase date.")]
-    public static async Task<ReceiptInboxPage> ListReceiptInbox(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
-        ReceiptInboxPage.Of(await client.ListReceiptInboxAsync(ct), search, from, to, page);
+    [McpServerTool(Name = "list_receipt_inbox", ReadOnly = true), Description("List your pending receipt inbox items, newest first, 25 per page. search matches merchant, expense or line name; from/to bound the purchase date.")]
+    public static Task<PagedResponseOfReceiptInboxResponse> ListReceiptInbox(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
+        ReceiptPage(client, ReceiptInboxListStatus.Waiting, search, from, to, page, ct);
 
-    [McpServerTool(Name = "search_receipt_lines", ReadOnly = true, Destructive = false, Idempotent = true), Description("Find receipt lines by product name across the itemized receipts on expenses you can open and in your receipt inbox, newest first, 100 per page. Each match has its quantity, unit price, total, date, merchant and expense; totals per currency cover every match. Use it for what something cost, how the price changed, where it is cheaper and how often it is bought.")]
+    [McpServerTool(Name = "search_receipt_lines", ReadOnly = true), Description("Find receipt lines by product name in itemized receipts on expenses you can open and in your receipt inbox, newest first, 100 per page, with per-currency totals over every match. Use it for prices, price changes, where it is cheaper and how often it is bought.")]
     public static Task<ReceiptLineSearchResponse> SearchReceiptLines(ReceiptsClient client, string search, Guid? groupId = null, Guid? merchantId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, int page = 1, CancellationToken ct = default) =>
         client.SearchReceiptLinesAsync(search, groupId, merchantId, from, to, Math.Max(1, page), 100, ct);
 
-    [McpServerTool(Name = "get_receipt_inbox_item", ReadOnly = true, Destructive = false, Idempotent = true), Description("Inspect one of your receipt inbox items.")]
+    [McpServerTool(Name = "get_receipt_inbox_item", ReadOnly = true), Description("Inspect one of your receipt inbox items.")]
     public static Task<ReceiptInboxResponse> GetReceiptInboxItem(ReceiptsClient client, Guid receiptId, CancellationToken ct = default) =>
         client.GetReceiptInboxAsync(receiptId, ct);
 
-    [McpServerTool(Name = "receipt_inbox_matches", ReadOnly = true, Destructive = false, Idempotent = true), Description("Find possible expenses matching a receipt inbox item.")]
+    [McpServerTool(Name = "receipt_inbox_matches", ReadOnly = true), Description("Find possible expenses matching a receipt inbox item.")]
     public static Task<ICollection<ReceiptExpenseCandidate>> ReceiptInboxMatches(ReceiptsClient client, Guid receiptId, CancellationToken ct = default) =>
         client.MatchReceiptInboxAsync(receiptId, ct);
 
-    [McpServerTool(Name = "preview_receipt_division", ReadOnly = true, Destructive = false, Idempotent = true), Description("Preview the division of an expense by its itemized receipt without saving changes.")]
+    [McpServerTool(Name = "preview_receipt_division", ReadOnly = true), Description("Preview the division of an expense by its itemized receipt without saving changes.")]
     public static Task<ReceiptDivisionResponse> PreviewReceiptDivision(ReceiptsClient client, Guid expenseId, CancellationToken ct = default) =>
         client.PreviewReceiptDivisionAsync(expenseId, ct);
 
-    [McpServerTool(Name = "expense_receipts", ReadOnly = true, Destructive = false, Idempotent = true), Description("List receipt attachments for an expense you can access.")]
+    [McpServerTool(Name = "expense_receipts", ReadOnly = true), Description("List receipt attachments for an expense you can access.")]
     public static Task<ICollection<ReceiptAttachmentResponse>> ExpenseReceipts(ReceiptsClient client, Guid expenseId, CancellationToken ct = default) =>
         client.GetReceiptAttachmentsAsync(expenseId, ct);
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "upload_expense_receipt", ReadOnly = false, Destructive = false, Idempotent = false), Description("Attach a JPEG, PNG, WebP or PDF receipt to an expense. Supply the file the user attached as file, or its bytes as base64 in contentBase64 with fileName; never a local path. Maximum file size is 10 MiB.")]
+    [McpServerTool(Name = "upload_expense_receipt", ReadOnly = false, Destructive = false, Idempotent = false), Description("Attach a JPEG, PNG, WebP or PDF receipt to an expense. Pass the attached file as file, or base64 contentBase64 with fileName; never a local path. At most 10 MiB.")]
     [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
     public static async Task<ReceiptAttachmentResponse> UploadExpenseReceipt(ReceiptsClient client, IHttpClientFactory clients, Guid expenseId, AttachedFile? file = null, string? fileName = null, string? contentBase64 = null, CancellationToken ct = default)
     {
@@ -46,7 +47,7 @@ public sealed class ReceiptTools
     }
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "upload_inbox_receipt", ReadOnly = false, Destructive = false, Idempotent = false), Description("Attach a JPEG, PNG, WebP or PDF file to an existing receipt inbox item. Supply the file the user attached as file, or its bytes as base64 in contentBase64 with fileName; never a local path. Maximum file size is 10 MiB.")]
+    [McpServerTool(Name = "upload_inbox_receipt", ReadOnly = false, Destructive = false, Idempotent = false), Description("Attach a JPEG, PNG, WebP or PDF file to an existing receipt inbox item. Pass the attached file as file, or base64 contentBase64 with fileName; never a local path. At most 10 MiB.")]
     [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
     public static async Task<ReceiptAttachmentResponse> UploadInboxReceipt(ReceiptsClient client, IHttpClientFactory clients, Guid receiptId, AttachedFile? file = null, string? fileName = null, string? contentBase64 = null, CancellationToken ct = default)
     {
@@ -56,7 +57,7 @@ public sealed class ReceiptTools
     }
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "import_receipt_file", ReadOnly = false, Destructive = false, Idempotent = false), Description("Put a JPEG, PNG, WebP or PDF receipt into the receipt inbox as a new item, read and checked for duplicates the same way the browser importer's are. Supply the file the user attached as file, or its bytes as base64 in contentBase64 with fileName; never a local path. Maximum file size is 10 MiB.")]
+    [McpServerTool(Name = "import_receipt_file", ReadOnly = false, Destructive = false, Idempotent = false), Description("Add a JPEG, PNG, WebP or PDF receipt to the receipt inbox, read and checked for duplicates like the browser importer. Pass the attached file as file, or base64 contentBase64 with fileName; never a local path. At most 10 MiB.")]
     [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
     public static async Task<ReceiptImportResponse> ImportReceiptFile(ReceiptsClient client, IHttpClientFactory clients, AttachedFile? file = null, string? fileName = null, string? contentBase64 = null, CancellationToken ct = default)
     {
@@ -65,23 +66,23 @@ public sealed class ReceiptTools
         return await client.ImportInboxReceiptAsync(new FileParameter(stream, content.FileName, content.ContentType), ct);
     }
 
-    [McpServerTool(Name = "download_expense_receipt", ReadOnly = true, Destructive = false, Idempotent = true), Description("Read an accessible expense receipt attachment as base64 bytes and its media type. Maximum file size is 10 MiB.")]
-    public static Task<ReceiptFileContent> DownloadExpenseReceipt(IHttpClientFactory clients, Guid expenseId, Guid attachmentId, CancellationToken ct = default) =>
+    [McpServerTool(Name = "download_expense_receipt", ReadOnly = true), Description("Open an accessible expense receipt attachment. Images return as image content, other files as an embedded resource. At most 10 MiB.")]
+    public static Task<ContentBlock> DownloadExpenseReceipt(IHttpClientFactory clients, Guid expenseId, Guid attachmentId, CancellationToken ct = default) =>
         DownloadReceipt(clients, $"transactions/{expenseId:D}/receipt-attachments/{attachmentId:D}", ct);
 
-    [McpServerTool(Name = "download_inbox_receipt", ReadOnly = true, Destructive = false, Idempotent = true), Description("Read one of your receipt inbox attachments as base64 bytes and its media type. Maximum file size is 10 MiB.")]
-    public static Task<ReceiptFileContent> DownloadInboxReceipt(IHttpClientFactory clients, Guid receiptId, Guid attachmentId, CancellationToken ct = default) =>
+    [McpServerTool(Name = "download_inbox_receipt", ReadOnly = true), Description("Open one of your receipt inbox attachments. Images return as image content, other files as an embedded resource. At most 10 MiB.")]
+    public static Task<ContentBlock> DownloadInboxReceipt(IHttpClientFactory clients, Guid receiptId, Guid attachmentId, CancellationToken ct = default) =>
         DownloadReceipt(clients, $"receipts/inbox/{receiptId:D}/files/{attachmentId:D}", ct);
 
-    [McpServerTool(Name = "transcribe_expense_receipt", ReadOnly = true, Destructive = false, Idempotent = true), Description("Extract draft receipt details from an existing expense attachment without saving the draft.")]
+    [McpServerTool(Name = "transcribe_expense_receipt", ReadOnly = false, Destructive = false, Idempotent = true), Description("Extract draft receipt details from an existing expense attachment without saving the draft.")]
     public static Task<ReceiptTranscriptionResponse> TranscribeExpenseReceipt(ReceiptsClient client, Guid expenseId, Guid attachmentId, CancellationToken ct = default) =>
         client.TranscribeReceiptAttachmentAsync(expenseId, attachmentId, ct);
 
-    [McpServerTool(Name = "transcribe_inbox_receipt", ReadOnly = true, Destructive = false, Idempotent = true), Description("Extract draft receipt details from an inbox attachment without saving the draft.")]
+    [McpServerTool(Name = "transcribe_inbox_receipt", ReadOnly = false, Destructive = false, Idempotent = true), Description("Extract draft receipt details from an inbox attachment without saving the draft.")]
     public static Task<ReceiptDraftResponse> TranscribeInboxReceipt(ReceiptsClient client, Guid receiptId, Guid attachmentId, CancellationToken ct = default) =>
         client.TranscribeInboxReceiptAsync(receiptId, attachmentId, ct);
 
-    [McpServerTool(Name = "transcribe_receipt_file", ReadOnly = true, Destructive = false, Idempotent = false), Description("Extract a draft receipt from a JPEG, PNG, WebP or PDF without saving it. The file is sent to the configured transcription service. Supply the file the user attached as file, or its bytes as base64 in contentBase64 with fileName; never a local path. Maximum file size is 10 MiB.")]
+    [McpServerTool(Name = "transcribe_receipt_file", ReadOnly = false, Destructive = false, Idempotent = false), Description("Extract a draft receipt from a JPEG, PNG, WebP or PDF without saving it; the file goes to the transcription service. Pass the attached file as file, or base64 contentBase64 with fileName; never a local path. At most 10 MiB.")]
     [McpMeta("openai/fileParams", JsonValue = """["file"]""")]
     public static async Task<ReceiptDraftResponse> TranscribeReceiptFile(ReceiptsClient client, IHttpClientFactory clients, AttachedFile? file = null, string? fileName = null, string? contentBase64 = null, CancellationToken ct = default)
     {
@@ -163,7 +164,7 @@ public sealed class ReceiptTools
         return client.PatchReceiptItemAsync(expenseId, itemId, patch, ct);
     }
 
-    [McpServerTool(Name = "suggest_receipt_filing", ReadOnly = true, Destructive = false, Idempotent = true), Description("Suggest a destination for receipt details without filing them.")]
+    [McpServerTool(Name = "suggest_receipt_filing", ReadOnly = true), Description("Suggest a destination for receipt details without filing them.")]
     public static Task<FilingDestinationSuggestion> SuggestReceiptFiling(ReceiptsClient client, SuggestReceiptFilingRequest request, CancellationToken ct = default) => client.SuggestReceiptFilingAsync(request, ct);
 
     [Authorize(Policy = "mcp:write")]
@@ -180,13 +181,18 @@ public sealed class ReceiptTools
     [McpServerTool(Name = "delete_receipt_attachment", ReadOnly = false, Destructive = true, Idempotent = false), Description("Permanently delete an expense's receipt file after user confirmation.")]
     public static Task DeleteReceiptAttachment(ReceiptsClient client, Guid expenseId, Guid attachmentId, CancellationToken ct = default) => client.DeleteReceiptAttachmentAsync(expenseId, attachmentId, ct);
 
-    [McpServerTool(Name = "list_added_receipts", ReadOnly = true, Destructive = false, Idempotent = true), Description("List receipts already added to expenses, newest first, 25 per page. search matches the merchant, expense or a line name; from and to bound the purchase date.")]
-    public static async Task<ReceiptInboxPage> ListAddedReceipts(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
-        ReceiptInboxPage.Of(await client.ListAddedReceiptInboxAsync(ct), search, from, to, page);
+    [McpServerTool(Name = "list_added_receipts", ReadOnly = true), Description("List receipts already added to expenses, newest first, 25 per page. search matches merchant, expense or line name; from/to bound the purchase date.")]
+    public static Task<PagedResponseOfReceiptInboxResponse> ListAddedReceipts(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
+        ReceiptPage(client, ReceiptInboxListStatus.Added, search, from, to, page, ct);
 
-    [McpServerTool(Name = "list_ignored_receipts", ReadOnly = true, Destructive = false, Idempotent = true), Description("List ignored receipt inbox items, newest first, 25 per page. search matches the merchant, expense or a line name; from and to bound the purchase date.")]
-    public static async Task<ReceiptInboxPage> ListIgnoredReceipts(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
-        ReceiptInboxPage.Of(await client.ListIgnoredReceiptInboxAsync(ct), search, from, to, page);
+    [McpServerTool(Name = "list_ignored_receipts", ReadOnly = true), Description("List ignored receipt inbox items, newest first, 25 per page. search matches merchant, expense or line name; from/to bound the purchase date.")]
+    public static Task<PagedResponseOfReceiptInboxResponse> ListIgnoredReceipts(ReceiptsClient client, string? search = null, DateOnly? from = null, DateOnly? to = null, int page = 1, CancellationToken ct = default) =>
+        ReceiptPage(client, ReceiptInboxListStatus.Ignored, search, from, to, page, ct);
+
+    // One page from the API, searched and dated there (#596), instead of the whole list
+    // downloaded on every call and cut down here.
+    private static Task<PagedResponseOfReceiptInboxResponse> ReceiptPage(ReceiptsClient client, ReceiptInboxListStatus status, string? search, DateOnly? from, DateOnly? to, int page, CancellationToken ct) =>
+        client.PageReceiptInboxAsync(status, search!, from, to, Math.Max(1, page), PageRequest.DefaultPageSize, ct);
 
     [Authorize(Policy = "mcp:write")]
     [McpServerTool(Name = "set_receipt_inbox_ignored", ReadOnly = false, Destructive = false, Idempotent = true), Description("Ignore or restore one of your receipt inbox items.")]
@@ -204,7 +210,7 @@ public sealed class ReceiptTools
     [McpServerTool(Name = "delete_receipt_inbox", ReadOnly = false, Destructive = true, Idempotent = false), Description("Permanently delete a receipt inbox item after user confirmation.")]
     public static Task DeleteReceiptInbox(ReceiptsClient client, Guid receiptId, CancellationToken ct = default) => client.DeleteReceiptInboxAsync(receiptId, ct);
 
-    [McpServerTool(Name = "suggest_receipt_inbox_filings", ReadOnly = true, Destructive = false, Idempotent = true), Description("Suggest filing destinations for receipt inbox items without saving changes.")]
+    [McpServerTool(Name = "suggest_receipt_inbox_filings", ReadOnly = true), Description("Suggest filing destinations for receipt inbox items without saving changes.")]
     public static Task<ICollection<ReceiptInboxSuggestion>> SuggestReceiptInboxFilings(ReceiptsClient client, ReceiptInboxSuggestionsRequest request, CancellationToken ct = default) => client.SuggestReceiptInboxFilingsAsync(request, ct);
 
     [Authorize(Policy = "mcp:write")]
@@ -216,13 +222,14 @@ public sealed class ReceiptTools
     public static Task DismissReceiptMatch(ReceiptsClient client, Guid receiptId, Guid expenseId, CancellationToken ct = default) => client.DismissReceiptInboxMatchAsync(receiptId, expenseId, ct);
 
     // The generated download methods discard response bodies; use the same configured API
-    // client and token exchange handler to return the bytes to the MCP caller.
-    private static async Task<ReceiptFileContent> DownloadReceipt(IHttpClientFactory clients, string path, CancellationToken ct)
+    // client and token exchange handler to return the bytes to the MCP caller. As image or
+    // resource content the client shows the file instead of pasting base64 into the chat.
+    private static async Task<ContentBlock> DownloadReceipt(IHttpClientFactory clients, string path, CancellationToken ct)
     {
         const int maxBytes = 10 * 1024 * 1024;
         using var client = clients.CreateClient("api");
         using var response = await client.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, ct);
-        response.EnsureSuccessStatusCode();
+        await ApiRefusals.EnsureSuccessAsync(response, ct);
         if (response.Content.Headers.ContentLength > maxBytes)
         {
             throw new InvalidOperationException("Receipt exceeds the 10 MiB size limit.");
@@ -239,11 +246,13 @@ public sealed class ReceiptTools
             }
             await output.WriteAsync(buffer.AsMemory(0, count), ct);
         }
-        return new ReceiptFileContent(response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream", Convert.ToBase64String(output.ToArray()));
+        var mediaType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+        var bytes = new ReadOnlyMemory<byte>(output.GetBuffer(), 0, (int)output.Length);
+        return mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+            ? ImageContentBlock.FromBytes(bytes, mediaType)
+            : new EmbeddedResourceBlock { Resource = BlobResourceContents.FromBytes(bytes, new Uri(client.BaseAddress!, path).ToString(), mediaType) };
     }
 }
-
-public sealed record ReceiptFileContent(string ContentType, string ContentBase64);
 
 public sealed record ReceiptItemEdit
 {
@@ -262,28 +271,3 @@ public sealed record ReceiptItemEdit
     public bool ClearSplitRule { get; init; }
 }
 
-/// <summary>
-/// One page of a receipt inbox list, narrowed here rather than in the API: the app reads the
-/// whole list, and an assistant only needs the receipts a question is about, not every line
-/// of every receipt ever filed in its context.
-/// </summary>
-public sealed record ReceiptInboxPage(IReadOnlyList<ReceiptInboxResponse> Items, int Page, int PageSize, int TotalCount)
-{
-    private const int Size = 25;
-
-    public static ReceiptInboxPage Of(IEnumerable<ReceiptInboxResponse> receipts, string? search, DateOnly? from, DateOnly? to, int page)
-    {
-        var needle = search?.Trim();
-        var matches = receipts
-            .Where(r => string.IsNullOrEmpty(needle) ||
-                Contains(r.Receipt.MerchantName) || Contains(r.MerchantDisplayName) || Contains(r.ExpenseName) ||
-                r.Receipt.Items.Any(item => Contains(item.Name)))
-            .Where(r => from is null || r.Receipt.PurchaseDate >= from)
-            .Where(r => to is null || r.Receipt.PurchaseDate <= to)
-            .ToList();
-        page = Math.Max(1, page);
-        return new ReceiptInboxPage([.. matches.Skip((page - 1) * Size).Take(Size)], page, Size, matches.Count);
-
-        bool Contains(string? text) => text?.Contains(needle!, StringComparison.OrdinalIgnoreCase) == true;
-    }
-}

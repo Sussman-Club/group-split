@@ -66,9 +66,6 @@ public static class ServiceExtensions
 
             services.TryAddScoped<IDepartedDeleteGuard, DepartedDeleteGuard>();
 
-            services.TryAdd<TransactionsTracker>(sessionLifetime);
-            services.TryAddScoped<ITransactionsPageStateService, TransactionsPageStateService>();
-
             services.TryAdd<GroupsTracker>(sessionLifetime);
             services.TryAddScoped<IGroupsPageStateService, GroupsPageStateService>();
 
@@ -78,6 +75,8 @@ public static class ServiceExtensions
             services.TryAddScoped<ISettleStateService, SettleStateService>();
 
             services.TryAdd<UserTracker>(sessionLifetime);
+            services.TryAdd<DashboardTracker>(sessionLifetime);
+            services.TryAdd<InboxCountsTracker>(sessionLifetime);
             services.TryAdd<IUserLogin, UserLogin>(sessionLifetime);
 
             services.AddApiClient<IUsersClient, UsersClient>();

@@ -76,9 +76,10 @@ public class GroupLedgerTabTest : ComponentTest
                 It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<Guid?>(), It.IsAny<bool?>(), It.IsAny<string>(),
                 It.IsAny<string>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<CancellationToken>()))
             .Returns((Guid _, DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, bool? _,
-                string search, string _, CancellationToken _) =>
+                string search, string _, Guid? _, double? _, double? _, CancellationToken _) =>
             {
                 var ask = new Ask(from, to, search);
                 _asks.Add(ask);
@@ -90,6 +91,7 @@ public class GroupLedgerTabTest : ComponentTest
             .Setup(client => client.GetGroupSpendingByCategoryAsync(
                 It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<Guid?>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<string>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new CategorySpendingSummaryResponse(_categories));
 
@@ -133,8 +135,8 @@ public class GroupLedgerTabTest : ComponentTest
         _transactions
             .Setup(client => client.GetTransactionSharesSummaryAsync(
                 It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
-                It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<bool?>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<bool?>(),
+                It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ExpenseShareSummaryResponse(5, 29m, 9m, 9m));
 
         // A real MudBlazor reference, already finished with the answer -- the state a
@@ -157,7 +159,6 @@ public class GroupLedgerTabTest : ComponentTest
         Services.AddSingleton(_transactions.Object);
         Services.AddSingleton(_commands.Object);
         Services.AddSingleton(_dialogs.Object);
-        Services.AddSingleton(Mock.Of<ITransactionsPageStateService>());
     }
 
     private IRenderedComponent<GroupLedgerTab> Render() =>
@@ -415,6 +416,7 @@ public class GroupLedgerTabTest : ComponentTest
         _groups.Verify(client => client.GetGroupSpendingByCategoryAsync(
             Group, It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
             _categories[4].CategoryId, It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -1062,6 +1064,17 @@ public class GroupLedgerTabTest : ComponentTest
         Assert.Empty(tab.FindAll("img.gs-mark-place"));
         Assert.Empty(tab.FindAll(".gs-mark-who"));
         Assert.Equal("O", tab.Find(".gs-avatar").TextContent.Trim());
+    }
+
+    [Fact]
+    public void An_expense_with_a_category_and_no_shop_leads_with_the_category()
+    {
+        _entries = [Expense(Guid.NewGuid()) with { Category = "Groceries" }];
+
+        var tab = Render();
+
+        Assert.Equal("Gr", tab.Find(".gs-mark .gs-avatar").TextContent.Trim());
+        Assert.Equal("O", tab.Find(".gs-mark-who").TextContent.Trim());
     }
 
     /// <summary>A settlement is one member paying another, so there is no shop to lead with.</summary>

@@ -1,6 +1,7 @@
 using Aspire.Npgsql.EntityFrameworkCore.PostgreSQL;
 using GroupSplit.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
@@ -18,7 +19,10 @@ public static class Extensions
             appBuilder.AddNpgsqlDbContext<PostgreSqlAppDbContext>(connectionName, configureSettings,
                 configureDbContextOptions);
 
-            appBuilder.Services.TryAddScoped<AppDbContext, PostgreSqlAppDbContext>();
+            // The same pooled instance under the name services ask for. Registering the type
+            // itself would build a second, unpooled context in every scope.
+            appBuilder.Services.TryAddScoped<AppDbContext>(provider =>
+                provider.GetRequiredService<PostgreSqlAppDbContext>());
 
             return appBuilder;
         }

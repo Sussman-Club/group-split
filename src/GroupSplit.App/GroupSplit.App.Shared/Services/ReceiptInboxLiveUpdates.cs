@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.ServerSentEvents;
@@ -42,6 +43,13 @@ public class ReceiptInboxChangesClient(HttpClient http)
 /// session and the same HTTP client as every other call, in every render mode and in the
 /// native app. A dropped stream is opened again with growing pauses, and the first message
 /// after it reconnects counts as a change, since anything may have happened in the gap.
+/// <para>
+/// A write made here reaches this stream too, as an echo of a change everything listening
+/// has already reloaded for. When the app announced a change of its own after the last
+/// message arrived, that reload read whatever the message was about, so the message
+/// reloads nothing more (#593). One that arrives after the app's own announcement still
+/// reloads: nothing here can tell it from a change made somewhere else at the same time.
+/// </para>
 /// </remarks>
 public sealed class ReceiptInboxLiveUpdates(ReceiptInboxChangesClient client, DataChangeNotifier changes,
     ILogger<ReceiptInboxLiveUpdates> logger) : IAsyncDisposable, IDisposable
@@ -57,8 +65,35 @@ public sealed class ReceiptInboxLiveUpdates(ReceiptInboxChangesClient client, Da
     private Task? _running;
     private Task? _pending;
 
+    /// <summary>When the last message saying something changed arrived.</summary>
+    private long _heard;
+
+    /// <summary>When the app last announced a change of its own.</summary>
+    private long _announced;
+
+    private bool _raising;
+
     /// <summary>Starts listening. Later calls do nothing.</summary>
-    public void Start() => _running ??= Run(_stop.Token);
+    public void Start()
+    {
+        if (_running is not null)
+        {
+            return;
+        }
+
+        changes.ReceiptsChanged += Announced;
+        _running = Run(_stop.Token);
+    }
+
+    private Task Announced()
+    {
+        if (!_raising)
+        {
+            Volatile.Write(ref _announced, Stopwatch.GetTimestamp());
+        }
+
+        return Task.CompletedTask;
+    }
 
     private async Task Run(CancellationToken ct)
     {
@@ -108,7 +143,11 @@ public sealed class ReceiptInboxLiveUpdates(ReceiptInboxChangesClient client, Da
         }
     }
 
-    private void Changed(CancellationToken ct) => _pending ??= NotifySoon(ct);
+    private void Changed(CancellationToken ct)
+    {
+        Volatile.Write(ref _heard, Stopwatch.GetTimestamp());
+        _pending ??= NotifySoon(ct);
+    }
 
     private async Task NotifySoon(CancellationToken ct)
     {
@@ -116,7 +155,20 @@ public sealed class ReceiptInboxLiveUpdates(ReceiptInboxChangesClient client, Da
         {
             await Task.Delay(Settle, ct);
             _pending = null;
-            await changes.NotifyReceiptsChangedAsync();
+            if (Volatile.Read(ref _announced) > Volatile.Read(ref _heard))
+            {
+                return;
+            }
+
+            _raising = true;
+            try
+            {
+                await changes.NotifyReceiptsChangedAsync();
+            }
+            finally
+            {
+                _raising = false;
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -128,10 +180,15 @@ public sealed class ReceiptInboxLiveUpdates(ReceiptInboxChangesClient client, Da
         }
     }
 
-    public void Dispose() => _stop.Cancel();
+    public void Dispose()
+    {
+        changes.ReceiptsChanged -= Announced;
+        _stop.Cancel();
+    }
 
     public async ValueTask DisposeAsync()
     {
+        changes.ReceiptsChanged -= Announced;
         await _stop.CancelAsync();
         if (_running is not null)
         {

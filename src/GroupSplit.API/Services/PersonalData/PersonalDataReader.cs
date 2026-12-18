@@ -18,11 +18,20 @@ public sealed class PersonalDataReader(AppDbContext db, ICurrentUser currentUser
         var user = currentUser.User;
         var visibleGroups = await groups.GetAllGroups(ct);
         var activity = await groups.GetUserActivity(ct);
+        // The ids rather than the group query, for the reason TransactionService.List gives.
+        var visibleGroupIds = await visibleGroups.Select(group => group.Id).ToListAsync(ct);
         var visibleExpenses = db.Set<Expense>().Where(expense => expense.UserId == user.Id ||
-            visibleGroups.Any(group => group.Id == expense.GroupId));
+            visibleGroupIds.Contains(expense.GroupId));
         var ownRows = db.Set<BankTransaction>().Where(row => row.Account.Connection.UserId == user.Id);
         var requests = db.Set<SettlementRequest>()
             .Where(row => row.RequesterUserId == user.Id || row.RecipientUserId == user.Id);
+
+        // Everybody the export's rows name, worked out from those rows. Asked of every user
+        // in the database instead, the read grew with every account anywhere.
+        var named = activity.Select(row => row.UserId)
+            .Concat(activity.SelectMany(row => row.Splits).Select(split => split.UserId))
+            .Concat(requests.Select(request => request.RequesterUserId))
+            .Concat(requests.Select(request => request.RecipientUserId));
 
         // Materialise only the file inventory: the writer needs it after streaming JSON.
         var attachments = await db.Set<ReceiptAttachment>().Where(file =>
@@ -50,11 +59,9 @@ public sealed class PersonalDataReader(AppDbContext db, ICurrentUser currentUser
                 row.Group.Name, row is Expense && ((Expense)row).Category != null ? ((Expense)row).Category!.Name : null,
                 row.Splits.OrderBy(split => split.UserId).Select(split => new ExportShare(split.UserId, split.Amount)).ToList()
             )).AsAsyncEnumerable(),
-            db.Set<User>().Where(person => person.Id == user.Id || activity.Any(row => row.UserId == person.Id ||
-                    row.Splits.Any(split => split.UserId == person.Id)) || requests.Any(request =>
-                        request.RequesterUserId == person.Id || request.RecipientUserId == person.Id)).OrderBy(person => person.Id)
+            db.Set<User>().Where(person => person.Id == user.Id || named.Contains(person.Id)).OrderBy(person => person.Id)
                 .Select(person => new ExportPerson(person.Id, person.FirstName, person.LastName, person.Kind)).AsAsyncEnumerable(),
-            db.Set<Category>().Where(row => visibleGroups.Any(group => group.Id == row.Group.Id)).OrderBy(row => row.Id)
+            db.Set<Category>().Where(row => visibleGroupIds.Contains(row.Group.Id)).OrderBy(row => row.Id)
                 .Select(row => new ExportCategory(row.Id, row.Group.Id, row.Name, row.Description, row.ArchivedAt)).AsAsyncEnumerable(),
             db.Set<Receipt>().Where(row => row.OwnerUserId == user.Id && row.ExpenseId == null || visibleExpenses.Any(expense => expense.Id == row.ExpenseId)).OrderBy(row => row.Id)
                 .Select(row => new ExportReceipt(row.Id, row.ExpenseId, row.Subtotal, row.Tax, row.Tip, row.Total,

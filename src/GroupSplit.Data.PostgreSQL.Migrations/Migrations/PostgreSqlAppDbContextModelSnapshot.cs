@@ -291,8 +291,7 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.HasIndex("DefaultSplitRuleId");
 
-                    b.HasIndex("GroupId", "Name")
-                        .IsUnique();
+                    b.HasIndex("GroupId");
 
                     b.ToTable("Category");
                 });
@@ -331,8 +330,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DefaultSplitRuleId");
-
-                    b.HasIndex("Name");
 
                     b.ToTable("Group");
                 });
@@ -685,6 +682,23 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.ToTable("MerchantRedirect");
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.PaidUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Operation")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Operation");
+
+                    b.ToTable("PaidUsage");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.PendingBankLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -964,8 +978,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("NormalizedName");
-
                     b.HasIndex("ReceiptId");
 
                     b.HasIndex("SplitRuleVersionId");
@@ -1149,8 +1161,7 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GroupId", "Name")
-                        .IsUnique();
+                    b.HasIndex("GroupId");
 
                     b.ToTable("SplitRule");
                 });
@@ -1623,13 +1634,15 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.HasIndex("MerchantId");
 
-                    b.HasIndex("Name");
-
                     b.HasIndex("SplitRuleVersionId");
 
-                    b.HasIndex("UserId");
-
                     b.HasIndex("GroupId", "DateTime");
+
+                    b.HasIndex("GroupId", "UserId");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("GroupId", "UserId"), new[] { "Amount", "DateTime", "Discriminator", "Id" });
+
+                    b.HasIndex("UserId", "DateTime");
 
                     b.ToTable("Transaction");
 
@@ -1657,6 +1670,8 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId"), new[] { "TransactionId", "Amount" });
 
                     b.HasIndex("TransactionId", "UserId")
                         .IsUnique();

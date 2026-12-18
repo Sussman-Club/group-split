@@ -46,11 +46,21 @@ public interface ITransactionService
     Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default);
 
     /// <summary>
+    /// Another member's shares of the same expenses <see cref="Shares"/> reads: only what the
+    /// caller can already open, whose splits the caller can already see. A member's personal
+    /// expenses are not among them.
+    /// </summary>
+    Task<IQueryable<TransactionSplit>> SharesOf(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
     /// What the caller paid and what their share came to, month by month, over the
     /// expenses <paramref name="filter"/> keeps: the series behind
     /// <c>GET /transactions/monthly</c>.
     /// </summary>
     Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, CancellationToken ct = default);
+
+    /// <summary><see cref="MonthlyExposure(TransactionFilter, CancellationToken)"/> for another member, over the caller's expenses.</summary>
+    Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, Guid? memberId, CancellationToken ct = default);
 
     Task<IQueryable<Expense>> Get(Guid id, CancellationToken ct = default);
     ValueTask<Expense> Create(CreateTransactionRequest request, CancellationToken ct = default);
@@ -156,27 +166,32 @@ public class TransactionService(
     /// because anybody remembered to filter them out -- EF puts the discriminator in the
     /// predicate itself.
     /// </remarks>
-    public Task<IQueryable<Expense>> List(CancellationToken ct = default)
+    public async Task<IQueryable<Expense>> List(CancellationToken ct = default)
     {
         var currentUser = userContext.User;
 
-        var groups = dbContext.Entry(currentUser).Collection(u => u.Groups).Query();
+        // Read first rather than left as a subquery, as in GroupService.GetUserActivity: a
+        // correlated EXISTS on one side of the OR stops Postgres using an index on either,
+        // and every listing and total then reads the whole expenses table.
+        var groupIds = await dbContext.Entry(currentUser).Collection(u => u.Groups).Query()
+            .Select(@group => @group.Id)
+            .ToListAsync(ct);
 
         // Two kinds of expense are the caller's to read: the ones in a group they belong
         // to -- their personal group among them -- and the ones they paid for wherever
         // those are, which is what keeps an expense in a group they have since left in
         // their own listing and totals.
-        var query = from expense in dbContext.Set<Expense>()
-                    where groups.Any(@group => @group.Id == expense.GroupId) ||
-                          expense.UserId == currentUser.Id
-                    select expense;
-
-        return Task.FromResult(query);
+        return from expense in dbContext.Set<Expense>()
+               where groupIds.Contains(expense.GroupId) ||
+                     expense.UserId == currentUser.Id
+               select expense;
     }
 
-    public async Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default)
+    public Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default) =>
+        SharesOf(userContext.User.Id, ct);
+
+    public async Task<IQueryable<TransactionSplit>> SharesOf(Guid userId, CancellationToken ct = default)
     {
-        var currentUser = userContext.User;
         var expenses = await List(ct);
 
         // Joined rather than filtered on the navigation, because the join is also the
@@ -185,7 +200,7 @@ public class TransactionService(
         // and it is a payment rather than something anybody owes a share of.
         return from split in dbContext.Set<TransactionSplit>()
                join expense in expenses on split.TransactionId equals expense.Id
-               where split.UserId == currentUser.Id
+               where split.UserId == userId
                select split;
     }
 
@@ -195,12 +210,15 @@ public class TransactionService(
     /// amount of anything. Its own method rather than the endpoint's body so the real
     /// database can be asked to translate it.
     /// </remarks>
-    public async Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter,
+    public Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter,
+        CancellationToken ct = default) => MonthlyExposure(filter, null, ct);
+
+    public async Task<List<MonthlyExposureResponse>> MonthlyExposure(TransactionFilter filter, Guid? memberId,
         CancellationToken ct = default)
     {
         var transactions = (await List(ct)).ApplyFilter(filter);
-        var shares = await Shares(ct);
-        var userId = userContext.User.Id;
+        var userId = memberId ?? userContext.User.Id;
+        var shares = await SharesOf(userId, ct);
 
         var paid = await transactions
             .Where(expense => expense.UserId == userId)
@@ -472,6 +490,11 @@ public class TransactionService(
             .ThenInclude(item => item.SplitRuleVersion)
             .ThenInclude(version => version!.SplitRule)
             .ThenInclude(rule => rule.Group)
+            // In separate reads. The splits and the bill's lines are sibling collections, so
+            // one joined read returned every split once for every line and rule participant:
+            // four people and a thirty-line bill came back as hundreds of rows.
+            .AsSplitQuery()
+            .OrderBy(expense => expense.Id)
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.TransactionNotFound, "Transaction not found.");
 

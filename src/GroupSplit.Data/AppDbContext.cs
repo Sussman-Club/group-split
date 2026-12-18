@@ -405,8 +405,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .WithMany()
                 .HasForeignKey(group => group.DefaultSplitRuleId)
                 .OnDelete(DeleteBehavior.NoAction);
-
-            entity.HasIndex(group => group.Name);
         });
 
         modelBuilder.Entity<SplitRule>(entity =>
@@ -419,8 +417,10 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .IsRequired();
 
             // A group's rules are picked from a list by name, so two with the same name
-            // are two the member cannot tell apart.
-            entity.HasIndex(rule => new { rule.GroupId, rule.Name }).IsUnique();
+            // are two the member cannot tell apart -- "Dani" and "dani" included. The unique
+            // index is on (GroupId, lower(Name)), which EF cannot express, so it lives in the
+            // CaseInsensitiveNames migration under the name IX_SplitRule_GroupId_Name that the
+            // services catch.
         });
 
         modelBuilder.Entity<SplitRuleVersion>(entity =>
@@ -548,8 +548,11 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.NoAction);
 
             // Inherited from the constraint Rule carried on (GroupId, Category), which is
-            // the same statement now that the label has a table of its own.
-            entity.HasIndex(category => new { category.GroupId, category.Name }).IsUnique();
+            // the same statement now that the label has a table of its own, and since made
+            // case-insensitive: "Food" and "food" are one category. The unique index is on
+            // (GroupId, lower(Name)), which EF cannot express, so it lives in the
+            // CaseInsensitiveNames migration under the name IX_Category_GroupId_Name that
+            // CategoryService catches.
         });
 
         modelBuilder.Entity<TransactionSplit>(entity =>
@@ -653,7 +656,14 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(transaction => transaction.DateTime);
-            entity.HasIndex(transaction => transaction.Name);
+
+            // What each member paid in a group, and the group's expense ids the owed side
+            // joins splits to. The PostgreSQL context makes it covering (#336).
+            entity.HasIndex(transaction => new { transaction.GroupId, transaction.UserId });
+
+            // A person's own expenses in a date range: the /transactions listing and the
+            // duplicate check. It also backs the payer's foreign key.
+            entity.HasIndex(transaction => new { transaction.UserId, transaction.DateTime });
 
             // Every expense listing filters on the group and orders by the date, and EF
             // adds the discriminator to that predicate itself, so the three travel
@@ -915,7 +925,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(i => i.Name).HasMaxLength(128).IsRequired();
             entity.Property(i => i.NormalizedName).HasMaxLength(128).IsRequired();
             entity.Property(i => i.Description).HasMaxLength(1000);
-            entity.HasIndex(i => i.NormalizedName);
             entity.Property(i => i.UnitPrice).HasPrecision(18, 2);
             entity.Property(i => i.Quantity).HasPrecision(18, 3);
             entity.Property(i => i.TotalPrice).HasPrecision(18, 2);

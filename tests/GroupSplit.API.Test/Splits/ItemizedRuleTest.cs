@@ -182,6 +182,31 @@ public class ItemizedRuleTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.False(await DbContext.Set<Receipt>().AnyAsync(r => r.ExpenseId == expense.Id, Ct));
     }
 
+    /// <summary>
+    /// Another group's version used to be refused as "must belong to the expense's group" and
+    /// an unknown id as "not found", so the answer confirmed that a guessed id was real (#607).
+    /// </summary>
+    [Fact]
+    public async Task Another_groups_rule_is_refused_like_one_that_does_not_exist()
+    {
+        var (expense, _, even, _) = await Setup();
+        var (_, _, foreignRule, _) = await Setup();
+
+        var foreignLine = await Assert.ThrowsAsync<ValidationException>(() => Receipts.SaveForExpense(expense.Id,
+            Bill(Item("Dinner", 48, foreignRule)), Ct));
+        var unknownLine = await Assert.ThrowsAsync<ValidationException>(() => Receipts.SaveForExpense(expense.Id,
+            Bill(Item("Dinner", 48, Guid.NewGuid())), Ct));
+        Assert.Equal(unknownLine.Message, foreignLine.Message);
+
+        var receipt = await Receipts.SaveForExpense(expense.Id, Bill(Item("Dinner", 48, even)), Ct);
+        var item = receipt.Items.Single().Id;
+        var foreignRuleSet = await Assert.ThrowsAsync<ValidationException>(() => Receipts.SetRule(expense.Id, item,
+            new SetReceiptItemRuleRequest { SplitRuleVersionId = foreignRule }, Ct));
+        var unknownRuleSet = await Assert.ThrowsAsync<ValidationException>(() => Receipts.SetRule(expense.Id, item,
+            new SetReceiptItemRuleRequest { SplitRuleVersionId = Guid.NewGuid() }, Ct));
+        Assert.Equal(unknownRuleSet.Message, foreignRuleSet.Message);
+    }
+
     [Fact]
     public async Task Per_line_tax_and_proportional_tip_follow_the_item_rules()
     {

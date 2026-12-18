@@ -157,6 +157,55 @@ public class DuplicateGradeTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.Empty(await Inbox.Matches(row.Id, Ct));
     }
 
+    // ---- a charge that takes most of a week to post --------------------------------------
+
+    /// <summary>
+    /// A Thanksgiving shop that the bank dates five days later. Past the two days the amount
+    /// alone is enough for, the same merchant on both sides makes it confident again.
+    /// </summary>
+    [Fact]
+    public async Task The_same_money_at_the_same_place_within_a_week_is_confident()
+    {
+        var walmart = await Place("Walmart");
+        await Expense("Thanksgiving shop", 147.83m, Dinner, at: walmart);
+        var row = await Row(147.83m, on: Dinner.AddDays(5), at: walmart);
+
+        var match = Assert.Single(await Inbox.Matches(row.Id, Ct));
+
+        Assert.Equal(MatchConfidence.Confident, match.Confidence);
+        Assert.Equal(5, match.DaysApart);
+    }
+
+    [Fact]
+    public async Task The_same_money_within_a_week_with_no_place_to_go_on_is_only_possible()
+    {
+        await Expense("Thanksgiving shop", 147.83m, Dinner);
+        var row = await Row(147.83m, on: Dinner.AddDays(5));
+
+        var match = Assert.Single(await Inbox.Matches(row.Id, Ct));
+
+        Assert.Equal(MatchConfidence.Possible, match.Confidence);
+    }
+
+    [Fact]
+    public async Task Two_different_places_rule_out_the_same_money_more_than_two_days_apart()
+    {
+        await Expense("Groceries", 147.83m, Dinner, at: await Place("Target"));
+        var row = await Row(147.83m, on: Dinner.AddDays(5), at: await Place("Walmart"));
+
+        Assert.Empty(await Inbox.Matches(row.Id, Ct));
+    }
+
+    [Fact]
+    public async Task More_than_a_week_apart_is_not_the_same_money_even_at_the_same_place()
+    {
+        var walmart = await Place("Walmart");
+        await Expense("Groceries", 147.83m, Dinner, at: walmart);
+        var row = await Row(147.83m, on: Dinner.AddDays(8), at: walmart);
+
+        Assert.Empty(await Inbox.Matches(row.Id, Ct));
+    }
+
     // ---- the order -----------------------------------------------------------------------
 
     [Fact]
@@ -250,9 +299,18 @@ public class DuplicateGradeTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         authorised.AuthorizedDate = Dinner.AddDays(1);
         await DbContext.SaveChangesAsync(Ct);
 
-        // Not: a day past the window.
+        // Not confident: past the near window with no place to go on, so only possible.
         await Expense("Books", 23.00m, Dinner);
         await Row(23.00m, on: Dinner.AddDays(3), providerId: "three-days-later");
+
+        // Confident: five days apart, but both sides name the same place.
+        var walmart = await Place("Walmart");
+        await Expense("Thanksgiving shop", 147.83m, Dinner, at: walmart);
+        await Row(147.83m, on: Dinner.AddDays(5), at: walmart, providerId: "same-place-later");
+
+        // Not: five days apart at two different places.
+        await Expense("Hardware run", 64.10m, Dinner, at: await Place("Home Depot"));
+        await Row(64.10m, on: Dinner.AddDays(5), at: await Place("Lowe's"), providerId: "other-place-later");
 
         // Not: another currency, to the cent.
         await Expense("Taxi", 18.40m, Dinner);
@@ -272,8 +330,8 @@ public class DuplicateGradeTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         var summary = await Inbox.Summary(withDuplicates: true, Ct);
 
-        Assert.Equal(7, summary.NewCount);
-        Assert.Equal(3, summary.PossibleDuplicates);
+        Assert.Equal(9, summary.NewCount);
+        Assert.Equal(4, summary.PossibleDuplicates);
         Assert.Equal(
             graded.Count(row => row.Value.Any(match => match.Confidence == MatchConfidence.Confident)),
             summary.PossibleDuplicates);

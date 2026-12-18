@@ -6,10 +6,10 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 public sealed class SupportTools
 {
-    [McpServerTool(Name = "list_support_reports", ReadOnly = true, Destructive = false, Idempotent = true), Description("List support reports belonging to the signed-in user.")]
+    [McpServerTool(Name = "list_support_reports", ReadOnly = true), Description("List support reports belonging to the signed-in user.")]
     public static Task<ICollection<SupportReportResponse>> ListReports(Support_reportsClient client, CancellationToken ct = default) => client.ListSupportReportsAsync(ct);
 
-    [McpServerTool(Name = "support_report_messages", ReadOnly = true, Destructive = false, Idempotent = true), Description("Read public messages on one of your support reports. Page is zero-based.")]
+    [McpServerTool(Name = "support_report_messages", ReadOnly = true), Description("Read public messages on one of your support reports. Page is zero-based.")]
     public static Task<ICollection<SupportMessageResponse>> Messages(Support_reportsClient client, Guid reportId, int page = 0, CancellationToken ct = default) => client.MessagesAllAsync(reportId, page, ct);
 
     [Authorize(Policy = "mcp:write")]

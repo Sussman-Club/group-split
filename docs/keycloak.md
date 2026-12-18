@@ -25,11 +25,25 @@ page. Using the configured base URL avoids trusting a caller-supplied return ori
 broadening the OIDC callback allowlist. The browser tab uses the Group Split mark: the login
 theme supplies `img/favicon.ico`, and the account theme uses its existing SVG logo.
 
-Nobody signs themselves up. `registrationAllowed` is `false`, so Keycloak serves no
+By default nobody signs themselves up. The `self-registration-enabled` parameter (default
+`false`) is the switch. Off, `registrationAllowed` is `false`, so Keycloak serves no
 registration page and its login page has no "no account?" link, even for somebody who kept the
 URL. An admin creates accounts in the admin console; locally the seeder creates the demo ones
 (see [getting-started.md](getting-started.md)). Google signs in an existing account and never
-creates one.
+creates one, whichever way the switch is set.
+
+Turning sign-up on changes three things together, because none of them is safe alone:
+
+- `registrationAllowed` becomes `true`, and the login page links to a registration form.
+- `verifyEmail` becomes `true`. An account nobody verified can be opened for anyone's address,
+  so a new account has to confirm its address before it can sign in. It needs mail, and
+  publishing fails when the switch is on and `smtp-enabled` is not. Existing accounts whose
+  address was never verified are asked to verify it at their next sign-in.
+- Google's first sign-in stops linking on the address alone. See
+  [Which account a first Google sign-in lands in](#which-account-a-first-google-sign-in-lands-in).
+
+The app's join and claim pages only say "sign in". The registration link, when there is one,
+is on Keycloak's page.
 
 What the API does with the token it is handed is under
 [Sign-ins and accounts](#sign-ins-and-accounts).
@@ -46,8 +60,9 @@ The admin console is reached through an SSH tunnel; see
 | --- | --- | --- |
 | `web-app` | The web app's server, which holds the tokens on the browser's behalf | Authorization code with PKCE (`S256`), public. Redirects only to `${WEB_HOSTNAME}/signin-oidc`, and back after sign-out only to `${WEB_HOSTNAME}/signout-callback-oidc`. Its tokens carry `api` in the audience. |
 | `account-deletion` | The API, deleting the login of somebody who deleted their account | Client credentials only, confidential. Its service account holds `realm-management`'s `manage-users` and nothing else. See [The Keycloak client it uses](#the-keycloak-client-it-uses). |
+| `groupsplit-mcp-exchange` | The MCP server, trading an assistant's token for one the API accepts | Standard token exchange only, confidential, no service account. Exchanged tokens carry `api` in the audience. See [mcp.md](mcp.md). |
 
-A fourth client, `api`, has every flow switched off. It exists to be the audience: the API
+Another client, `api`, has every flow switched off. It exists to be the audience: the API
 accepts only tokens issued for `api`, which is why both clients people sign in through carry an
 audience mapper for it.
 
@@ -60,7 +75,7 @@ deploy no longer signs people out is
 ### The realm file
 
 [`realms.json`](../src/GroupSplit.AppHost/Assets/keycloak/realms.json) defines the
-`group-split` realm: its settings, the four clients, the Google provider and its first broker
+`group-split` realm: its settings, the clients, the Google provider and its first broker
 login flow, and which events are recorded. It holds no users apart from the `account-deletion`
 service account, because it ships to deployments.
 
@@ -294,6 +309,8 @@ confidential client in the `group-split` realm:
 - its service account holds `realm-management`'s `manage-users` and nothing else. That covers
   deleting a user and ending their sessions. `view-users` is not granted: the API never reads
   a user, and both calls it makes are `manage-users` operations;
+- `kc-admin-api` is one of its default client scopes. Since Keycloak 26.8.2 the Admin API
+  answers 401 to a token without that scope, whatever roles the caller holds;
 - its secret is the `keycloak-account-deletion-secret` parameter.
 
 It is defined in [`realms.json`](../src/GroupSplit.AppHost/Assets/keycloak/realms.json), so a
@@ -481,21 +498,39 @@ worker a second importer.
 
 ### Retired command-line client
 
-New realms no longer create the old `cli` client. Reconciliation does not delete existing
-clients, so an operator must separately assess and revoke that client in deployed realms
-when existing users have migrated. The MCP connection requires its own OAuth configuration;
-see [mcp.md](mcp.md).
+The `cli` client went with the command-line client in #536. New realms no longer create it,
+and the worker deletes it from a realm that still has it, which ends any session signed in
+through it. `retiredClients` in
+[`realm-managed.json`](../src/GroupSplit.AppHost/Assets/keycloak/realm-managed.json) lists the
+clients it deletes. MCP, which replaced the CLI, signs in through clients of its own; see
+[mcp.md](mcp.md).
 
 ### Which account a first Google sign-in lands in
 
 The `google` provider's `trustEmail`, its first broker login flow, and its essential-claim
-filter are reconciled, and so is that flow, which is brought into line before the provider is
-pointed at it. The flow is rebuilt whole if it differs at all. It runs two steps: find the
-account that holds the email Google sent, then link to it. Before them there is no profile
-form, because the email field on that form was what got looked up, and typing somebody else's
-address there linked your Google account to theirs. The filter makes Keycloak refuse any Google
-ID token whose `email_verified` is not `true`, so an address Google never checked cannot match
-an account either.
+filter are reconciled. The provider names one of two flows, picked by the sign-up switch:
+`first broker login, sign-up false` or `first broker login, sign-up true`. The worker keeps
+both in line on every run and only then points the provider at the one in use, so flipping
+the switch never points Google at a flow that is not ready. A flow is rebuilt whole if it
+differs at all.
+
+With sign-up off, the flow runs two steps: find the account that holds the email Google sent,
+then link to it. Before them there is no profile form, because the email field on that form
+was what got looked up, and typing somebody else's address there linked your Google account to
+theirs. The filter makes Keycloak refuse any Google ID token whose `email_verified` is not
+`true`, so an address Google never checked cannot match an account either.
+
+Linking on the address is safe only while nobody can create an account for an address they do
+not own. With sign-up on, somebody could register `victim@example.com` with a password of
+their own and wait for the victim's first Google sign-in to land in that account. So the
+sign-up flow finds the account the same way and then asks for its password. The victim does
+not know the squatter's password; they reset it by mail, which ends the squatter's. A
+confirmation mail would not stop this, because the victim would accept a mail asking to link
+"their" account.
+
+The worker changes the realm and the provider in the order that never pairs open sign-up with
+linking on the address: opening sign-up, it moves Google first; closing it, it closes sign-up
+first.
 
 A sign-in that arrives mid-rebuild meets a flow that is empty or short of its last step. It
 ends with no account chosen and fails; it cannot land in the wrong account.
@@ -504,12 +539,46 @@ The provider's switch, client ID and secret stay with the container. A realm wit
 `google` provider is not given one: its credentials are the container's, and a realm without
 the provider has nobody signing in through it.
 
-### The account-deletion client
+### The confidential clients
 
-The worker owns one client whole: `account-deletion`. Unlike `web-app` it is created when the
-realm lacks it, and on every run it is held to the file's flows, the deploy secret and exactly
-the file's roles. The client, and why the worker holds it this way, are described under
+The worker owns two clients whole: `account-deletion` and `groupsplit-mcp-exchange`. Unlike
+`web-app` they are created when the realm lacks them, and on every run they are held to the
+file's flows, the deploy secret and at least the file's default client scopes.
+`account-deletion` is also held to exactly the file's roles; why is under
 [The Keycloak client it uses](#the-keycloak-client-it-uses).
+`groupsplit-mcp-exchange` has no service account and so no roles, and is held instead to
+standard token exchange being on and to its `api` audience mapper. Its secret is the
+`mcp-exchange-client-secret` parameter, generated locally like the other one.
+
+### What MCP needs
+
+[`realm-managed.json`](../src/GroupSplit.AppHost/Assets/keycloak/realm-managed.json) holds
+what the worker adds to every realm and the import never sees:
+
+- the `mcp:read` and `mcp:write` client scopes, each with an audience mapper for
+  `${MCP_RESOURCE}`, and `mcp:read` with a second one for `groupsplit-mcp-exchange`. Both are
+  realm optional scopes, so a client an assistant registers may ask for them.
+- the `groupsplit-staff-role` client scope, a realm default scope that maps the
+  `groupsplit-staff` role.
+- the anonymous Trusted Hosts client registration policy, which lets ChatGPT and Claude
+  register themselves.
+
+[mcp.md](mcp.md#keycloak-and-clients) explains why each one is set up the way it is.
+
+They live outside `realms.json` because an import that finds `clientScopes` in a realm file
+creates only those, without Keycloak's built-in `profile`, `roles` or `basic`, and one that
+finds client registration policies under `components` creates only those, without the
+defaults. The worker adds them to whatever the import made, so a fresh realm and an old one
+end up the same. It creates a missing scope, holds the description, attributes and named
+mappers of an existing one to the file, moves it into the right realm list, and adds the roles
+it maps. Of the registration policies it touches only Trusted Hosts, and only the config
+entries the file names.
+
+The worker reads `MCP_RESOURCE` from the AppHost: the web app's `/mcp` route locally, and the
+`mcp-resource` parameter when deployed.
+
+The same file lists the clients the worker deletes; see
+[Retired command-line client](#retired-command-line-client).
 
 ### The admin realm
 
@@ -519,8 +588,9 @@ When it is given `Realm__AdminConsoleUrl`, which only a deployment does, the wor
 
 ### What it does not manage
 
-The worker does not manage SMTP settings, the rest of each client and provider, protocol
-unmanaged mappers, the built-in authentication flows, roles, or users.
+The worker does not manage SMTP settings, the rest of each client and provider, unmanaged
+protocol mappers, other client scopes or registration policies, the clients assistants
+register, the built-in authentication flows, roles, or users.
 Those stay with realm import and the seeder. The allowlists in
 [`KeycloakRealmDefinition`](../src/GroupSplit.Keycloak/KeycloakRealmDefinition.cs) draw that
 line.
@@ -641,7 +711,8 @@ merchant directory and triages support tickets, with status history and staff-on
 Ordinary accounts keep their existing merchant and report visibility.
 
 The first-boot realm import and the realm reconciliation worker ensure the
-`groupsplit-staff` realm role exists, with no automatic user grants.
+`groupsplit-staff` realm role exists, with no automatic user grants. Locally the seeder grants
+it to `anabel@test.com`; nothing grants it in a deployment.
 Assign it only to staff through **Users → Role mapping → Assign role**. Do not add it to
 default roles. Ensure the clients' standard `roles` scope includes realm roles in the
 access token (`realm_access.roles`). Sign out and back in to acquire the new grant.

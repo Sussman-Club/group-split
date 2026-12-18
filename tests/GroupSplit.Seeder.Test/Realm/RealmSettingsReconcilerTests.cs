@@ -66,13 +66,23 @@ public sealed class RealmSettingsReconcilerTests
 
     private const string SecretVariable = "KEYCLOAK_ACCOUNT_DELETION_SECRET";
 
+    private const string ExchangeSecret = "the-exchange-secret";
+
+    private const string McpResource = $"{Origin}/mcp";
+
     private static string? Environment(string name) => name switch
     {
         "WEB_HOSTNAME" => Origin,
         SecretVariable => DeletionSecret,
+        "MCP_EXCHANGE_CLIENT_SECRET" => ExchangeSecret,
+        "MCP_RESOURCE" => McpResource,
         "SMTP_ENABLED" => "true",
+        "SELF_REGISTRATION_ENABLED" => "false",
         _ => null
     };
+
+    /// <summary>The worker's environment on a deployment that lets people sign up.</summary>
+    private static string? WithSignUp(string name) => name == "SELF_REGISTRATION_ENABLED" ? "true" : Environment(name);
 
     /// <summary>The worker's environment on a deployment that sends no mail.</summary>
     private static string? WithoutMail(string name) => name == "SMTP_ENABLED" ? "false" : Environment(name);
@@ -282,7 +292,12 @@ public sealed class RealmSettingsReconcilerTests
         Assert.Equal(writes, admin.Writes.Count);
     }
 
-    private const string BrokerFlow = "link only first broker login";
+    private const string BrokerFlow = "first broker login, sign-up false";
+
+    private const string PasswordFlow = "first broker login, sign-up true";
+
+    /// <summary>The flow a realm imported before #358 named, nested profile form and all.</summary>
+    private const string OldBrokerFlow = "link only first broker login";
 
     /// <summary>
     /// The realm every deployment so far was created with: a profile form in front of the link,
@@ -296,15 +311,16 @@ public sealed class RealmSettingsReconcilerTests
         realm["authenticationFlows"] = JsonNode.Parse(
             $$"""
             [
-              { "alias": "{{BrokerFlow}}", "topLevel": true, "authenticationExecutions": [
+              { "alias": "{{OldBrokerFlow}}", "topLevel": true, "authenticationExecutions": [
                 { "authenticator": "idp-review-profile", "requirement": "REQUIRED", "priority": 10 },
-                { "flowAlias": "{{BrokerFlow}} user creation or linking", "requirement": "REQUIRED", "priority": 20 } ] },
-              { "alias": "{{BrokerFlow}} user creation or linking", "topLevel": false, "authenticationExecutions": [
+                { "flowAlias": "{{OldBrokerFlow}} user creation or linking", "requirement": "REQUIRED", "priority": 20 } ] },
+              { "alias": "{{OldBrokerFlow}} user creation or linking", "topLevel": false, "authenticationExecutions": [
                 { "authenticator": "idp-detect-existing-broker-user", "requirement": "REQUIRED", "priority": 10 },
                 { "authenticator": "idp-auto-link", "requirement": "REQUIRED", "priority": 20 } ] }
             ]
             """);
 
+        Google(realm)["firstBrokerLoginFlowAlias"] = OldBrokerFlow;
         var config = Google(realm)["config"]!.AsObject();
         config.Remove("filteredByClaim");
         config.Remove("claimFilterName");
@@ -315,9 +331,80 @@ public sealed class RealmSettingsReconcilerTests
 
     private static JsonObject Google(JsonObject realm) => KeycloakRealmDefinition.IdentityProvider(realm, "google")!;
 
-    private static string[] Steps(StubRealmAdmin admin) =>
-        admin.Flows[BrokerFlow].Select(execution =>
+    private static string[] Steps(StubRealmAdmin admin, string flow = BrokerFlow) =>
+        admin.Flows[flow].Select(execution =>
             $"{execution["level"]} {execution["providerId"] ?? execution["displayName"]} {execution["requirement"]}").ToArray();
+
+    /// <summary>
+    /// Opening sign-up turns on mail verification and moves Google to the flow that asks for
+    /// the account's password before linking (#358).
+    /// </summary>
+    [Fact]
+    public async Task Opening_sign_up_verifies_mail_and_makes_google_ask_for_the_password()
+    {
+        var admin = new StubRealmAdmin(Imported());
+
+        await Reconcile(admin, WithSignUp);
+
+        Assert.True(admin.RealmData["registrationAllowed"]!.GetValue<bool>());
+        Assert.True(admin.RealmData["verifyEmail"]!.GetValue<bool>());
+        Assert.Equal(PasswordFlow, admin.IdentityProviders["google"]["firstBrokerLoginFlowAlias"]!.GetValue<string>());
+        Assert.Equal(
+            ["0 idp-detect-existing-broker-user REQUIRED", "0 idp-username-password-form REQUIRED"],
+            Steps(admin, PasswordFlow));
+    }
+
+    /// <summary>
+    /// Between the two writes, sign-up open with Google still linking on the address alone is
+    /// the pairing the switch exists to prevent. Opening, Google moves first; closing, sign-up
+    /// closes first.
+    /// </summary>
+    [Fact]
+    public async Task The_switch_never_leaves_sign_up_open_beside_a_link_on_the_address()
+    {
+        var admin = new StubRealmAdmin(Imported());
+
+        await Reconcile(admin, WithSignUp);
+        Assert.Equal([$"provider google -> {PasswordFlow}", "realm"], admin.Sequence);
+
+        admin.Sequence.Clear();
+        await Reconcile(admin);
+        Assert.Equal(["realm", $"provider google -> {BrokerFlow}"], admin.Sequence);
+        Assert.False(admin.RealmData["registrationAllowed"]!.GetValue<bool>());
+        Assert.False(admin.RealmData["verifyEmail"]!.GetValue<bool>());
+    }
+
+    /// <summary>
+    /// Both flows are kept in shape whichever is in use, so flipping the switch repoints the
+    /// provider at a flow that is already right.
+    /// </summary>
+    [Fact]
+    public async Task The_flow_not_in_use_is_kept_ready()
+    {
+        var current = Imported();
+        var admin = new StubRealmAdmin(current);
+        admin.Flows[PasswordFlow][1]["requirement"] = "DISABLED";
+
+        await Reconcile(admin);
+
+        Assert.Equal(
+            ["0 idp-detect-existing-broker-user REQUIRED", "0 idp-username-password-form REQUIRED"],
+            Steps(admin, PasswordFlow));
+        Assert.Equal(BrokerFlow, admin.IdentityProviders["google"]["firstBrokerLoginFlowAlias"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_worker_not_told_whether_sign_up_is_open_fails_before_anything_is_written()
+    {
+        var admin = new StubRealmAdmin(Imported(WithSignUp));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Reconcile(admin, name => name == "SELF_REGISTRATION_ENABLED" ? null : Environment(name)));
+
+        Assert.Contains("SELF_REGISTRATION_ENABLED", failure.Message);
+        Assert.Empty(admin.Writes);
+        Assert.Equal(0, admin.RealmUpdates);
+    }
 
     [Fact]
     public async Task The_profile_form_in_front_of_the_link_is_taken_out_of_an_existing_realm()
@@ -403,6 +490,11 @@ public sealed class RealmSettingsReconcilerTests
                 "add idp-auto-link",
                 "require idp-detect-existing-broker-user REQUIRED",
                 "require idp-auto-link REQUIRED",
+                $"create {PasswordFlow}",
+                "add idp-detect-existing-broker-user",
+                "add idp-username-password-form",
+                "require idp-detect-existing-broker-user REQUIRED",
+                "require idp-username-password-form REQUIRED",
                 "provider google"
             ],
             admin.Writes);
@@ -626,8 +718,12 @@ public sealed class RealmSettingsReconcilerTests
         Assert.Equal("true", mapper["config"]!["access.token.claim"]!.GetValue<string>());
     }
 
+    /// <summary>
+    /// The command-line client went with the CLI in #536, but every realm imported before
+    /// then still has it, and a login through it would still be accepted.
+    /// </summary>
     [Fact]
-    public async Task A_retired_cli_client_is_not_recreated_or_deleted_by_reconciliation()
+    public async Task The_retired_cli_client_is_deleted_once_and_not_recreated()
     {
         var current = Imported();
         var legacy = (JsonObject)KeycloakRealmDefinition.Client(current, "native")!.DeepClone();
@@ -637,8 +733,12 @@ public sealed class RealmSettingsReconcilerTests
 
         await Reconcile(admin);
 
-        Assert.Contains("cli", admin.Clients.Keys);
-        Assert.DoesNotContain(admin.Writes, write => write.Contains("cli", StringComparison.Ordinal));
+        Assert.DoesNotContain("cli", admin.Clients.Keys);
+        Assert.Equal("delete client cli", Assert.Single(admin.Writes, write => write.Contains("cli", StringComparison.Ordinal)));
+
+        var writes = admin.Writes.Count;
+        await Reconcile(admin);
+        Assert.Equal(writes, admin.Writes.Count);
     }
 
     // ---- the account-deletion client -------------------------------------------------------
@@ -677,7 +777,26 @@ public sealed class RealmSettingsReconcilerTests
         Assert.False(client["implicitFlowEnabled"]!.GetValue<bool>());
         Assert.Equal(DeletionSecret, admin.Secrets[DeletionClient]);
         Assert.Equal(["manage-users"], admin.ServiceAccountRoles[DeletionClient]);
+        Assert.Contains("kc-admin-api", admin.DefaultClientScopes[DeletionClient]);
         Assert.Equal([$"create client {DeletionClient}", "grant manage-users"], admin.Writes);
+    }
+
+    /// <summary>
+    /// Production's realm, imported before the file named any scope for the client: it has
+    /// Keycloak's defaults, and since 26.8.2 a token from them gets 401 from the Admin API.
+    /// </summary>
+    [Fact]
+    public async Task A_deletion_client_without_the_admin_api_scope_is_given_it_and_keeps_its_others()
+    {
+        var admin = new StubRealmAdmin(Imported());
+        string[] keycloakDefaults = ["service_account", "web-origins", "acr", "profile", "roles", "basic", "email"];
+        admin.DefaultClientScopes[DeletionClient] = [.. keycloakDefaults];
+
+        await Reconcile(admin);
+        await Reconcile(admin);
+
+        Assert.Equal([.. keycloakDefaults, "kc-admin-api"], admin.DefaultClientScopes[DeletionClient]);
+        Assert.Equal(["default scope kc-admin-api"], admin.Writes);
     }
 
     /// <summary>
@@ -767,6 +886,113 @@ public sealed class RealmSettingsReconcilerTests
     private static string[] Strings(JsonNode? node) =>
         node!.AsArray().Select(item => item!.GetValue<string>()).ToArray();
 
+    // ---- what MCP needs ---------------------------------------------------------------
+
+    /// <summary>
+    /// Every realm deployed so far was imported without the MCP scopes, and an import that
+    /// carried them would have dropped Keycloak's own. The worker adds them, once.
+    /// </summary>
+    [Fact]
+    public async Task An_existing_realm_is_given_the_mcp_scopes_once()
+    {
+        var admin = new StubRealmAdmin(Imported());
+
+        await Reconcile(admin);
+
+        var read = admin.ClientScopes["mcp:read"];
+        var audience = KeycloakRealmDefinition.ProtocolMapper(read, "mcp-resource-audience")!;
+        Assert.Equal(McpResource, audience["config"]!["included.custom.audience"]!.GetValue<string>());
+        Assert.NotNull(KeycloakRealmDefinition.ProtocolMapper(read, "mcp-exchange-audience"));
+        Assert.Contains(read["id"]!.GetValue<string>(), admin.RealmScopes["optional"]);
+        Assert.Contains(admin.ClientScopes["mcp:write"]["id"]!.GetValue<string>(), admin.RealmScopes["optional"]);
+
+        var staff = admin.ClientScopes["groupsplit-staff-role"]["id"]!.GetValue<string>();
+        Assert.Contains(staff, admin.RealmScopes["default"]);
+        Assert.Equal("groupsplit-staff", Assert.Single(admin.ScopeRoles[staff]));
+
+        var writes = admin.ScopeWrites.Count;
+        await Reconcile(admin);
+        Assert.Equal(writes, admin.ScopeWrites.Count);
+    }
+
+    [Fact]
+    public async Task A_scope_changed_by_hand_is_put_back()
+    {
+        var admin = new StubRealmAdmin(Imported());
+        await Reconcile(admin);
+
+        var read = admin.ClientScopes["mcp:read"];
+        var id = read["id"]!.GetValue<string>();
+        KeycloakRealmDefinition.ProtocolMapper(read, "mcp-resource-audience")!["config"]!["included.custom.audience"] =
+            "https://elsewhere.example/mcp";
+        read["attributes"]!["include.in.token.scope"] = "false";
+        admin.RealmScopes["optional"].Remove(id);
+        admin.RealmScopes["default"].Add(id);
+
+        await Reconcile(admin);
+
+        read = admin.ClientScopes["mcp:read"];
+        Assert.Equal(McpResource, KeycloakRealmDefinition.ProtocolMapper(read, "mcp-resource-audience")!
+            ["config"]!["included.custom.audience"]!.GetValue<string>());
+        Assert.Equal("true", read["attributes"]!["include.in.token.scope"]!.GetValue<string>());
+        Assert.DoesNotContain(id, admin.RealmScopes["default"]);
+        Assert.Contains(id, admin.RealmScopes["optional"]);
+    }
+
+    /// <summary>
+    /// Keycloak's default Trusted Hosts policy trusts nobody, so neither ChatGPT nor Claude
+    /// could register itself as a client.
+    /// </summary>
+    [Fact]
+    public async Task The_assistants_are_trusted_to_register_themselves()
+    {
+        var admin = new StubRealmAdmin(Imported());
+
+        await Reconcile(admin);
+
+        var config = Assert.Single(admin.Components)["config"]!;
+        var hosts = config["trusted-hosts"]!.AsArray().Select(host => host!.GetValue<string>()).ToList();
+        Assert.Contains("claude.ai", hosts);
+        Assert.Contains("chatgpt.com", hosts);
+        Assert.Equal("false", config["host-sending-registration-request-must-match"]![0]!.GetValue<string>());
+        Assert.Equal("true", config["client-uris-must-match"]![0]!.GetValue<string>());
+
+        var writes = admin.ScopeWrites.Count;
+        await Reconcile(admin);
+        Assert.Equal(writes, admin.ScopeWrites.Count);
+    }
+
+    [Fact]
+    public async Task A_realm_without_the_exchange_client_is_given_one_that_can_only_exchange()
+    {
+        var current = Imported();
+        var clients = current["clients"]!.AsArray();
+        clients.Remove(clients.OfType<JsonObject>().Single(client => client["clientId"]!.GetValue<string>() == "groupsplit-mcp-exchange"));
+        var admin = new StubRealmAdmin(current);
+
+        await Reconcile(admin);
+
+        var exchange = admin.Clients["groupsplit-mcp-exchange"];
+        Assert.Equal(ExchangeSecret, admin.Secrets["groupsplit-mcp-exchange"]);
+        Assert.Equal("true", exchange["attributes"]!["standard.token.exchange.enabled"]!.GetValue<string>());
+        Assert.False(exchange["standardFlowEnabled"]!.GetValue<bool>());
+        Assert.False(exchange["serviceAccountsEnabled"]!.GetValue<bool>());
+        Assert.Equal("api", KeycloakRealmDefinition.ProtocolMapper(exchange, "api-audience")!
+            ["config"]!["included.client.audience"]!.GetValue<string>());
+        Assert.DoesNotContain("groupsplit-mcp-exchange", admin.ServiceAccountRoles.Keys);
+    }
+
+    [Fact]
+    public async Task Token_exchange_switched_off_by_hand_is_switched_back_on()
+    {
+        var admin = new StubRealmAdmin(Imported());
+        admin.Clients["groupsplit-mcp-exchange"]["attributes"]!["standard.token.exchange.enabled"] = "false";
+
+        await Reconcile(admin);
+
+        Assert.Equal("true", admin.Clients["groupsplit-mcp-exchange"]["attributes"]!["standard.token.exchange.enabled"]!.GetValue<string>());
+    }
+
     private sealed class StubRealmAdmin : IKeycloakRealmAdminClient
     {
         public StubRealmAdmin(JsonObject realm)
@@ -790,6 +1016,9 @@ public sealed class RealmSettingsReconcilerTests
                     ServiceAccountRoles[clientId] = KeycloakRealmDefinition
                         .ServiceAccountRoles(realm, clientId).ToList();
                 }
+
+                // An import links exactly the scopes the file lists.
+                DefaultClientScopes[clientId] = ScopesOf(copy);
             }
 
             foreach (var provider in realm["identityProviders"]?.AsArray().OfType<JsonObject>() ?? [])
@@ -886,6 +1115,7 @@ public sealed class RealmSettingsReconcilerTests
             IdentityProviders[alias] = copy;
             IdentityProviderUpdates++;
             Writes.Add($"provider {alias}");
+            Sequence.Add($"provider {alias} -> {copy["firstBrokerLoginFlowAlias"]}");
             return Task.CompletedTask;
         }
 
@@ -953,6 +1183,9 @@ public sealed class RealmSettingsReconcilerTests
         public Dictionary<string, JsonObject> Clients { get; } = [];
 
         public int RealmUpdates { get; private set; }
+
+        /// <summary>Realm and provider writes, in the order they were made.</summary>
+        public List<string> Sequence { get; } = [];
         public int ClientUpdates { get; private set; }
 
         public Task SignInAsync(CancellationToken ct = default) => throw new NotSupportedException();
@@ -971,6 +1204,7 @@ public sealed class RealmSettingsReconcilerTests
         {
             RealmData = (JsonObject)updated.DeepClone();
             RealmUpdates++;
+            Sequence.Add("realm");
             return Task.CompletedTask;
         }
 
@@ -1027,7 +1261,20 @@ public sealed class RealmSettingsReconcilerTests
                 ServiceAccountRoles[clientId] = [];
             }
 
+            // Creating one through the Admin API links service_account as well, as Keycloak does.
+            DefaultClientScopes[clientId] = copy["serviceAccountsEnabled"]?.GetValue<bool>() == true
+                ? ["service_account", .. ScopesOf(copy)]
+                : ScopesOf(copy);
+
             Writes.Add($"create client {clientId}");
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteClientAsync(string id, CancellationToken ct = default)
+        {
+            var clientId = ClientIdOf(id);
+            Clients.Remove(clientId);
+            Writes.Add($"delete client {clientId}");
             return Task.CompletedTask;
         }
 
@@ -1102,6 +1349,196 @@ public sealed class RealmSettingsReconcilerTests
         {
             ServiceAccountRoles[ClientIdOf(id)].RemoveAll(roles.Contains);
             Writes.AddRange(roles.Select(role => $"revoke {role}"));
+            return Task.CompletedTask;
+        }
+
+        public Dictionary<string, List<string>> DefaultClientScopes { get; } = [];
+
+        private static List<string> ScopesOf(JsonObject client) =>
+            client["defaultClientScopes"]?.AsArray().Select(scope => scope!.GetValue<string>()).ToList() ?? [];
+
+        public Task<IReadOnlyList<string>> GetDefaultClientScopesAsync(string id, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>([.. DefaultClientScopes[ClientIdOf(id)]]);
+
+        public Task AddDefaultClientScopeAsync(string id, string scope, CancellationToken ct = default)
+        {
+            var scopes = DefaultClientScopes[ClientIdOf(id)];
+            Assert.DoesNotContain(scope, scopes);
+
+            scopes.Add(scope);
+            Writes.Add($"default scope {scope}");
+            return Task.CompletedTask;
+        }
+
+        // ---- client scopes and components ------------------------------------------------
+
+        /// <summary>
+        /// Client scopes by name. A realm import makes Keycloak's built-in ones, which the
+        /// worker never looks at, so the stub starts with none.
+        /// </summary>
+        public Dictionary<string, JsonObject> ClientScopes { get; } = [];
+
+        public Dictionary<string, List<string>> RealmScopes { get; } = new()
+        {
+            ["default"] = [],
+            ["optional"] = []
+        };
+
+        public Dictionary<string, List<string>> ScopeRoles { get; } = [];
+
+        /// <summary>
+        /// The anonymous Trusted Hosts policy Keycloak gives every new realm: no hosts trusted,
+        /// and the registering host made to match one.
+        /// </summary>
+        public List<JsonObject> Components { get; } =
+        [
+            new()
+            {
+                ["id"] = "trusted-hosts-id",
+                ["name"] = "Trusted Hosts",
+                ["providerId"] = "trusted-hosts",
+                ["providerType"] = "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy",
+                ["subType"] = "anonymous",
+                ["parentId"] = "group-split",
+                ["config"] = new JsonObject
+                {
+                    ["host-sending-registration-request-must-match"] = new JsonArray("true"),
+                    ["client-uris-must-match"] = new JsonArray("true")
+                }
+            }
+        ];
+
+        /// <summary>
+        /// Every call that changed a client scope or a component. Kept apart from
+        /// <see cref="Writes"/>, which the client and flow tests count.
+        /// </summary>
+        public List<string> ScopeWrites { get; } = [];
+
+        private JsonObject ScopeById(string id) =>
+            ClientScopes.Values.Single(scope => scope["id"]!.GetValue<string>() == id);
+
+        public Task<IReadOnlyList<JsonObject>> GetClientScopesAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<JsonObject>>(
+                [.. ClientScopes.Values.Select(scope => (JsonObject)scope.DeepClone())]);
+
+        public Task CreateClientScopeAsync(JsonObject scope, CancellationToken ct = default)
+        {
+            var name = scope["name"]!.GetValue<string>();
+            Assert.False(ClientScopes.ContainsKey(name), $"Client scope '{name}' already exists.");
+            Assert.Null(scope["realmDefault"]);
+            Assert.Null(scope["realmRoles"]);
+
+            var copy = (JsonObject)scope.DeepClone();
+            copy["id"] = Guid.NewGuid().ToString();
+
+            foreach (var mapper in copy["protocolMappers"]?.AsArray().OfType<JsonObject>() ?? [])
+            {
+                mapper["id"] = Guid.NewGuid().ToString();
+            }
+
+            ClientScopes[name] = copy;
+            ScopeWrites.Add($"create scope {name}");
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Keeps the stored protocol mappers whatever the body says, as Keycloak does.</summary>
+        public Task UpdateClientScopeAsync(JsonObject scope, CancellationToken ct = default)
+        {
+            var stored = ScopeById(scope["id"]!.GetValue<string>());
+            var copy = (JsonObject)scope.DeepClone();
+            copy["protocolMappers"] = stored["protocolMappers"]?.DeepClone();
+            ClientScopes[copy["name"]!.GetValue<string>()] = copy;
+            ScopeWrites.Add($"update scope {copy["name"]}");
+            return Task.CompletedTask;
+        }
+
+        public Task CreateClientScopeProtocolMapperAsync(string scopeId, JsonObject mapper, CancellationToken ct = default)
+        {
+            var scope = ScopeById(scopeId);
+
+            if (scope["protocolMappers"] is not JsonArray mappers)
+            {
+                scope["protocolMappers"] = mappers = new JsonArray();
+            }
+
+            var copy = (JsonObject)mapper.DeepClone();
+            copy["id"] = Guid.NewGuid().ToString();
+            mappers.Add(copy);
+            ScopeWrites.Add($"create scope mapper {mapper["name"]}");
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateClientScopeProtocolMapperAsync(string scopeId, JsonObject mapper, CancellationToken ct = default)
+        {
+            var mappers = ScopeById(scopeId)["protocolMappers"]!.AsArray();
+            var index = mappers.Select((existing, i) => (existing, i))
+                .Single(pair => pair.existing!["id"]!.GetValue<string>() == mapper["id"]!.GetValue<string>()).i;
+
+            mappers[index] = mapper.DeepClone();
+            ScopeWrites.Add($"update scope mapper {mapper["name"]}");
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<JsonObject>> GetRealmClientScopesAsync(string kind, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<JsonObject>>([.. RealmScopes[kind].Select(id => new JsonObject
+            {
+                ["id"] = id,
+                ["name"] = ScopeById(id)["name"]!.GetValue<string>()
+            })]);
+
+        public Task AddRealmClientScopeAsync(string kind, string scopeId, CancellationToken ct = default)
+        {
+            Assert.DoesNotContain(scopeId, RealmScopes[kind == "default" ? "optional" : "default"]);
+            RealmScopes[kind].Add(scopeId);
+            ScopeWrites.Add($"realm {kind} {ScopeById(scopeId)["name"]}");
+            return Task.CompletedTask;
+        }
+
+        public Task RemoveRealmClientScopeAsync(string kind, string scopeId, CancellationToken ct = default)
+        {
+            RealmScopes[kind].Remove(scopeId);
+            ScopeWrites.Add($"not realm {kind} {ScopeById(scopeId)["name"]}");
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<string>> GetClientScopeRealmRolesAsync(string scopeId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>([.. ScopeRoles.GetValueOrDefault(scopeId) ?? []]);
+
+        public Task AddClientScopeRealmRolesAsync(string scopeId, IReadOnlyList<string> roles, CancellationToken ct = default)
+        {
+            Assert.All(roles, role => Assert.Contains(role, RealmRoles));
+
+            if (!ScopeRoles.TryGetValue(scopeId, out var held))
+            {
+                ScopeRoles[scopeId] = held = [];
+            }
+
+            held.AddRange(roles);
+            ScopeWrites.AddRange(roles.Select(role => $"scope role {role}"));
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<JsonObject>> GetComponentsAsync(string type, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<JsonObject>>([.. Components
+                .Where(component => component["providerType"]!.GetValue<string>() == type)
+                .Select(component => (JsonObject)component.DeepClone())]);
+
+        public Task CreateComponentAsync(JsonObject component, CancellationToken ct = default)
+        {
+            var copy = (JsonObject)component.DeepClone();
+            copy["id"] = Guid.NewGuid().ToString();
+            Components.Add(copy);
+            ScopeWrites.Add($"create component {component["providerId"]}");
+            return Task.CompletedTask;
+        }
+
+        public Task UpdateComponentAsync(JsonObject component, CancellationToken ct = default)
+        {
+            var index = Components.FindIndex(existing =>
+                existing["id"]!.GetValue<string>() == component["id"]!.GetValue<string>());
+            Assert.True(index >= 0);
+            Components[index] = (JsonObject)component.DeepClone();
+            ScopeWrites.Add($"update component {component["providerId"]}");
             return Task.CompletedTask;
         }
 

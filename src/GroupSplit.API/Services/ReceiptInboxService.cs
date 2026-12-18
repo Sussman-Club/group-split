@@ -13,9 +13,21 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
     ITransactionService transactions, IReceiptFiles files, IMerchantService merchants, IReceiptDuplicateDiscriminator duplicateDiscriminator)
 {
     private IQueryable<Receipt> Owned() => db.Set<Receipt>().Where(r => r.OwnerUserId == user.User.Id);
-    private async Task<Receipt> Find(Guid id, CancellationToken ct) =>
-        await Owned().Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant).Include(r => r.Expense).FirstOrDefaultAsync(r => r.Id == id, ct)
-        ?? throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
+    /// <remarks>
+    /// A filed receipt is part of its expense, so its uploader reads it only while they can
+    /// read the expense: they paid it, or they are still in its group. After leaving, it
+    /// used to stay readable here with every later edit the group made to it (#607).
+    /// </remarks>
+    private async Task<Receipt> Find(Guid id, CancellationToken ct)
+    {
+        var receipt = await Owned().Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant).Include(r => r.Expense).FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (receipt?.Expense is { } expense && expense.UserId != user.User.Id &&
+            !await db.Set<GroupMembership>().AnyAsync(m => m.GroupId == expense.GroupId && m.UserId == user.User.Id, ct))
+        {
+            receipt = null;
+        }
+        return receipt ?? throw new NotFoundException(ErrorCodes.InboxReceiptNotFound, "Receipt not found.");
+    }
     private static void Unfiled(Receipt r)
     {
         if (r.ExpenseId != null)
@@ -26,49 +38,128 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
     public async Task<IReadOnlyList<ReceiptInboxResponse>> List(CancellationToken ct) =>
         await WithDuplicates((await Owned().Where(r => r.ExpenseId == null && !r.IsIgnored).Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant)
             .OrderByDescending(r => r.PurchaseDate).ThenBy(r => r.Id).ToListAsync(ct)), ct, classify: true);
-    public async Task<IReadOnlyList<ReceiptInboxResponse>> ListAdded(CancellationToken ct)
+    /// <summary>
+    /// One page of the waiting, added or ignored receipts, searched and dated on the server
+    /// (#593). The added and ignored lists used to come back whole for the app and the
+    /// assistant to cut down, and the added one grows with every expense that has a receipt.
+    /// </summary>
+    /// <remarks>
+    /// The search matches the merchant, the expense's name and the receipt's lines, as the
+    /// app's own filter did. Added receipts are ordered by the expense's date, which is the
+    /// receipt's day unless the two were entered apart.
+    /// </remarks>
+    public async Task<PagedResponse<ReceiptInboxResponse>> Page(ReceiptInboxListStatus status, string? search, DateOnly? from, DateOnly? to,
+        PageRequest page, CancellationToken ct)
     {
-        var groups = db.Entry(user.User).Collection(u => u.Groups).Query();
-        var expenses = await db.Set<Expense>().AsNoTracking()
-            .Where(e => (e.UserId == user.User.Id || groups.Any(g => g.Id == e.GroupId)) &&
-                (e.Receipt != null || e.ReceiptAttachments.Any()))
-            .Include(e => e.Merchant)
-            .Include(e => e.Receipt)!.ThenInclude(r => r!.Items)
-            .Include(e => e.Receipt)!.ThenInclude(r => r!.Merchant)
-            .Include(e => e.ReceiptAttachments)
-            .AsSplitQuery().ToListAsync(ct);
-        return expenses.Select(e =>
+        var applied = page.Normalized();
+        var skip = (applied.Page - 1) * applied.PageSize;
+        var term = string.IsNullOrWhiteSpace(search) ? null : search.Trim().ToLower();
+        if (status == ReceiptInboxListStatus.Added)
         {
-            var receipt = e.Receipt;
-            var merchant = e.Merchant?.Name ?? e.Name;
-            var day = DateOnly.FromDateTime(e.DateTime.UtcDateTime);
-            var source = receipt is null
-                ? new ReceiptInboxResponse(e.Id, e.Id, e.Currency,
-                    new SaveReceiptRequest { MerchantName = merchant, PurchaseDate = day, Total = e.Amount }, [])
-                : Response(receipt) with { Currency = e.Currency };
-            return source with
+            var expenses = await AddedExpenses(ct);
+            if (term is not null)
             {
-                // An itemized bill entered in the app carries no merchant or date of its own;
-                // the expense it belongs to has both.
-                Receipt = source.Receipt with
-                {
-                    MerchantName = string.IsNullOrWhiteSpace(source.Receipt.MerchantName) ? merchant : source.Receipt.MerchantName,
-                    PurchaseDate = source.Receipt.PurchaseDate ?? day
-                },
-                ExpenseId = e.Id,
-                ExpenseName = e.Name,
-                ExpenseOnly = receipt?.OwnerUserId != user.User.Id,
-                MerchantId = receipt?.MerchantId ?? e.MerchantId,
-                MerchantDisplayName = receipt?.Merchant?.Name ?? e.Merchant?.Name,
-                MerchantLogoUrl = receipt?.Merchant?.LogoUrl ?? e.Merchant?.LogoUrl,
-                Attachments = e.ReceiptAttachments.OrderByDescending(a => a.UploadedAt)
-                    .Select(a => new ReceiptAttachmentResponse(a.Id, a.ExpenseId, null, a.ReceiptId, a.FileName, a.ContentType, a.Length, a.UploadedAt)).ToArray()
-            };
-        }).OrderByDescending(r => r.Receipt.PurchaseDate).ThenBy(r => r.Id).ToArray();
+                expenses = expenses.Where(e => e.Name.ToLower().Contains(term) ||
+                    (e.Merchant != null && e.Merchant.Name.ToLower().Contains(term)) ||
+                    (e.Receipt != null && ((e.Receipt.MerchantName != null && e.Receipt.MerchantName.ToLower().Contains(term)) ||
+                        (e.Receipt.Merchant != null && e.Receipt.Merchant.Name.ToLower().Contains(term)) ||
+                        e.Receipt.Items.Any(i => i.Name.ToLower().Contains(term)))));
+            }
+
+            // The day shown is the receipt's when it has one and the expense's otherwise.
+            if (from is { } start)
+            {
+                var since = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                expenses = expenses.Where(e => e.Receipt != null && e.Receipt.PurchaseDate != null
+                    ? e.Receipt.PurchaseDate >= start
+                    : e.DateTime >= since);
+            }
+            if (to is { } end)
+            {
+                var before = new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                expenses = expenses.Where(e => e.Receipt != null && e.Receipt.PurchaseDate != null
+                    ? e.Receipt.PurchaseDate <= end
+                    : e.DateTime < before);
+            }
+
+            var total = await expenses.CountAsync(ct);
+            var rows = await WithReceiptDetails(expenses.OrderByDescending(e => e.DateTime).ThenBy(e => e.Id).Skip(skip).Take(applied.PageSize)).ToListAsync(ct);
+            return new PagedResponse<ReceiptInboxResponse>([.. rows.Select(AddedResponse)], applied.Page, applied.PageSize, total);
+        }
+
+        var ignored = status == ReceiptInboxListStatus.Ignored;
+        var receipts = Owned().Where(r => r.ExpenseId == null && r.IsIgnored == ignored);
+        if (term is not null)
+        {
+            receipts = receipts.Where(r => (r.MerchantName != null && r.MerchantName.ToLower().Contains(term)) ||
+                (r.Merchant != null && r.Merchant.Name.ToLower().Contains(term)) ||
+                r.Items.Any(i => i.Name.ToLower().Contains(term)));
+        }
+        if (from is { } first)
+        {
+            receipts = receipts.Where(r => r.PurchaseDate != null && r.PurchaseDate >= first);
+        }
+        if (to is { } last)
+        {
+            receipts = receipts.Where(r => r.PurchaseDate != null && r.PurchaseDate <= last);
+        }
+
+        var count = await receipts.CountAsync(ct);
+        var found = await receipts.Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant)
+            .OrderByDescending(r => r.PurchaseDate).ThenBy(r => r.Id).Skip(skip).Take(applied.PageSize).AsSplitQuery().ToListAsync(ct);
+        return new PagedResponse<ReceiptInboxResponse>(await WithDuplicates(found, ct, classify: !ignored), applied.Page, applied.PageSize, count);
     }
-    public async Task<IReadOnlyList<ReceiptInboxResponse>> ListIgnored(CancellationToken ct) =>
-        await WithDuplicates((await Owned().Where(r => r.ExpenseId == null && r.IsIgnored).Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant)
-            .OrderByDescending(r => r.PurchaseDate).ThenBy(r => r.Id).ToListAsync(ct)), ct);
+
+    /// <remarks>
+    /// The group ids are read first, for the reason <see cref="TransactionService.List"/>
+    /// gives.
+    /// </remarks>
+    private async Task<IQueryable<Expense>> AddedExpenses(CancellationToken ct)
+    {
+        var groupIds = await db.Entry(user.User).Collection(u => u.Groups).Query()
+            .Select(g => g.Id)
+            .ToListAsync(ct);
+        var me = user.User.Id;
+        return db.Set<Expense>().AsNoTracking()
+            .Where(e => (e.UserId == me || groupIds.Contains(e.GroupId)) &&
+                (e.Receipt != null || e.ReceiptAttachments.Any()));
+    }
+
+    private static IQueryable<Expense> WithReceiptDetails(IQueryable<Expense> expenses) => expenses
+        .Include(e => e.Merchant)
+        .Include(e => e.Receipt)!.ThenInclude(r => r!.Items)
+        .Include(e => e.Receipt)!.ThenInclude(r => r!.Merchant)
+        .Include(e => e.ReceiptAttachments)
+        .AsSplitQuery();
+
+    private ReceiptInboxResponse AddedResponse(Expense e)
+    {
+        var receipt = e.Receipt;
+        var merchant = e.Merchant?.Name ?? e.Name;
+        var day = DateOnly.FromDateTime(e.DateTime.UtcDateTime);
+        var source = receipt is null
+            ? new ReceiptInboxResponse(e.Id, e.Id, e.Currency,
+                new SaveReceiptRequest { MerchantName = merchant, PurchaseDate = day, Total = e.Amount }, [])
+            : Response(receipt) with { Currency = e.Currency };
+        return source with
+        {
+            // An itemized bill entered in the app carries no merchant or date of its own;
+            // the expense it belongs to has both.
+            Receipt = source.Receipt with
+            {
+                MerchantName = string.IsNullOrWhiteSpace(source.Receipt.MerchantName) ? merchant : source.Receipt.MerchantName,
+                PurchaseDate = source.Receipt.PurchaseDate ?? day
+            },
+            ExpenseId = e.Id,
+            ExpenseName = e.Name,
+            ExpenseOnly = receipt?.OwnerUserId != user.User.Id,
+            MerchantId = receipt?.MerchantId ?? e.MerchantId,
+            MerchantDisplayName = receipt?.Merchant?.Name ?? e.Merchant?.Name,
+            MerchantLogoUrl = receipt?.Merchant?.LogoUrl ?? e.Merchant?.LogoUrl,
+            Attachments = e.ReceiptAttachments.OrderByDescending(a => a.UploadedAt)
+                .Select(a => new ReceiptAttachmentResponse(a.Id, a.ExpenseId, null, a.ReceiptId, a.FileName, a.ContentType, a.Length, a.UploadedAt)).ToArray()
+        };
+    }
     public async Task<IReadOnlyList<ReceiptInboxSuggestion>> Suggest(ReceiptInboxSuggestionsRequest request, IFilingSuggester suggester, CancellationToken ct)
     {
         if (request.ReceiptIds is null || request.ReceiptIds.Count is 0 or > ReceiptInboxSuggestionsRequest.MaxRows)
@@ -80,7 +171,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         var receipts = await Owned().Where(r => ids.Contains(r.Id) && r.ExpenseId == null && !r.IsIgnored)
             .Include(r => r.Items).ToListAsync(ct);
         var rows = receipts.Where(r => r.Items.Count > 0).Select(r =>
-            (new FilingInput(r.Id, r.PurchaseDate, r.Total, r.Currency, r.MerchantName ?? "Receipt", r.MerchantName),
+            (new FilingInput(r.Id, r.PurchaseDate, r.Total, r.Currency, r.MerchantName ?? "Receipt", r.MerchantName, r.MerchantId),
              (FilingReceipt?)new FilingReceipt { MerchantName = r.MerchantName, Items = r.Items.OrderBy(i => i.Position).Select(i => i.Name).Take(FilingReceipt.MaxItems).ToArray() })).ToList();
         var suggestions = await suggester.Suggest(rows, ct);
         return suggestions.Select(s => new ReceiptInboxSuggestion(s.SourceId, s.Destination)).ToList();
@@ -340,30 +431,84 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         await db.SaveChangesAsync(ct);
         await files.DeleteAsync(keys, "Could not delete private receipt source.", ct);
     }
-    public async Task<IReadOnlyList<ReceiptExpenseCandidate>> Matches(Guid id, CancellationToken ct)
+    /// <summary>How many receipts wait in the inbox: the navigation badge, without the receipts.</summary>
+    public Task<int> CountWaiting(CancellationToken ct) => Owned().CountAsync(r => r.ExpenseId == null && !r.IsIgnored, ct);
+
+    public async Task<IReadOnlyList<ReceiptExpenseCandidate>> Matches(Guid id, CancellationToken ct) => await Candidates(await Find(id, ct), ct);
+
+    /// <summary>
+    /// The possible expenses of several receipts in one request, so the inbox list asks once
+    /// instead of once per row. Receipts that are not the caller's are left out.
+    /// </summary>
+    public async Task<IReadOnlyList<ReceiptInboxMatches>> Matches(ReceiptInboxMatchesRequest request, CancellationToken ct)
     {
-        var r = await Find(id, ct);
+        if (request.ReceiptIds is null || request.ReceiptIds.Count is 0 or > ReceiptInboxMatchesRequest.MaxRows)
+        {
+            throw new ValidationException(ErrorCodes.ReceiptInvalid, "Choose between 1 and 50 receipts.");
+        }
+
+        var ids = request.ReceiptIds.Distinct().ToArray();
+        var receipts = await Owned().AsNoTracking().Where(r => ids.Contains(r.Id)).ToListAsync(ct);
+        var matches = new List<ReceiptInboxMatches>(receipts.Count);
+        foreach (var receipt in receipts)
+        {
+            matches.Add(new ReceiptInboxMatches(receipt.Id, await Candidates(receipt, ct)));
+        }
+
+        return matches;
+    }
+
+    private async Task<IReadOnlyList<ReceiptExpenseCandidate>> Candidates(Receipt r, CancellationToken ct)
+    {
+        var id = r.Id;
         if (r.PurchaseDate is not { } day || r.Total == 0)
         {
             return [];
         }
 
-        var start = new DateTimeOffset(day.AddDays(-2).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var end = start.AddDays(5);
+        // The receipt is dated the day of the purchase, and an expense filed from the bank the
+        // day the charge posted, which around a holiday can be most of a week later. Within
+        // NearDays the same total is enough; out to FarDays the merchant must not disagree.
+        var start = new DateTimeOffset(day.AddDays(-NearDays).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var end = new DateTimeOffset(day.AddDays(FarDays + 1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var nearEnd = new DateTimeOffset(day.AddDays(NearDays + 1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var place = r.MerchantId;
         var groups = db.Entry(user.User).Collection(u => u.Groups).Query();
-        return await db.Set<Expense>().Where(e => (e.UserId == user.User.Id || groups.Any(g => g.Id == e.GroupId))
+        var found = await db.Set<Expense>().Where(e => (e.UserId == user.User.Id || groups.Any(g => g.Id == e.GroupId))
                 && e.Currency == r.Currency && e.Amount == r.Total && e.DateTime >= start && e.DateTime < end
+                && (e.DateTime < nearEnd || place == null || e.MerchantId == null || e.MerchantId == place)
                 && !db.Set<ReceiptMatchDismissal>().Any(d => d.ReceiptId == id && d.ExpenseId == e.Id))
-            .OrderByDescending(e => e.DateTime).Take(20)
-            .Select(e => new ReceiptExpenseCandidate(e.Id, e.Name, e.Amount, e.Currency, e.DateTime,
-                db.Set<Receipt>().Any(existing => existing.ExpenseId == e.Id) ||
-                db.Set<ReceiptAttachment>().Any(existing => existing.ExpenseId == e.Id))
+            .Select(e => new
             {
-                GroupName = e.GroupId == e.UserId ? null : e.Group.Name,
-                PaidByUserName = e.User.FirstName == null && e.User.LastName == null
-                    ? e.User.Email : e.User.FirstName + (e.User.LastName != null ? " " + e.User.LastName : "")
+                SamePlace = place != null && e.MerchantId == place,
+                Candidate = new ReceiptExpenseCandidate(e.Id, e.Name, e.Amount, e.Currency, e.DateTime,
+                    db.Set<Receipt>().Any(existing => existing.ExpenseId == e.Id) ||
+                    db.Set<ReceiptAttachment>().Any(existing => existing.ExpenseId == e.Id))
+                {
+                    GroupName = e.GroupId == e.UserId ? null : e.Group.Name,
+                    PaidByUserName = e.User.FirstName == null && e.User.LastName == null
+                        ? e.User.Email : e.User.FirstName + (e.User.LastName != null ? " " + e.User.LastName : "")
+                }
             }).ToListAsync(ct);
+
+        return [.. found
+            .OrderByDescending(match => match.SamePlace)
+            .ThenBy(match => DaysFrom(day, match.Candidate.DateTime))
+            .Take(20)
+            .Select(match => match.Candidate)];
     }
+
+    /// <summary>Days either side of a receipt's purchase date the same total alone is enough.</summary>
+    private const int NearDays = 2;
+
+    /// <summary>
+    /// How long after the purchase an expense can still be its match, when the merchant does
+    /// not say otherwise. The bank-row matcher uses the same week.
+    /// </summary>
+    private const int FarDays = 7;
+
+    private static int DaysFrom(DateOnly day, DateTimeOffset when) =>
+        Math.Abs(DateOnly.FromDateTime(when.UtcDateTime).DayNumber - day.DayNumber);
     public async Task DismissMatch(Guid id, Guid expenseId, CancellationToken ct)
     {
         var receipt = await Find(id, ct);
@@ -447,8 +592,10 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
                     var ids = candidates.Select(c => c.Id).ToArray();
                     var expenses = await db.Set<Expense>().Include(e => e.Group).Include(e => e.User)
                         .Where(e => ids.Contains(e.Id)).ToListAsync(ct);
-                    var matches = expenses.Select(e => new DuplicateMatch(e, 0,
-                        Math.Abs(DateOnly.FromDateTime(e.DateTime.UtcDateTime).DayNumber - r.PurchaseDate!.Value.DayNumber), MatchConfidence.Confident));
+                    // Confident close to the purchase or at the same merchant; otherwise only possible.
+                    var matches = expenses.Select(e => new DuplicateMatch(e, 0, DaysFrom(r.PurchaseDate!.Value, e.DateTime),
+                        DaysFrom(r.PurchaseDate!.Value, e.DateTime) <= NearDays || (r.MerchantId != null && e.MerchantId == r.MerchantId)
+                            ? MatchConfidence.Confident : MatchConfidence.Possible));
                     throw new ConflictException(ErrorCodes.PossibleDuplicateExpense,
                         "Review matching expenses before recording another purchase.")
                         .WithExtension(ProblemDetails.MatchesExtension, matches.ToResponses());

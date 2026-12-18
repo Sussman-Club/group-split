@@ -98,7 +98,7 @@
     flex: 1 1 auto;
 }
 
-/* A long group name breaks rather than running off the edge -- "Weekend in Lisbon" at
+/* A long group name breaks rather than running off the edge -- "Weekend in Miami" at
    2.25rem is wider than a phone. */
 .gs-identity-who h1 {
     overflow-wrap: anywhere;

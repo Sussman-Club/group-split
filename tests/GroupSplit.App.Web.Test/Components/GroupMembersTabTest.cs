@@ -29,7 +29,7 @@ namespace GroupSplit.App.Web.Test.Components;
 /// </remarks>
 public class GroupMembersTabTest : ComponentTest
 {
-    private static readonly GroupResponse Group = new(Guid.NewGuid(), "Weekend in Lisbon", 2);
+    private static readonly GroupResponse Group = new(Guid.NewGuid(), "Weekend in Miami", 2);
     private static readonly UserInfo Me = new(Guid.NewGuid(), "Anabel", "Benítez", "anabel@test.com");
     private static readonly UserInfo Omar = new(Guid.NewGuid(), "Omar", "Sussman", "omar@test.com");
     private static readonly UserInfo FormerOmar = new(Guid.NewGuid(), "Former", "Omar", null,

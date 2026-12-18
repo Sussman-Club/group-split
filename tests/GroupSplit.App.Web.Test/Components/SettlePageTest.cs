@@ -51,8 +51,9 @@ public class SettlePageTest : ComponentTest
 
         _users
             .Setup(client => client.GetSettlementsAsync(It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((int? _, int? pageSize, CancellationToken _) =>
+            .ReturnsAsync((int? _, int? pageSize, DateTimeOffset? _, DateTimeOffset? _, Guid? _, CancellationToken _) =>
                 new PagedResponseOfSettlementResponse([.. _history.Take(pageSize ?? 5)], 1, pageSize ?? 5,
                     _history.Count));
 
@@ -346,8 +347,9 @@ public class SettlePageTest : ComponentTest
         _history = [Paid("You", "Omar", byYou: true, "Home")];
         _users
             .Setup(client => client.GetSettlementsAsync(It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((int? _, int? pageSize, CancellationToken _) =>
+            .ReturnsAsync((int? _, int? pageSize, DateTimeOffset? _, DateTimeOffset? _, Guid? _, CancellationToken _) =>
                 new PagedResponseOfSettlementResponse([.. _history], 1, pageSize ?? 5, _history.Count));
 
         await TryAgainAsync(page, ".gs-card-pad .gs-empty");
@@ -365,6 +367,7 @@ public class SettlePageTest : ComponentTest
     private void HistoryUnreachable() =>
         _users
             .Setup(client => client.GetSettlementsAsync(It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("the server could not be reached"));
 
@@ -437,7 +440,7 @@ public class SettlePageTest : ComponentTest
 
         await page.FindAll("button").Single(button => button.TextContent.Trim() == "Show more").ClickAsync(new());
 
-        _users.Verify(client => client.GetSettlementsAsync(1, 10, It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(client => client.GetSettlementsAsync(1, 10, It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Once);
 
         page.WaitForAssertion(() =>
         {
@@ -446,5 +449,33 @@ public class SettlePageTest : ComponentTest
                 HistoryRows(page).Select(row => row.Title));
             Assert.DoesNotContain("Show more", page.Markup, StringComparison.Ordinal);
         });
+    }
+
+    private int PlanReads => _users.Invocations.Count(call => call.Method.Name == nameof(IUsersClient.GetSettlementPlanAsync));
+
+    private int HistoryReads => _users.Invocations.Count(call => call.Method.Name == nameof(IUsersClient.GetSettlementsAsync));
+
+    /// <summary>
+    /// The plan and the history were read again for every expense saved anywhere, once the
+    /// page had been opened, whether or not it was still open (#593). A write after it
+    /// closes waits for the next time it opens.
+    /// </summary>
+    [Fact]
+    public async Task A_write_after_the_page_closes_is_read_when_it_opens_again()
+    {
+        await Open();
+        await DisposeComponentsAsync();
+        _plan = new SettlementPlanResponse(-25m, 0m, 25m, [DaniInTrip], [], null);
+        var (plans, histories) = (PlanReads, HistoryReads);
+
+        await Changes.NotifyTransactionsChangedAsync();
+        await Changes.NotifyGroupsChangedAsync();
+
+        Assert.Equal((plans, histories), (PlanReads, HistoryReads));
+
+        var (page, _) = await Open();
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll(".gs-settle-row")));
+        Assert.Equal((plans + 1, histories + 1), (PlanReads, HistoryReads));
     }
 }

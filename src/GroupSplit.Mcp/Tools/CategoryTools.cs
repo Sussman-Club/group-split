@@ -10,7 +10,7 @@ public sealed class CategoryTools
     public static Task<CategoryResponse> SetCategoryArchived(CategoriesClient client, Guid categoryId, bool archived, CancellationToken ct = default) =>
         archived ? client.ArchiveCategoryAsync(categoryId, ct) : client.UnarchiveCategoryAsync(categoryId, ct);
 
-    [McpServerTool(Name = "list_categories", ReadOnly = true, Destructive = false, Idempotent = true), Description("List accessible categories, optionally for one group.")]
+    [McpServerTool(Name = "list_categories", ReadOnly = true), Description("List accessible categories, optionally for one group.")]
     public static Task<ICollection<CategoryResponse>> ListCategories(CategoriesClient client, Guid? groupId = null, bool includeArchived = false, CancellationToken ct = default) => client.GetCategoriesAsync(groupId, includeArchived, ct);
 
     [Authorize(Policy = "mcp:write")]

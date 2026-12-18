@@ -11,7 +11,12 @@ deleted, and transactions can be deleted. Deletion tools are marked destructive 
 should only be called after the user confirms. Other tools inspect groups, expenses, receipts,
 accounts, invitations, and join links. Additional tools support transaction editing,
 group membership, settlements, bank connections, support reports and staff operations.
-Staff operations are subject to the API's staff role checks. MCP clients handle authentication and their own local files.
+Staff tools are listed and callable only when the MCP access token carries the `groupsplit-staff`
+realm role, so the MCP client's `roles` scope must put realm roles in the token; the API checks the
+role again. MCP clients handle authentication and their own local files.
+When the API refuses a call with a 4xx status, the tool result is an error carrying the status and
+the API's problem document, so the client sees the same `code` as the web app (see [errors.md](errors.md)).
+A 5xx still reaches the client as the SDK's generic error; the detail is in the server log.
 Receipt tools can upload and download expense and inbox attachments (JPEG, PNG, WebP, or
 PDF, up to 10 MiB), import a file into the receipt inbox as a new item, and transcribe files.
 A tool that takes a file accepts either base64-encoded bytes or `file`, an attached file as
@@ -76,9 +81,19 @@ both paths to the MCP service, preserving the public host and bearer token.
 The MCP service accepts only the configured resource host. Browser Origin
 requests are rejected.
 
-Aspire always includes the MCP resource. Set its `mcp-issuer`, `mcp-resource`,
-`mcp-exchange-client-id`, and secret `mcp-exchange-client-secret` parameters;
-they have no defaults. The resource waits for the API and realm reconciliation.
+Aspire always includes the MCP resource, and running it locally needs no
+configuration. The AppHost derives the issuer from Keycloak's endpoint, the
+resource from the web app's, and uses the `groupsplit-mcp-exchange` client, whose
+secret it generates and keeps in user secrets. Deployed, the `mcp-issuer`,
+`mcp-resource` and `mcp-exchange-client-id` parameters and the
+`mcp-exchange-client-secret` secret have no defaults. The resource waits for the
+API and realm reconciliation.
+
+`Mcp__AppUrl` is the web app's origin. Tool results that return an expense, settlement,
+group, receipt inbox item, bank row, join link, guest claim link, settlement request, or
+(for staff) a ticket, user or merchant get an `appUrl` that opens it there. Aspire sets it
+to the web resource locally and to `web-hostname` when deployed, so it needs no parameter
+of its own. When it is unset, results carry no links.
 
 For production, set GitHub environment variables `MCP_ISSUER`, `MCP_RESOURCE`,
 and `MCP_EXCHANGE_CLIENT_ID`, and secret `MCP_EXCHANGE_CLIENT_SECRET` before
@@ -95,46 +110,106 @@ To obtain the values:
    discovery document. In this deployment it normally has the form
    `https://<web-hostname>/idp/realms/group-split`; verify it against
    `<issuer>/.well-known/openid-configuration`.
-3. In the `group-split` Keycloak realm, create a confidential OpenID Connect
-   client for the MCP server and enable Standard Token Exchange. Set
-   `MCP_EXCHANGE_CLIENT_ID` to its client ID and copy its client secret from
-   its Credentials tab to the GitHub environment secret
-   `MCP_EXCHANGE_CLIENT_SECRET`. Do not put the secret in source control or chat.
+3. Set `MCP_EXCHANGE_CLIENT_ID` to `groupsplit-mcp-exchange` and
+   `MCP_EXCHANGE_CLIENT_SECRET` to a long random string. The realm worker
+   creates that client if it is missing and holds it to the secret, so rotating
+   the secret is changing it here and deploying. Do not put the secret in
+   source control or chat.
 4. In GitHub, open the repository's Settings, Environments, `production`, and
    add the three variables and the one secret above. The existing release
    workflow refuses to start if any is missing.
 
-The values alone are not enough: configure the OAuth client scopes, audiences,
-roles and client registration below, then test the exchange before release.
+The realm worker sets up the client scopes, audiences and client registration
+below on every deploy; see
+[What MCP needs](keycloak.md#what-mcp-needs). Test the exchange before release.
 
 ## Keycloak and clients
 
 Keycloak must issue access tokens with the exact `Mcp__Resource` audience and
-the `mcp:read` scope. For write tools it must also issue `mcp:write`.
-Configure optional `mcp:read` and `mcp:write` client scopes, each with an
-audience mapper for that URL, and assign the appropriate scopes to approved OAuth clients. Configure
-authorization code with PKCE and exact redirect URIs for each client; do not
-enable password or implicit grants. Consult Keycloak's [MCP integration guide](https://www.keycloak.org/securing-apps/mcp-authz-server)
-for resource indicators and supported client registration options. The realm
-export does not yet provision these client scopes or register assistant clients.
-Configure a confidential exchange client with standard token exchange enabled.
-The incoming access token must include that client's ID as an audience as well
-as the MCP resource URL; configure the exchange client to request the `api`
-audience and preserve the user's required role claims. Ensure the client's default
+the `mcp:read` scope. For write tools it must also issue `mcp:write`. The
+`mcp:read` and `mcp:write` client scopes each have an audience mapper for that
+URL, and both are realm Optional scopes, so that every new client, registered by
+hand or by itself, may request them. `mcp:read` also has an audience mapper for
+the exchange client below.
+
+A client that registers itself has full scope disabled, so its tokens carry only
+the realm roles its client scopes map, and staff tools stay hidden. Do not map
+`groupsplit-staff` on `mcp:read`: once a client scope maps a role, Keycloak
+applies it only to users who hold one of its roles, and everybody else would
+lose `mcp:read`. The `groupsplit-staff-role` client scope maps it instead. It
+is a realm Default scope with Display on consent screen, Include in token scope
+and Include in OpenID Provider Metadata off. Keycloak adds it to every new client
+and applies it only for staff.
+
+Configure authorization code with PKCE and exact redirect URIs for each client;
+do not enable password or implicit grants. Consult Keycloak's [MCP integration guide](https://www.keycloak.org/securing-apps/mcp-authz-server)
+for resource indicators and other client registration options. The exchange
+client, `groupsplit-mcp-exchange`, is confidential with standard token exchange
+on. The incoming access token must include that client's ID as an audience as
+well as the MCP resource URL, and the client's `api-audience` mapper gives the
+exchanged token the `api` audience. Ensure the client's default
 scopes include a subject (`sub`) mapper and the realm-role mapper; otherwise the
 API cannot identify the user or enforce staff access. Restrict exchange grants
 and enforce the MCP scopes so a read-only caller cannot exercise write tools.
 
-In ChatGPT or Claude, add the public `/mcp` URL as a remote MCP integration,
-then complete the Keycloak sign-in and consent flow if the client and Keycloak
-registration settings support one another. Client support and registration
-requirements vary. Validate the complete flow in your environment before use.
-Never paste a bearer token into a chat.
+The server's sign-in challenge names `mcp:read mcp:write`. A client that is not
+configured with scopes of its own asks for those, so it gets the write tools as
+well as the read ones.
+
+### Client registration
+
+ChatGPT and Claude, on the web and in their desktop apps, register themselves
+with Keycloak's anonymous client registration (RFC 7591), so nobody has to
+create a client or write a config file for them. Keycloak refuses anonymous
+registration until its Trusted Hosts policy names the hosts a registered client
+may redirect to. The realm worker holds that policy (Clients, Client
+registration, Anonymous access policies, Trusted Hosts) to:
+
+- Trusted Hosts: `chatgpt.com`, `claude.ai`, `claude.com`, `127.0.0.1` and
+  `localhost`. ChatGPT on the web redirects to
+  `https://chatgpt.com/connector_platform_oauth_redirect`, and Claude on the
+  web, desktop and mobile to `https://claude.ai/api/mcp/auth_callback`.
+  Anthropic documents only the `claude.ai` callback; `claude.com` is there
+  because some providers list a Claude callback on it too. The ChatGPT desktop
+  app registers `http://127.0.0.1/callback` without a port and signs in on a
+  port that changes each time; Claude Code redirects to
+  `http://localhost:<port>/callback`. Keycloak ignores the port of a loopback
+  redirect registered without one, and still matches the host and path.
+- Host Sending Client Registration Request Must Match: off. The desktop app
+  registers from the person's own address, which no list could hold.
+- Client URIs Must Match: on, so that a registration redirecting anywhere else
+  is refused.
+
+Leave the other anonymous policies as Keycloak creates them. They make every
+registered client ask for consent, disable its full scope, allow it only the
+realm's default and optional client scopes, and refuse registration once the
+realm holds 200 clients. A registration that asks for the `openid` scope is
+refused, because `openid` is not a client scope in Keycloak. Each connector or
+desktop app that signs in registers a client of its own, with a generated
+client ID and the name the app gave it, and Claude registers a new one on every
+fresh connection; deleting the unused ones frees room.
+
+Anybody can register a client this way, but only one that redirects to ChatGPT,
+Claude or the computer signing in, and whoever signs in sees its name and
+scopes on the consent screen. Keycloak's Client ID Metadata Document
+support would remove the open registration, but it is experimental and cannot
+read ChatGPT's metadata documents before Keycloak 26.8.4. Enabling it earlier
+would break the sign-in, because ChatGPT prefers it to registration once
+Keycloak advertises it.
+
+### Connecting a client
+
+In the ChatGPT desktop app, open Connect to a custom MCP, choose Streamable
+HTTP, enter the public `/mcp` URL and leave the bearer token and header fields
+empty. ChatGPT on the web takes the same URL with OAuth authentication, and
+Claude takes it as a custom connector. Each opens the Keycloak sign-in page and
+then the consent screen. Validate the complete flow in your environment before
+use. Never paste a bearer token into a chat.
 
 ## Status
 
 This is experimental. `python tests/mcp_keycloak_exchange.py` tests Keycloak
-26.6 with synthetic accounts in an isolated disposable container, including
+26.8 with synthetic accounts in an isolated disposable container, including
 identity, API audience, staff role, and invalid-exchange rejection. Authenticated
 tool calls have also been tested with locally signed tokens and a simulated API.
 The production OAuth flow has also been validated for an existing deployment. Confirm

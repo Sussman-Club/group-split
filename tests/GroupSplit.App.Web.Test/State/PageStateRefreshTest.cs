@@ -1,10 +1,8 @@
 using GroupSplit.App.Shared.Models;
 using GroupSplit.App.Shared.Services;
 using GroupSplit.App.Shared.Services.Commands;
-using Microsoft.JSInterop;
 using GroupSplit.App.Shared.Services.Errors;
 using GroupSplit.App.Shared.Services.Groups;
-using GroupSplit.App.Shared.Services.Transactions;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
@@ -14,10 +12,11 @@ using MudBlazor;
 namespace GroupSplit.App.Web.Test.State;
 
 /// <summary>
-/// The two page states are copies of the same server, kept by different pages. These pin
-/// that a write made through either of them, or announced by a dialog that wrote on its
-/// own, reaches both -- the bug they were written against was an expense edited from the
-/// groups page whose new amount did not show until the page was reloaded.
+/// The groups page state is a copy of the server's. These pin that a write made through
+/// it, through the commands, or announced by a dialog that wrote on its own reaches it --
+/// the bug they were written against was an expense edited elsewhere whose new amount did
+/// not show on the group page until the page was reloaded -- and that a write made while
+/// no group page is open waits for one to open rather than reading for nobody.
 /// </summary>
 public class PageStateRefreshTest
 {
@@ -32,14 +31,14 @@ public class PageStateRefreshTest
 
     private readonly List<GroupResponse> _groups =
     [
-        new(Trip, "Weekend in Lisbon", 3),
+        new(Trip, "Weekend in Miami", 3),
         new(Flat, "Flat", 2)
     ];
 
     private readonly List<TransactionResponse> _transactions =
     [
-        Expense(Trip, "Weekend in Lisbon", "Dinner", 96m),
-        Expense(Trip, "Weekend in Lisbon", "Taxi", 24m),
+        Expense(Trip, "Weekend in Miami", "Dinner", 96m),
+        Expense(Trip, "Weekend in Miami", "Taxi", 24m),
         Expense(Flat, "Flat", "Groceries", 40m)
     ];
 
@@ -119,7 +118,7 @@ public class PageStateRefreshTest
         return new TransactionSummaryResponse(matched.Count, matched.Sum(t => t.Amount));
     }
 
-    // ---- The clients, the presenter and the two states over it -----------------------------
+    // ---- The clients, the presenter and the state over it -----------------------------------
 
     private readonly Mock<ITransactionsClient> _transactionsClient = new();
     private readonly Mock<IGroupsClient> _groupsClient = new();
@@ -127,28 +126,33 @@ public class PageStateRefreshTest
     private readonly Mock<IInvitationsClient> _invitationsClient = new();
     private readonly Mock<ISnackbar> _snackbar = new();
     private readonly DataChangeNotifier _changes = new();
-    private readonly TransactionsPageStateService _expensesPage;
+    private readonly TransactionCommands _transactionCommands;
     private readonly GroupsPageStateService _groupsPage;
+
+    /// <summary>A group page on screen, which is what a write re-reads the state for.</summary>
+    private readonly Action _pageOpen = () => { };
 
     public PageStateRefreshTest()
     {
         _transactionsClient
             .Setup(c => c.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _, bool? personal,
-                    string? search, string? sortBy, bool? sortDescending, int? page, int? pageSize,
-                    CancellationToken _) =>
-                Page(Scoped(_transactions.Where(t => t.PaidByUserId == Me), personal), from, to, search, sortBy,
-                    sortDescending, page, pageSize));
+            .Returns((DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _, bool? personal,
+                    string? search, Guid? _, double? _, double? _, string? sortBy, bool? sortDescending, int? page, int? pageSize,
+                    bool? _, CancellationToken _) =>
+                Task.FromResult(Page(Scoped(_transactions.Where(t => t.PaidByUserId == Me), personal), from, to, search, sortBy,
+                    sortDescending, page, pageSize)));
 
         _transactionsClient
             .Setup(c => c.GetTransactionsSummaryAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<string?>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _, bool? personal,
-                    string? search, CancellationToken _) =>
+                    string? search, Guid? _, double? _, double? _, CancellationToken _) =>
                 SummaryOf(Scoped(_transactions.Where(t => t.PaidByUserId == Me), personal), search, from, to));
 
         _transactionsClient
@@ -219,20 +223,20 @@ public class PageStateRefreshTest
         _groupsClient
             .Setup(c => c.GetGroupTransactionsAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(),
-                It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(),
                 It.IsAny<int?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid id, DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _,
-                    bool? _, string? search, string? sortBy, bool? sortDescending, int? page, int? pageSize,
+            .Returns((Guid id, DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _,
+                    bool? _, string? search, Guid? _, double? _, double? _, string? sortBy, bool? sortDescending, int? page, int? pageSize,
                     CancellationToken _) =>
-                Page(_transactions.Where(t => t.GroupId == id), from, to, search, sortBy, sortDescending,
-                    page, pageSize));
+                Task.FromResult(Page(_transactions.Where(t => t.GroupId == id), from, to, search, sortBy, sortDescending,
+                    page, pageSize)));
 
         _groupsClient
             .Setup(c => c.GetGroupTransactionsSummaryAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<bool?>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid id, DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, bool? _,
-                    string? search, string? _, CancellationToken _) =>
+                    string? search, string? _, Guid? _, double? _, double? _, CancellationToken _) =>
                 SummaryOf(_transactions.Where(t => t.GroupId == id), search, from, to));
 
         _groupsClient
@@ -292,16 +296,13 @@ public class PageStateRefreshTest
         // them lives in the command.
         var groupCommands = new GroupCommands(_groupsClient.Object, _invitationsClient.Object, presenter,
             _snackbar.Object, _changes);
-        var transactionCommands = new TransactionCommands(_transactionsClient.Object, presenter,
+        _transactionCommands = new TransactionCommands(_transactionsClient.Object, presenter,
             _snackbar.Object, Mock.Of<IDialogService>(), Mock.Of<IReceiptAttachmentCommands>(),
             Mock.Of<IReceiptCommands>(), _changes);
 
-        // No JS behind it, so the clock falls back to the runtime's own offset -- which is
-        // what the "this month" assertion below compares against too.
-        _expensesPage = new TransactionsPageStateService(_transactionsClient.Object, new TransactionsTracker(),
-            guard, _changes, transactionCommands, new LocalClock(Mock.Of<IJSRuntime>()));
         _groupsPage = new GroupsPageStateService(new GroupsTracker(), _groupsClient.Object, _usersClient.Object,
-            guard, presenter, _changes, groupCommands, transactionCommands);
+            guard, presenter, _changes, groupCommands, _transactionCommands);
+        _groupsPage.OnGroupsChanged += _pageOpen;
     }
 
     private GroupResponse SetArchived(Guid id, bool archived)
@@ -327,10 +328,11 @@ public class PageStateRefreshTest
             false => transactions.Where(t => t.GroupId is not null)
         };
 
-    private Task ReadyAsync() => Task.WhenAll(_expensesPage.IsReadyTask, _groupsPage.IsReadyTask);
+    private Task ReadyAsync() => _groupsPage.IsReadyTask;
 
-    private int ListingReads =>
-        _transactionsClient.Invocations.Count(i => i.Method.Name == nameof(ITransactionsClient.GetTransactionsAsync));
+    private int Reads =>
+        _groupsClient.Invocations.Count(i => i.Method.Name.StartsWith("Get", StringComparison.Ordinal)) +
+        _usersClient.Invocations.Count(i => i.Method.Name.StartsWith("Get", StringComparison.Ordinal));
 
     private int BalanceReads =>
         _groupsClient.Invocations.Count(i => i.Method.Name == nameof(IGroupsClient.GetGroupUserBalanceAsync));
@@ -342,27 +344,28 @@ public class PageStateRefreshTest
         return patch;
     }
 
+
+    private TransactionResponse Named(string name) => _transactions.Single(t => t.Name == name);
+
     // ---- Expenses ---------------------------------------------------------------------------
 
     [Fact]
-    public async Task Editing_an_amount_on_the_expenses_page_shows_on_the_groups_page_without_a_reload()
+    public async Task An_edited_amount_shows_on_the_group_page_without_a_reload()
     {
         await ReadyAsync();
         Assert.Equal(Trip, _groupsPage.SelectedGroup?.Id);
-        var dinner = _expensesPage.Page!.Items.Single(t => t.Name == "Dinner");
         var balanceReadsBefore = BalanceReads;
 
-        var done = await _expensesPage.UpdateAsync(dinner, AmountPatch(120m));
+        var done = await _transactionCommands.UpdateAsync(Named("Dinner").Id, AmountPatch(120m), "Dinner");
 
         Assert.True(done);
-        Assert.Equal(120m, _expensesPage.Page!.Items.Single(t => t.Name == "Dinner").Amount);
         Assert.Equal(120m, _groupsPage.Transactions!.Items.Single(t => t.Name == "Dinner").Amount);
         Assert.Equal(144m, _groupsPage.Balance!.NetBalances.Single().Balance);
         Assert.Equal(balanceReadsBefore + 1, BalanceReads);
     }
 
     [Fact]
-    public async Task Adding_an_expense_on_the_groups_page_shows_on_the_expenses_page()
+    public async Task Adding_an_expense_on_the_group_page_shows_on_it()
     {
         await ReadyAsync();
 
@@ -374,21 +377,19 @@ public class PageStateRefreshTest
         });
 
         Assert.True(done);
-        Assert.Contains(_expensesPage.Page!.Items, t => t.Name == "Museum");
         Assert.Contains(_groupsPage.Transactions!.Items, t => t.Name == "Museum");
         Assert.Equal(150m, _groupsPage.Balance!.NetBalances.Single().Balance);
     }
 
     [Fact]
-    public async Task Deleting_an_expense_removes_it_from_both_pages()
+    public async Task Deleting_an_expense_removes_it_from_the_group_page()
     {
         await ReadyAsync();
-        var taxi = _expensesPage.Page!.Items.Single(t => t.Name == "Taxi");
+        var taxi = Named("Taxi");
 
-        var done = await _expensesPage.DeleteAsync(taxi);
+        var done = await _transactionCommands.DeleteAsync(taxi.Id, taxi.Name);
 
         Assert.True(done);
-        Assert.DoesNotContain(_expensesPage.Page!.Items, t => t.Id == taxi.Id);
         Assert.DoesNotContain(_groupsPage.Transactions!.Items, t => t.Id == taxi.Id);
         Assert.Equal(96m, _groupsPage.Balance!.NetBalances.Single().Balance);
     }
@@ -398,7 +399,7 @@ public class PageStateRefreshTest
     /// is that announcement, with the write already on the server.
     /// </summary>
     [Fact]
-    public async Task A_change_announced_by_a_dialog_reaches_both_pages()
+    public async Task A_change_announced_by_a_dialog_reaches_the_group_page()
     {
         await ReadyAsync();
         var index = _transactions.FindIndex(t => t.Name == "Dinner");
@@ -409,42 +410,90 @@ public class PageStateRefreshTest
 
         await _changes.NotifyTransactionsChangedAsync();
 
-        Assert.Equal(200m, _expensesPage.Page!.Items.Single(t => t.Name == "Dinner").Amount);
         Assert.Equal(200m, _groupsPage.Transactions!.Items.Single(t => t.Name == "Dinner").Amount);
         Assert.Equal(224m, _groupsPage.Balance!.NetBalances.Single().Balance);
     }
 
     [Fact]
-    public async Task Both_pages_are_told_to_render_once_the_change_has_landed()
+    public async Task The_group_page_is_told_to_render_once_the_change_has_landed()
     {
         await ReadyAsync();
-        var expensesRendered = 0;
         var groupsRendered = 0;
-        _expensesPage.OnTransactionsChanged += () => expensesRendered++;
         _groupsPage.OnTransactionsChanged += () => groupsRendered++;
 
         await _changes.NotifyTransactionsChangedAsync();
 
-        Assert.Equal(1, expensesRendered);
         Assert.True(groupsRendered >= 1);
     }
 
     /// <summary>
-    /// The data grid on the expenses page only looks at its items again when the reference
-    /// changes; a list edited in place left the old amount on screen.
+    /// A component handed the previous list only looks again when the reference changes;
+    /// a list edited in place left the old amount on screen.
     /// </summary>
     [Fact]
     public async Task A_refresh_hands_out_a_new_list_rather_than_editing_the_old_one()
     {
         await ReadyAsync();
-        var expensesBefore = _expensesPage.Page;
         var groupBefore = _groupsPage.Transactions;
-        var dinner = expensesBefore!.Items.Single(t => t.Name == "Dinner");
 
-        await _expensesPage.UpdateAsync(dinner, AmountPatch(1m));
+        await _transactionCommands.UpdateAsync(Named("Dinner").Id, AmountPatch(1m), "Dinner");
 
-        Assert.NotSame(expensesBefore, _expensesPage.Page);
         Assert.NotSame(groupBefore, _groupsPage.Transactions);
+    }
+
+    // ---- Nobody looking ---------------------------------------------------------------------
+
+    /// <summary>
+    /// Every expense saved anywhere re-read the selected group's expenses, its balance and
+    /// the position, whether or not a group page was open (#593).
+    /// </summary>
+    [Fact]
+    public async Task A_write_with_no_group_page_open_reads_nothing()
+    {
+        await ReadyAsync();
+        _groupsPage.OnGroupsChanged -= _pageOpen;
+        var readsBefore = Reads;
+
+        await _changes.NotifyTransactionsChangedAsync();
+        await _changes.NotifyGroupsChangedAsync();
+
+        Assert.Equal(readsBefore, Reads);
+    }
+
+    [Fact]
+    public async Task A_group_page_opening_after_a_write_reads_what_it_missed()
+    {
+        await ReadyAsync();
+        _groupsPage.OnGroupsChanged -= _pageOpen;
+        var index = _transactions.FindIndex(t => t.Name == "Dinner");
+        _transactions[index] = _transactions[index] with
+        {
+            Amount = 200m
+        };
+        await _changes.NotifyTransactionsChangedAsync();
+        await _changes.NotifyTransactionsChangedAsync();
+
+        _groupsPage.OnGroupsChanged += _pageOpen;
+        await _groupsPage.CatchUpAsync();
+
+        Assert.Equal(200m, _groupsPage.Transactions!.Items.Single(t => t.Name == "Dinner").Amount);
+        Assert.Equal(224m, _groupsPage.Balance!.NetBalances.Single().Balance);
+
+        // Two writes, one catch-up; and once caught up, opening again reads nothing.
+        var readsAfter = Reads;
+        await _groupsPage.CatchUpAsync();
+        Assert.Equal(readsAfter, Reads);
+    }
+
+    [Fact]
+    public async Task A_group_page_opening_with_nothing_written_reads_nothing()
+    {
+        await ReadyAsync();
+        var readsBefore = Reads;
+
+        await _groupsPage.CatchUpAsync();
+
+        Assert.Equal(readsBefore, Reads);
     }
 
     // ---- Groups -----------------------------------------------------------------------------
@@ -469,15 +518,14 @@ public class PageStateRefreshTest
     {
         await ReadyAsync();
         var patch = new JsonPatchDocument<CreateGroupRequest>();
-        patch.Replace(x => x.Name, "Lisbon 2026");
+        patch.Replace(x => x.Name, "Miami 2026");
 
         var done = await _groupsPage.UpdateGroupAsync(patch);
 
         Assert.True(done);
-        Assert.Equal("Lisbon 2026", _groupsPage.SelectedGroup?.Name);
-        Assert.Equal("Lisbon 2026", Assert.Single(_groupsPage.Groups, g => g.Id == Trip).Name);
-        Assert.All(_expensesPage.Page!.Items.Where(t => t.GroupId == Trip),
-            t => Assert.Equal("Lisbon 2026", t.GroupName));
+        Assert.Equal("Miami 2026", _groupsPage.SelectedGroup?.Name);
+        Assert.Equal("Miami 2026", Assert.Single(_groupsPage.Groups, g => g.Id == Trip).Name);
+        Assert.All(_groupsPage.Transactions!.Items, t => Assert.Equal("Miami 2026", t.GroupName));
     }
 
     [Fact]
@@ -493,146 +541,6 @@ public class PageStateRefreshTest
         Assert.Equal(40m, _groupsPage.Balance!.NetBalances.Single().Balance);
     }
 
-    // ---- Paging and the figures beside it ----------------------------------------------------
-
-    /// <summary>
-    /// The grid asks for a page, and what it asks for is what goes to the server -- the
-    /// state is not free to answer with something else it happens to be holding.
-    /// </summary>
-    [Fact]
-    public async Task The_query_the_page_is_asked_for_is_the_one_the_server_is_asked()
-    {
-        await ReadyAsync();
-
-        await _expensesPage.LoadAsync(new TransactionQuery(
-            Page: 2, PageSize: 1, SortBy: "amount", SortDescending: true, Search: "din"));
-
-        _transactionsClient.Verify(c => c.GetTransactionsAsync(
-            It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
-            It.IsAny<string?>(), It.IsAny<bool?>(), "din", "amount", true, 2, 1,
-            It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task A_page_holds_only_its_own_rows_and_says_how_many_there_are_in_all()
-    {
-        await ReadyAsync();
-
-        await _expensesPage.LoadAsync(new TransactionQuery(Page: 1, PageSize: 2, SortBy: "amount"));
-
-        var page = _expensesPage.Page!;
-
-        Assert.Equal(2, page.Items.Count);
-        Assert.Equal(3, page.TotalCount);
-        Assert.Equal(1, page.Page);
-
-        // Dearest first: the direction the query asked for.
-        Assert.Equal(96m, page.Items[0].Amount);
-    }
-
-    [Fact]
-    public async Task Asking_again_for_the_page_already_held_does_not_ask_the_server()
-    {
-        await ReadyAsync();
-        var readsBefore = ListingReads;
-
-        await _expensesPage.LoadAsync(_expensesPage.Query);
-
-        Assert.Equal(readsBefore, ListingReads);
-    }
-
-    [Fact]
-    public async Task Searching_narrows_the_page_and_totals_what_it_matched()
-    {
-        await ReadyAsync();
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Search = "din"
-        });
-
-        Assert.Equal("Dinner", Assert.Single(_expensesPage.Page!.Items).Name);
-        Assert.Equal(1, _expensesPage.MatchesSummary!.Count);
-        Assert.Equal(96m, _expensesPage.MatchesSummary.Total);
-
-        // The all-time figures are what they were: a search narrows the page, not the person.
-        Assert.Equal(3, _expensesPage.Summary!.Count);
-    }
-
-    [Fact]
-    public async Task Without_a_search_there_is_nothing_to_total_separately()
-    {
-        await ReadyAsync();
-
-        Assert.Null(_expensesPage.MatchesSummary);
-    }
-
-    /// <summary>
-    /// The tiles say what everything comes to, so they cannot be read off the page: three
-    /// expenses of 96, 24 and 40 total 160 whatever page size is in force.
-    /// </summary>
-    [Fact]
-    public async Task The_figures_beside_the_page_count_everything_rather_than_the_page()
-    {
-        await ReadyAsync();
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            PageSize = 1
-        });
-
-        Assert.Single(_expensesPage.Page!.Items);
-        Assert.Equal(3, _expensesPage.Summary!.Count);
-        Assert.Equal(160m, _expensesPage.Summary.Total);
-    }
-
-    [Fact]
-    public async Task A_write_re_reads_the_page_in_hand_and_the_figures_with_it()
-    {
-        await ReadyAsync();
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            PageSize = 2
-        });
-
-        var done = await _expensesPage.CreateAsync(new CreateTransactionRequest
-        {
-            GroupId = Trip,
-            Name = "Museum",
-            Amount = 30m
-        });
-
-        Assert.True(done);
-
-        // Still page one of two, and still the query that was asked for.
-        Assert.Equal(2, _expensesPage.Query.PageSize);
-        Assert.Equal(2, _expensesPage.Page!.Items.Count);
-        Assert.Equal(4, _expensesPage.Page.TotalCount);
-
-        Assert.Equal(4, _expensesPage.Summary!.Count);
-        Assert.Equal(190m, _expensesPage.Summary.Total);
-    }
-
-    [Fact]
-    public async Task The_month_figures_ask_for_this_month_and_no_more()
-    {
-        await ReadyAsync();
-
-        // The exact UTC instants the person's month resolves to, from the same clock the
-        // state was built with. Comparing calendar days would not do any more: the bounds
-        // are sent as UTC, so midnight where the person is falls on the previous UTC day
-        // for anyone east of Greenwich -- which is the whole point of sending them that way.
-        var clock = new LocalClock(Mock.Of<IJSRuntime>());
-        var month = new DateFilter(DateFilterPreset.ThisMonth).Bounds(clock.Offset, clock.Today);
-
-        _transactionsClient.Verify(c => c.GetTransactionsSummaryAsync(
-            // Null-safe: the all-time summary goes through the same method with no dates.
-            It.Is<DateTimeOffset?>(from => from == month.From),
-            It.Is<DateTimeOffset?>(to => to == month.To),
-            It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<string?>(),
-            It.IsAny<CancellationToken>()), Times.AtLeastOnce);
-    }
-
     /// <summary>
     /// The card on the group page shows the newest few, so that is what is fetched -- and
     /// the header's count comes from the total rather than from how many arrived.
@@ -644,7 +552,7 @@ public class PageStateRefreshTest
 
         for (var i = 0; i < 10; i++)
         {
-            _transactions.Add(Expense(Trip, "Weekend in Lisbon", $"Extra {i}", 5m));
+            _transactions.Add(Expense(Trip, "Weekend in Miami", $"Extra {i}", 5m));
         }
 
         await _changes.NotifyTransactionsChangedAsync();
@@ -656,133 +564,8 @@ public class PageStateRefreshTest
 
         _groupsClient.Verify(c => c.GetGroupTransactionsAsync(Trip,
             It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
-            It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<string?>(), TransactionQuery.DefaultSortBy, true,
+            It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), "dateTime", true,
             1, GroupsPageStateService.RecentPageSize, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
-    }
-
-    // ---- Narrowing to a span -----------------------------------------------------------------
-
-    /// <summary>
-    /// The span reaches the server as two instants rather than as the name of a preset:
-    /// only the client knows what "this month" means where the person is sitting.
-    /// </summary>
-    [Fact]
-    public async Task A_span_is_sent_as_the_two_instants_it_works_out_to()
-    {
-        await ReadyAsync();
-
-        var range = new DateFilter(DateFilterPreset.ThisMonth);
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Range = range
-        });
-
-        // Resolved against the same clock the state was built with: no JS behind it, so the
-        // runtime's own offset and day, which is what the state used too.
-        var clock = new LocalClock(Mock.Of<IJSRuntime>());
-        var bounds = range.Bounds(clock.Offset, clock.Today);
-
-        _transactionsClient.Verify(c => c.GetTransactionsAsync(
-            bounds.From, bounds.To, It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(),
-            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
-            It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task A_span_leaves_out_what_falls_outside_it()
-    {
-        await ReadyAsync();
-
-        // Everything seeded is from today, so last month holds none of it.
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Range = new DateFilter(DateFilterPreset.LastMonth)
-        });
-
-        Assert.Empty(_expensesPage.Page!.Items);
-        Assert.Equal(0, _expensesPage.Page.TotalCount);
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Range = new DateFilter(DateFilterPreset.ThisMonth)
-        });
-
-        Assert.Equal(3, _expensesPage.Page!.TotalCount);
-    }
-
-    /// <summary>
-    /// The figure beside a narrowed page has to describe the same narrowing, or it is
-    /// answering a question nobody asked.
-    /// </summary>
-    [Fact]
-    public async Task A_span_is_totalled_over_the_span_and_not_over_everything()
-    {
-        await ReadyAsync();
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Range = new DateFilter(DateFilterPreset.LastMonth)
-        });
-
-        Assert.Equal(0, _expensesPage.MatchesSummary!.Count);
-        Assert.Equal(0m, _expensesPage.MatchesSummary.Total);
-
-        // The all-time figures are untouched: narrowing the page does not narrow the person.
-        Assert.Equal(3, _expensesPage.Summary!.Count);
-        Assert.Equal(160m, _expensesPage.Summary.Total);
-    }
-
-    [Fact]
-    public async Task A_span_and_a_search_narrow_together()
-    {
-        await ReadyAsync();
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Search = "din",
-            Range = new DateFilter(DateFilterPreset.ThisMonth)
-        });
-
-        Assert.Equal("Dinner", Assert.Single(_expensesPage.Page!.Items).Name);
-        Assert.Equal(1, _expensesPage.MatchesSummary!.Count);
-    }
-
-    [Fact]
-    public async Task Without_a_span_or_a_search_there_is_nothing_to_total_separately()
-    {
-        await ReadyAsync();
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Range = DateFilter.AllTime
-        });
-
-        Assert.Null(_expensesPage.MatchesSummary);
-    }
-
-    /// <summary>
-    /// Two spans chosen the same way are the same value, so asking for the one already on
-    /// screen is answered from what is held rather than by a second request.
-    /// </summary>
-    [Fact]
-    public async Task Asking_again_for_the_span_already_shown_does_not_ask_the_server()
-    {
-        await ReadyAsync();
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Range = new DateFilter(DateFilterPreset.ThisMonth)
-        });
-
-        var readsBefore = ListingReads;
-
-        await _expensesPage.LoadAsync(TransactionQuery.Default with
-        {
-            Range = new DateFilter(DateFilterPreset.ThisMonth)
-        });
-
-        Assert.Equal(readsBefore, ListingReads);
     }
 
     // ---- Archiving --------------------------------------------------------------------------
@@ -819,7 +602,7 @@ public class PageStateRefreshTest
         Assert.False(_groupsPage.SelectedGroup!.IsArchive);
         // The message names the group. "Group unarchived." told somebody who had just
         // pressed a button the one thing they already knew.
-        _snackbar.Verify(sb => sb.Add("Weekend in Lisbon is back in your list.", Severity.Success,
+        _snackbar.Verify(sb => sb.Add("Weekend in Miami is back in your list.", Severity.Success,
             It.IsAny<Action<SnackbarOptions>?>(), It.IsAny<string?>()), Times.Once);
     }
 
@@ -854,19 +637,15 @@ public class PageStateRefreshTest
     public async Task A_failed_refresh_is_reported_as_a_load_failure_not_a_failed_write()
     {
         await ReadyAsync();
-        var dinner = _expensesPage.Page!.Items.Single(t => t.Name == "Dinner");
-        _transactionsClient
-            .Setup(c => c.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
-                It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
-                It.IsAny<CancellationToken>()))
+        _groupsClient
+            .Setup(c => c.GetGroupUserBalanceAsync(It.IsAny<Guid>(), It.IsAny<DateOnly?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new ApiException("down", 503, "", new Dictionary<string, IEnumerable<string>>(), null));
 
-        var done = await _expensesPage.UpdateAsync(dinner, AmountPatch(120m));
+        var done = await _transactionCommands.UpdateAsync(Named("Dinner").Id, AmountPatch(120m), "Dinner");
 
         Assert.True(done);
-        Assert.Equal(120m, _transactions.Single(t => t.Name == "Dinner").Amount);
-        _snackbar.Verify(s => s.Add(It.Is<string>(m => m.StartsWith("Could not load your expenses.")),
+        Assert.Equal(120m, Named("Dinner").Amount);
+        _snackbar.Verify(s => s.Add(It.Is<string>(m => m.StartsWith("Could not load this group.")),
             Severity.Error, It.IsAny<Action<SnackbarOptions>?>(), It.IsAny<string?>()), Times.Once);
         _snackbar.Verify(s => s.Add(It.Is<string>(m => m.StartsWith("Could not update")),
             It.IsAny<Severity>(), It.IsAny<Action<SnackbarOptions>?>(), It.IsAny<string?>()), Times.Never);

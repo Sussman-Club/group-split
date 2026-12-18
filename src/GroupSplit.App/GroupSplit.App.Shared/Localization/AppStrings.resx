@@ -879,14 +879,14 @@
   <data name="Get the Android app" xml:space="preserve">
     <value>Get the Android app</value>
   </data>
-  <data name="Weekend in Lisbon" xml:space="preserve">
-    <value>Weekend in Lisbon</value>
+  <data name="Weekend in Miami" xml:space="preserve">
+    <value>Weekend in Miami</value>
   </data>
   <data name="from 2 people" xml:space="preserve">
     <value>from 2 people</value>
   </data>
-  <data name="Dinner at Cervejaria" xml:space="preserve">
-    <value>Dinner at Cervejaria</value>
+  <data name="Dinner in Little Havana" xml:space="preserve">
+    <value>Dinner in Little Havana</value>
   </data>
   <data name="Paid by Anabel" xml:space="preserve">
     <value>Paid by Anabel</value>
@@ -1628,6 +1628,9 @@
   </data>
   <data name="Allow the install" xml:space="preserve">
     <value>Allow the install</value>
+  </data>
+  <data name="Paid by someone else" xml:space="preserve">
+    <value>Paid by someone else</value>
   </data>
   <data name="Already linked to a bank transaction" xml:space="preserve">
     <value>Already linked to a bank transaction</value>
@@ -2703,8 +2706,8 @@
   <data name="Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places." xml:space="preserve">
     <value>Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places.</value>
   </data>
-  <data name="Receipt transcription is not switched on for this app yet." xml:space="preserve">
-    <value>Receipt transcription is not switched on for this app yet.</value>
+  <data name="Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself." xml:space="preserve">
+    <value>Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself.</value>
   </data>
   <data name="Recent expenses" xml:space="preserve">
     <value>Recent expenses</value>
@@ -2946,11 +2949,11 @@
   <data name="Showing {0} of {1}. The totals are the whole bill." xml:space="preserve">
     <value>Showing {0} of {1}. The totals are the whole bill.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here to join." xml:space="preserve">
-    <value>Sign in, or create an account, and we will bring you straight back here to join.</value>
+  <data name="Sign in and we will bring you straight back here to join." xml:space="preserve">
+    <value>Sign in and we will bring you straight back here to join.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here." xml:space="preserve">
-    <value>Sign in, or create an account, and we will bring you straight back here.</value>
+  <data name="Sign in and we will bring you straight back here." xml:space="preserve">
+    <value>Sign in and we will bring you straight back here.</value>
   </data>
   <data name="Sign-in could not be completed. Please try again." xml:space="preserve">
     <value>Sign-in could not be completed. Please try again.</value>

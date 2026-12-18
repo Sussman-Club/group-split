@@ -10,4 +10,8 @@ public sealed class SeederPaths
     public required string BankConnections { get; init; }
     public required string Merchants { get; init; }
     public required string Guests { get; init; }
+    public required string Receipts { get; init; }
+
+    /// <summary>The folder the receipt photos named in the seed files are in.</summary>
+    public required string ReceiptPhotos { get; init; }
 }

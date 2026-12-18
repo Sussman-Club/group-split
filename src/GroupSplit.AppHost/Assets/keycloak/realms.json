@@ -9,14 +9,14 @@
   "loginTheme": "group-split",
   "accountTheme": "group-split",
   "emailTheme": "group-split",
-  "registrationAllowed": false,
+  "registrationAllowed": "${SELF_REGISTRATION_ENABLED}",
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": "${SMTP_ENABLED}",
   "rememberMe": false,
   "editUsernameAllowed": false,
-  "verifyEmail": false,
+  "verifyEmail": "${SELF_REGISTRATION_ENABLED}",
   "passwordPolicy": "length(8) and notUsername and notEmail and passwordHistory(3)",
   "bruteForceProtected": true,
   "permanentLockout": false,
@@ -194,9 +194,41 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["kc-admin-api"],
       "attributes": {
         "oauth2.device.authorization.grant.enabled": "false"
       }
+    },
+    {
+      "clientId": "groupsplit-mcp-exchange",
+      "name": "MCP token exchange",
+      "description": "The MCP server, exchanging a signed-in assistant's token for one the API accepts. Standard token exchange only.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${MCP_EXCHANGE_CLIENT_SECRET}",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -221,7 +253,7 @@
       "trustEmail": true,
       "storeToken": false,
       "linkOnly": false,
-      "firstBrokerLoginFlowAlias": "link only first broker login",
+      "firstBrokerLoginFlowAlias": "first broker login, sign-up ${SELF_REGISTRATION_ENABLED}",
       "config": {
         "clientId": "${GOOGLE_CLIENT_ID}",
         "clientSecret": "${GOOGLE_CLIENT_SECRET}",
@@ -236,8 +268,8 @@
   ],
   "authenticationFlows": [
     {
-      "alias": "link only first broker login",
-      "description": "Google signs in an existing account or links to one, never creates one. It matches only the address Google verified, an essential claim on the provider; no profile form runs first, since a form is where an address could be typed.",
+      "alias": "first broker login, sign-up false",
+      "description": "Google signs in an existing account or links to one on the address Google verified, never creates one; no profile form runs first. Linking on the address is safe only while sign-up is off, so nobody holds an account for an address they do not own.",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
@@ -251,6 +283,29 @@
         },
         {
           "authenticator": "idp-auto-link",
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "first broker login, sign-up true",
+      "description": "Google signs in an existing account, never creates one, and links to one only after its password is given. With sign-up on, anyone can register another person's address; linking on the address alone would hand that person's Google sign-in to them.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "idp-detect-existing-broker-user",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "idp-username-password-form",
           "requirement": "REQUIRED",
           "priority": 20,
           "autheticatorFlow": false,

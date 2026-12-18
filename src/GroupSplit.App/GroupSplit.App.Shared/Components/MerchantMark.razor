@@ -56,11 +56,23 @@ else if (UsableLogo is { } place)
         </span>
     </span>
 }
+else if (!string.IsNullOrWhiteSpace(CategoryName))
+{
+    @* No shop to show, so the category takes the tile: what the money was for, which the
+       payer's face did not say and which a phone drops from the row altogether. Initials
+       tinted off the name, because categories are whatever a group typed and no icon set
+       covers them. The payer keeps the corner, at the one size they have everywhere. *@
+    <span class="gs-mark">
+        <span class="gs-avatar mark tile @CategoryName.AvatarTone()" title="@CategoryName" aria-hidden="true">@CategoryName.CategoryInitials()</span>
+        <span class="gs-mark-who @PaidByUserName.AvatarTone()" title="@PaidByUserName" aria-hidden="true">
+            @PaidByUserName.Initials()
+        </span>
+    </span>
+}
 else
 {
-    @* Nothing imported this one, so there is no place to lead with and the payer keeps the
-       tile. Which is also the signal: a plain circle down this column means somebody typed
-       the expense in, a tile with a face on it means it came off a bank row. *@
+    @* Neither a shop nor a category, so there is nothing to say about the money and the
+       payer keeps the tile. *@
     <Avatar Name="@PaidByUserName" Class="mark" />
 }
 
@@ -72,6 +84,9 @@ else
     [Parameter] public string? MerchantName { get; set; }
 
     [Parameter] public string? MerchantLogoUrl { get; set; }
+
+    /// <summary>The expense's category, which leads the row when there is no logo.</summary>
+    [Parameter] public string? CategoryName { get; set; }
 
     /// <summary>
     /// Whitespace is no logo. The API sends null for a merchant without one and an empty

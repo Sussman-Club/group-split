@@ -170,6 +170,27 @@ public class InboxStateRefreshTest
         Assert.Empty(_state.Rows);
     }
 
+    /// <summary>
+    /// An expense saved anywhere re-read the bank links with the badge (#593). An expense
+    /// cannot change a link, so only the count is read again.
+    /// </summary>
+    [Fact]
+    public async Task An_expense_change_recounts_the_badge_without_re_reading_the_bank_links()
+    {
+        await _state.EnsureLoadedAsync(Ct);
+        _connectionsClient.Invocations.Clear();
+        _inboxClient.Invocations.Clear();
+
+        await _changes.NotifyTransactionsChangedAsync();
+
+        _inboxClient.Verify(client => client.GetInboxSummaryAsync(It.IsAny<bool?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _connectionsClient.Verify(client => client.GetBankConnectionsAsync(It.IsAny<CancellationToken>()), Times.Never);
+
+        await _changes.NotifyBankDataChangedAsync();
+
+        _connectionsClient.Verify(client => client.GetBankConnectionsAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task Ignoring_a_row_drops_the_badge_and_the_row_without_a_reload()
     {
@@ -394,7 +415,7 @@ public class InboxStateRefreshTest
             "FOOD_AND_DRINK_GROCERIES",
             null,
             "in store",
-            "Lisbon",
+            "Miami",
             null,
             null,
             false,

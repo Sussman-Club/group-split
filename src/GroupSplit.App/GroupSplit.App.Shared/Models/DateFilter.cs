@@ -31,7 +31,7 @@ public readonly record struct DayBounds(DateOnly? From, DateOnly? To);
 /// <remarks>
 /// The bounds are turned into instants only when a request is about to be made, and only
 /// against an offset and a "today" the caller supplies -- see <see cref="Bounds"/>. A day
-/// is a local idea: someone in Lisbon asking for March means March where they are, not
+/// is a local idea: someone in Miami asking for March means March where they are, not
 /// March UTC. This used to read <c>TimeZoneInfo.Local</c> and <c>DateTime.Today</c> itself,
 /// which under WebAssembly is not the browser's zone; the offset now comes from
 /// <c>LocalClock</c>, which asks the browser, and this type has no clock of its own.

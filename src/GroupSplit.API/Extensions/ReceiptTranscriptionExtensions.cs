@@ -13,6 +13,12 @@ public static class ReceiptTranscriptionExtensions
     /// <summary>The keyed chat client and OpenAI client the Azure OpenAI provider reads through.</summary>
     public const string ChatClientName = "receipt-transcription";
 
+    /// <summary>
+    /// The activity source and meter the transcription client reports on, which the service
+    /// defaults collect.
+    /// </summary>
+    public const string TelemetrySourceName = "GroupSplit.ReceiptTranscription";
+
     public static IServiceCollection AddReceiptTranscription(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<ReceiptTranscriptionOptions>()
@@ -56,7 +62,10 @@ public static class ReceiptTranscriptionExtensions
 
         builder.AddKeyedOpenAIClient(name: ChatClientName, configureOptions: options => UseOneAttempt(options, budget))
             .AddKeyedChatClient(ChatClientName)
-            .UseOpenTelemetry()
+            // Under the name the service defaults listen to. Left to its default, the client
+            // published its spans and token counts under a name nothing collected, so what
+            // each transcription used was recorded nowhere.
+            .UseOpenTelemetry(sourceName: TelemetrySourceName)
             .UseLogging();
 
         return builder;

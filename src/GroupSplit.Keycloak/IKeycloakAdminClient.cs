@@ -38,5 +38,11 @@ public interface IKeycloakAdminClient
     /// </summary>
     Task<bool> EnsureDefaultRoleAsync(string id, CancellationToken ct = default);
 
+    /// <summary>
+    /// Grants the named realm role to an account that does not already hold it, and says
+    /// whether it had to. The role has to exist; the realm worker creates the app's roles.
+    /// </summary>
+    Task<bool> EnsureRealmRoleGrantedAsync(string id, string role, CancellationToken ct = default);
+
     Task DeleteAsync(string id, CancellationToken ct = default);
 }

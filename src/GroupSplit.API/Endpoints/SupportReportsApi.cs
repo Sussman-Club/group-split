@@ -1,3 +1,4 @@
+using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Errors;
 using GroupSplit.Shared;
@@ -18,6 +19,7 @@ public static class SupportReportsApi
         group.MapGet("/", (ICurrentUser current, SupportTicketService tickets, CancellationToken ct) =>
             tickets.ListForReporterAsync(current.User.Id, ct)).WithName("ListSupportReports");
         group.MapPost("/", (CreateSupportReportRequest request, ICurrentUser current, SupportTicketService tickets, CancellationToken ct) =>
-            tickets.CreateAsync(request, current.User.Id, ct)).WithName("CreateSupportReport");
+            tickets.CreateAsync(request, current.User.Id, ct)).WithName("CreateSupportReport")
+            .RateLimitedAs(ApiRateLimitPolicies.SupportReports);
     }
 }

@@ -75,4 +75,4 @@ public record RecurringExpenseRequest
 /// The expense's own day as the person sees it, which the later ones fall on. Null for its day
 /// in UTC, which is the same day except near midnight.
 /// </param>
-public sealed record RepeatExpenseRequest(RepeatFrequency Frequency, DateOnly? From = null);
+public sealed record RepeatExpenseRequest(RepeatFrequency Frequency, DateOnly? From);

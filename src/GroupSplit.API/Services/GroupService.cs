@@ -469,8 +469,25 @@ public class GroupService(
         // only from a group the caller can still read, just like the ordinary roster.
         var mine = await GetGroupById(groupId, cancellationToken);
 
+        // Everybody the group's own rows name, worked out from the group's side. Asked the
+        // other way -- every user in the database, tested against each of these tables --
+        // the read grew with every account anywhere rather than with this group.
+        var named = context.Set<Transaction>()
+            .Where(transaction => transaction.GroupId == groupId)
+            .Select(transaction => transaction.UserId)
+            .Concat(context.Set<TransactionSplit>()
+                .Where(split => split.Transaction.GroupId == groupId)
+                .Select(split => split.UserId))
+            .Concat(context.Set<SplitRuleParticipant>()
+                .Where(participant => participant.SplitRuleVersion.SplitRule.Group.Id == groupId)
+                .Select(participant => participant.UserId))
+            .Concat(context.Set<SoleSplitRuleVersion>()
+                .Where(version => version.SplitRule.Group.Id == groupId)
+                .Select(version => version.UserId));
+
         return from user in context.Set<User>()
-               where mine.Any(candidate => candidate.Id == groupId) &&
+               where named.Contains(user.Id) &&
+                     mine.Any(candidate => candidate.Id == groupId) &&
                      !user.Groups.Any(candidate => candidate.Id == groupId) &&
                      // A current guest is a participant, not history -- and a removed one,
                      // filtered out of this, is history.
@@ -482,16 +499,7 @@ public class GroupService(
                      // guest filter off, which would turn it off for the whole query.
                      !context.Set<GroupMembershipEvent>().Any(change =>
                          change.GroupId == groupId && change.UserId == user.Id &&
-                         change.Kind == MembershipEventKind.GuestClaimed) &&
-                     (context.Set<Transaction>().Any(transaction =>
-                          transaction.GroupId == groupId && transaction.UserId == user.Id) ||
-                      context.Set<TransactionSplit>().Any(split =>
-                          split.Transaction.GroupId == groupId && split.UserId == user.Id) ||
-                      context.Set<SplitRuleParticipant>().Any(participant =>
-                          participant.SplitRuleVersion.SplitRule.Group.Id == groupId &&
-                          participant.UserId == user.Id) ||
-                      context.Set<SoleSplitRuleVersion>().Any(version =>
-                          version.SplitRule.Group.Id == groupId && version.UserId == user.Id))
+                         change.Kind == MembershipEventKind.GuestClaimed)
                orderby user.FirstName, user.LastName, user.Email
                select user;
     }
@@ -502,7 +510,8 @@ public class GroupService(
             // Being a stand-in is not enough: one left behind by an invitation
             // that was claimed or withdrawn before guests existed is named by old
             // rule versions and nothing else, and was never removed from anything.
-            .Select(user => new UserInfo(user.Id, user.FirstName, user.LastName, user.Email,
+            // No email: somebody who left is no longer anybody's contact here (#607).
+            .Select(user => new UserInfo(user.Id, user.FirstName, user.LastName, null,
                 context.Set<GroupMembershipEvent>().Any(change =>
                     change.GroupId == groupId && change.UserId == user.Id &&
                     change.Kind == MembershipEventKind.GuestRemoved),
@@ -727,15 +736,11 @@ public class GroupService(
         //
         // Not the caller's personal group. Nobody else is in it, so there is nobody to owe
         // or be owed, and a balance from it could only ever be a row of noise.
-        return from @group in groups
-               where @group.Id != callerId
-               from user in context.Set<User>()
-               where user.Groups.Any(candidate => candidate.Id == @group.Id) ||
-                     context.Set<GroupGuest>().Any(guest =>
-                         guest.GroupId == @group.Id && guest.ParticipantUserId == user.Id)
+        return from row in ParticipantRows(groups.Where(@group => @group.Id != callerId))
+               join user in context.Set<User>() on row.UserId equals user.Id
                select new GroupMemberBalance(
-                   @group.Id,
-                   @group.Name,
+                   row.GroupId,
+                   row.GroupName,
                    user.Id,
                    // People.Display, written out longhand: this is built in SQL, so the
                    // fallback to the address has to be too.
@@ -743,14 +748,61 @@ public class GroupService(
                        ? user.Email ?? ""
                        : user.FirstName + (user.LastName != null ? " " + user.LastName : ""),
                    (from transaction in context.Set<Transaction>()
-                    where transaction.GroupId == @group.Id && transaction.UserId == user.Id &&
+                    where transaction.GroupId == row.GroupId && transaction.UserId == user.Id &&
                           (before == null || transaction is Transfer || transaction.DateTime < before)
                     select transaction.Amount).Sum(),
                    (from split in context.Set<TransactionSplit>()
-                    where split.Transaction.GroupId == @group.Id && split.UserId == user.Id &&
+                    where split.Transaction.GroupId == row.GroupId && split.UserId == user.Id &&
                           (before == null || split.Transaction is Transfer || split.Transaction.DateTime < before)
                     select split.Amount).Sum(),
-                   !user.Groups.Any(candidate => candidate.Id == @group.Id));
+                   row.IsGuest);
+    }
+
+    /// <summary>
+    /// Everybody who takes part in each of <paramref name="groups"/>: its current members,
+    /// then its current guests' stand-ins. A guest who is somehow also a member is listed
+    /// once, as a member, the way the old OR over the users listed them: a person twice in
+    /// this list would be counted twice in the group's balances.
+    /// </summary>
+    /// <remarks>
+    /// Read from the membership and guest rows, which are keyed by group, rather than by
+    /// asking every user whether they are in the group. That question is an OR of two
+    /// subqueries, and Postgres answers it by reading the whole user table once per group.
+    /// </remarks>
+    private IQueryable<ParticipantRow> ParticipantRows(IQueryable<Group> groups) =>
+        (from @group in groups
+         join membership in context.Set<GroupMembership>() on @group.Id equals membership.GroupId
+         select new ParticipantRow
+         {
+             GroupId = @group.Id,
+             GroupName = @group.Name,
+             UserId = membership.UserId,
+             IsGuest = false
+         })
+        .Concat(
+            from @group in groups
+            join guest in context.Set<GroupGuest>() on @group.Id equals guest.GroupId
+            where !context.Set<GroupMembership>().Any(membership =>
+                membership.GroupId == guest.GroupId && membership.UserId == guest.ParticipantUserId)
+            select new ParticipantRow
+            {
+                GroupId = @group.Id,
+                GroupName = @group.Name,
+                UserId = guest.ParticipantUserId,
+                IsGuest = true
+            });
+
+    /// <summary>
+    /// One row of <see cref="ParticipantRows"/>. A class rather than a positional record,
+    /// because the query goes on to read its members, and Npgsql cannot translate a member
+    /// read through a constructor call.
+    /// </summary>
+    private sealed class ParticipantRow
+    {
+        public Guid GroupId { get; init; }
+        public string GroupName { get; init; } = "";
+        public Guid UserId { get; init; }
+        public bool IsGuest { get; init; }
     }
 
     /// <summary>
@@ -769,11 +821,8 @@ public class GroupService(
         // a group whose balances did not sum to zero, with the missing side belonging to
         // nobody on the page.
         var groupBalance =
-                    from @group in groupQuery
-                    from user in context.Set<User>()
-                    where user.Groups.Any(candidate => candidate.Id == @group.Id) ||
-                          context.Set<GroupGuest>().Any(guest =>
-                              guest.GroupId == @group.Id && guest.ParticipantUserId == user.Id)
+                    from row in ParticipantRows(groupQuery)
+                    join user in context.Set<User>() on row.UserId equals user.Id
                     select new GroupNetBalance
                     {
                         UserId = user.Id,
@@ -785,16 +834,16 @@ public class GroupService(
                             ? user.Email ?? ""
                             : user.FirstName + (user.LastName != null ? " " + user.LastName : ""),
                         AmountPaid = (from transaction in context.Set<Transaction>()
-                                      where transaction.GroupId == @group.Id && transaction.User == user &&
+                                      where transaction.GroupId == row.GroupId && transaction.UserId == user.Id &&
                                             (before == null || transaction is Transfer ||
                                              transaction.DateTime < before)
                                       select transaction.Amount).Sum(),
                         AmountOwed = (from split in context.Set<TransactionSplit>()
-                                      where split.Transaction.GroupId == @group.Id && split.User == user &&
+                                      where split.Transaction.GroupId == row.GroupId && split.UserId == user.Id &&
                                             (before == null || split.Transaction is Transfer ||
                                              split.Transaction.DateTime < before)
                                       select split.Amount).Sum(),
-                        IsGuest = !user.Groups.Any(candidate => candidate.Id == @group.Id)
+                        IsGuest = row.IsGuest
                     } into balance
                     select new GroupNetBalance
                     {

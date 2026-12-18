@@ -126,6 +126,12 @@ public interface IInboxStateService
     Task LoadRowsAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// The page showing the rows has closed. From here on a refresh reads only the counts
+    /// the badge shows, until a page asks for the rows again (#593).
+    /// </summary>
+    void ReleaseRows();
+
+    /// <summary>
     /// Asks for the rows of one filter, span and number of pages, in one read -- what a URL
     /// asks for when the page opens on it.
     /// </summary>
@@ -235,8 +241,9 @@ public sealed class InboxStateService : IInboxStateService, IDisposable
         _changes.BankDataChanged += RefreshAsync;
 
         // An expense deleted elsewhere frees the row it was filed from, so the inbox can
-        // disagree with the ledger without this.
-        _changes.TransactionsChanged += RefreshAsync;
+        // disagree with the ledger without this. An expense never changes a bank link, so
+        // the connections are not read again for it (#593).
+        _changes.TransactionsChanged += RefreshAfterExpenseAsync;
     }
 
     public IReadOnlyList<BankTransactionResponse> Rows { get; private set; } = [];
@@ -350,6 +357,9 @@ public sealed class InboxStateService : IInboxStateService, IDisposable
     }
 
     /// <inheritdoc />
+    public void ReleaseRows() => _rowsWanted = false;
+
+    /// <inheritdoc />
     public Task LoadRowsAsync(InboxStatus status, DateFilter range, int pages, CancellationToken ct = default, string? search = null)
     {
         Filter = status;
@@ -458,7 +468,11 @@ public sealed class InboxStateService : IInboxStateService, IDisposable
 
     private Task RefreshAsync() => RefreshAsync(CancellationToken.None);
 
-    public async Task RefreshAsync(CancellationToken ct = default)
+    private Task RefreshAfterExpenseAsync() => RefreshAsync(readConnections: false, CancellationToken.None);
+
+    public Task RefreshAsync(CancellationToken ct = default) => RefreshAsync(readConnections: true, ct);
+
+    private async Task RefreshAsync(bool readConnections, CancellationToken ct)
     {
         _pendingLoads++;
         Announce();
@@ -497,7 +511,7 @@ public sealed class InboxStateService : IInboxStateService, IDisposable
                 var pages = _pages;
 
                 var summary = await _inbox.GetInboxSummaryAsync(_duplicatesWanted ? true : null, ct);
-                var connections = await _connections.GetBankConnectionsAsync(ct);
+                var connections = readConnections || Connections is null ? await _connections.GetBankConnectionsAsync(ct) : Connections;
 
                 (IReadOnlyList<BankTransactionResponse> Rows, int TotalCount)? shown = null;
 
@@ -652,6 +666,6 @@ public sealed class InboxStateService : IInboxStateService, IDisposable
     public void Dispose()
     {
         _changes.BankDataChanged -= RefreshAsync;
-        _changes.TransactionsChanged -= RefreshAsync;
+        _changes.TransactionsChanged -= RefreshAfterExpenseAsync;
     }
 }

@@ -204,7 +204,7 @@ public class RecurringExpenseTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
             Splits = [new SplitInput { UserId = Me.Id, Amount = 10 }, new SplitInput { UserId = friend.Id, Amount = 30 }]
         }, Ct);
 
-        var repeating = await Recurring.Repeat(expense.Id, new RepeatExpenseRequest(RepeatFrequency.Monthly), Ct);
+        var repeating = await Recurring.Repeat(expense.Id, new RepeatExpenseRequest(RepeatFrequency.Monthly, null), Ct);
 
         Assert.Equal(new DateOnly(2026, 10, 3), repeating.NextOn);
         Assert.Equal(30m, repeating.Details.Splits!.Single(split => split.UserId == friend.Id).Amount);
@@ -227,7 +227,7 @@ public class RecurringExpenseTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
             DateTime = At(2026, 9, 3)
         }, Ct);
 
-        var repeating = await Recurring.Repeat(expense.Id, new RepeatExpenseRequest(RepeatFrequency.Monthly), Ct);
+        var repeating = await Recurring.Repeat(expense.Id, new RepeatExpenseRequest(RepeatFrequency.Monthly, null), Ct);
 
         Assert.Null(repeating.Details.Splits);
         Assert.Null(repeating.Details.SplitRuleId);

@@ -49,6 +49,8 @@ public static class DomainServiceExtensions
                 .Add<SendPushNotification>(SendPushNotification.Name));
             services.TryAddSingleton<IPushSender, FirebasePushSender>();
             services.AddScoped<PushNotificationQueue>();
+            services.AddOptions<PaidOperationOptions>();
+            services.AddSingleton<PaidOperationGate>();
             services.AddBackgroundJobs();
             services.AddScoped<ILoginDeletion, LoginDeletion>();
             services.AddJobs()

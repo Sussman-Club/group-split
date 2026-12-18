@@ -23,4 +23,10 @@ public class UserSeedDto
     public string? Password { get; set; }
 
     public IReadOnlyCollection<Guid> GroupIds { get; set; } = [];
+
+    /// <summary>
+    /// Realm roles the Keycloak account holds besides the default one, such as
+    /// <c>groupsplit-staff</c> for the account that opens the staff console locally.
+    /// </summary>
+    public IReadOnlyCollection<string> RealmRoles { get; set; } = [];
 }

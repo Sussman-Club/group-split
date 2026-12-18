@@ -51,6 +51,20 @@ require_when SMTP_ENABLED SMTP_HOST SMTP_FROM SMTP_USER SMTP_PASSWORD \
 require_when GOOGLE_SIGN_IN_ENABLED GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
   || echo "::notice::GOOGLE_SIGN_IN_ENABLED is not true. The login page offers no Google button."
 
+# Sign-up sends a verification mail, and somebody locked out of an address a stranger
+# registered gets back in through the password reset mail (#358).
+case "$(value SELF_REGISTRATION_ENABLED)" in
+  ""|false) echo "::notice::SELF_REGISTRATION_ENABLED is not true. Nobody can create an account on the sign-in page." ;;
+  true)
+    if [ "$(value SMTP_ENABLED)" != "true" ]; then
+      echo "SELF_REGISTRATION_ENABLED is true but SMTP_ENABLED is not. Sign-up needs mail for the verification and the password reset." >&2
+      missing=1
+    fi ;;
+  *)
+    echo "SELF_REGISTRATION_ENABLED must be true or false, in lower case." >&2
+    missing=1 ;;
+esac
+
 require_when PUSH_ENABLED PUSH_PROJECT_ID FIREBASE_SERVICE_ACCOUNT_BASE64 \
   || echo "::notice::PUSH_ENABLED is not true. Push notification sending is off."
 

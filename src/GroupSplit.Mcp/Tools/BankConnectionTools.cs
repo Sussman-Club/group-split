@@ -30,7 +30,7 @@ public sealed class BankConnectionTools
         return "queued";
     }
 
-    [McpServerTool(Name = "list_linked_banks", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your linked banks and accounts.")]
+    [McpServerTool(Name = "list_linked_banks", ReadOnly = true), Description("List your linked banks and accounts.")]
     public static Task<BankConnectionsResponse> ListLinkedBanks(BankConnectionsClient client, CancellationToken ct = default) =>
         client.GetBankConnectionsAsync(ct);
 }

@@ -1254,7 +1254,7 @@ public class CreateTransactionDialogTest : ComponentTest
 
         var name = provider.FindComponents<MudTextField<string>>()
             .Single(field => field.Instance.Label == "What was it?");
-        await provider.InvokeAsync(() => name.Instance.ValueChanged.InvokeAsync("Dinner in Lisbon"));
+        await provider.InvokeAsync(() => name.Instance.ValueChanged.InvokeAsync("Dinner in Miami"));
 
         await provider.FindAll("button").First(button => button.TextContent.Trim() == "Add expense")
             .ClickAsync(new MouseEventArgs());

@@ -879,14 +879,14 @@
   <data name="Get the Android app" xml:space="preserve">
     <value>Obter a aplicação Android</value>
   </data>
-  <data name="Weekend in Lisbon" xml:space="preserve">
-    <value>Fim de semana em Lisboa</value>
+  <data name="Weekend in Miami" xml:space="preserve">
+    <value>Fim de semana em Miami</value>
   </data>
   <data name="from 2 people" xml:space="preserve">
     <value>de 2 pessoas</value>
   </data>
-  <data name="Dinner at Cervejaria" xml:space="preserve">
-    <value>Jantar na Cervejaria</value>
+  <data name="Dinner in Little Havana" xml:space="preserve">
+    <value>Jantar em Little Havana</value>
   </data>
   <data name="Paid by Anabel" xml:space="preserve">
     <value>Pago por Anabel</value>
@@ -1628,6 +1628,9 @@
   </data>
   <data name="Allow the install" xml:space="preserve">
     <value>Permita a instalação</value>
+  </data>
+  <data name="Paid by someone else" xml:space="preserve">
+    <value>Pago por outra pessoa</value>
   </data>
   <data name="Already linked to a bank transaction" xml:space="preserve">
     <value>Já associado a um movimento bancário</value>
@@ -2703,8 +2706,8 @@
   <data name="Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places." xml:space="preserve">
     <value>O subtotal, imposto, gorjeta e total devem ser montantes não negativos com até duas casas decimais.</value>
   </data>
-  <data name="Receipt transcription is not switched on for this app yet." xml:space="preserve">
-    <value>A leitura automática de recibos ainda não está ativa.</value>
+  <data name="Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself." xml:space="preserve">
+    <value>A leitura automática de recibos não está disponível neste momento. Pode carregar o recibo e preenchê-lo à mão.</value>
   </data>
   <data name="Recent expenses" xml:space="preserve">
     <value>Despesas recentes</value>
@@ -2946,11 +2949,11 @@
   <data name="Showing {0} of {1}. The totals are the whole bill." xml:space="preserve">
     <value>A mostrar {0} de {1}. Os totais correspondem à conta inteira.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here to join." xml:space="preserve">
-    <value>Inicie sessão ou crie uma conta e voltará aqui para aderir.</value>
+  <data name="Sign in and we will bring you straight back here to join." xml:space="preserve">
+    <value>Inicie sessão e voltará aqui para aderir.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here." xml:space="preserve">
-    <value>Inicie sessão ou crie uma conta e voltará aqui.</value>
+  <data name="Sign in and we will bring you straight back here." xml:space="preserve">
+    <value>Inicie sessão e voltará aqui.</value>
   </data>
   <data name="Sign-in could not be completed. Please try again." xml:space="preserve">
     <value>Não foi possível concluir o início de sessão. Tente novamente.</value>

@@ -414,6 +414,7 @@ else if (NotFound)
         _initializing = true;
         var version = ++_initializationVersion;
         await GroupsService.IsReadyTask;
+        await GroupsService.CatchUpAsync();
         if (version != _initializationVersion) return;
 
         if (GroupsService.SelectedGroup?.Id != GroupId

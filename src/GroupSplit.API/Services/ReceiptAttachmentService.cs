@@ -8,6 +8,8 @@ using GroupSplit.Shared;
 using GroupSplit.Shared.Errors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+// AWSSDK.S3 4.1 adds a NotFoundException of its own; ours is the one meant here.
+using NotFoundException = GroupSplit.API.Errors.NotFoundException;
 
 namespace GroupSplit.API.Services;
 
@@ -47,7 +49,7 @@ public sealed class ReceiptAttachmentService(
     ILogger<ReceiptAttachmentService> logger,
     TimeProvider clock) : IReceiptAttachmentService
 {
-    private const long MaximumLength = 10 * 1024 * 1024;
+    internal const long MaximumLength = 10 * 1024 * 1024;
 
     public async Task<IReadOnlyList<ReceiptAttachmentResponse>> List(Guid expenseId, CancellationToken ct = default)
     {
@@ -192,10 +194,26 @@ public sealed class ReceiptAttachmentService(
         }
         using (response)
         {
-            await using var buffer = new MemoryStream();
-            await response.ResponseStream.CopyToAsync(buffer, ct);
-            return new(buffer.ToArray(), attachment.ContentType, attachment.FileName);
+            return new(await ReadAll(response, attachment, ct), attachment.ContentType, attachment.FileName);
         }
+    }
+
+    /// <summary>
+    /// The stored object's bytes, read once into a buffer sized from the length recorded at
+    /// upload. That buffer is handed over as it is when the object is exactly that long.
+    /// </summary>
+    /// <remarks>
+    /// A <see cref="MemoryStream"/> copied out with <c>ToArray</c> held every file twice. The
+    /// one with no starting size also grew by doubling, so it copied the file several more
+    /// times on the way.
+    /// </remarks>
+    private static async Task<byte[]> ReadAll(GetObjectResponse response, ReceiptAttachment attachment,
+        CancellationToken ct)
+    {
+        await using var buffer = new MemoryStream(checked((int)attachment.Length));
+        await response.ResponseStream.CopyToAsync(buffer, ct);
+
+        return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
     }
 
     private async Task FindDraft(Guid id, CancellationToken ct)
@@ -258,9 +276,8 @@ public sealed class ReceiptAttachmentService(
         await VisibleExpense(expenseId, ct);
         var attachment = await FindAttachment(expenseId, attachmentId, ct);
         using var response = await storage.GetObjectAsync(storageOptions.Value.BucketName, attachment.ObjectKey, ct);
-        await using var buffer = new MemoryStream(checked((int)attachment.Length));
-        await response.ResponseStream.CopyToAsync(buffer, ct);
-        return new ReceiptAttachmentDownload(buffer.ToArray(), attachment.ContentType, attachment.FileName);
+        return new ReceiptAttachmentDownload(await ReadAll(response, attachment, ct), attachment.ContentType,
+            attachment.FileName);
     }
 
     public async Task Delete(Guid expenseId, Guid attachmentId, CancellationToken ct = default)
@@ -288,8 +305,17 @@ public sealed class ReceiptAttachmentService(
             return [];
         }
 
+        // Only what the receipt's owner uploaded goes back to their inbox with it. A file
+        // another member added to the expense was theirs to share with the group, not the
+        // owner's to keep: following the receipt, it landed in a private inbox where the
+        // owner could read or delete it even after leaving the group (#456).
+        var owner = returnReceiptId is null
+            ? null
+            : await db.Set<Receipt>().Where(receipt => receipt.Id == returnReceiptId)
+                .Select(receipt => receipt.OwnerUserId).FirstOrDefaultAsync(ct);
         var returning = attachments
-            .Where(attachment => returnReceiptId is not null && attachment.ReceiptId == returnReceiptId)
+            .Where(attachment => returnReceiptId is not null && attachment.ReceiptId == returnReceiptId
+                                 && attachment.UploadedByUserId == owner)
             .ToList();
 
         foreach (var attachment in returning)
@@ -312,17 +338,39 @@ public sealed class ReceiptAttachmentService(
         new(attachment.Id, attachment.ExpenseId, null, attachment.ReceiptId, attachment.FileName,
             attachment.ContentType, attachment.Length, attachment.UploadedAt);
 
-    private static string Validate(IFormFile file)
+    /// <summary>
+    /// The receipt file's type, or a refusal when it is too big, badly named, or not what
+    /// its name says. Checked before anything is stored or sent to be transcribed.
+    /// </summary>
+    internal static string Validate(IFormFile file)
     {
         var contentType = ReceiptFileTypes.Resolve(file.FileName, file.ContentType);
         if (file.Length is <= 0 or > MaximumLength
             || file.FileName.Length > 256
-            || contentType is null)
+            || contentType is null
+            || !StartsAs(file, contentType))
         {
             throw new ValidationException(ErrorCodes.ReceiptAttachmentInvalid,
                 "Choose a JPG, PNG, WebP, or PDF file no larger than 10 MB.");
         }
         return contentType;
+    }
+
+    /// <remarks>
+    /// The extension and the declared type are only what the sender says. A program renamed
+    /// to <c>.pdf</c> passed both, and was kept in storage and sent to the model.
+    /// <para>
+    /// Read synchronously because the form is already buffered in full by the time a file
+    /// reaches an endpoint, so this reads memory or the server's own temporary file.
+    /// </para>
+    /// </remarks>
+    private static bool StartsAs(IFormFile file, string contentType)
+    {
+        using var stream = file.OpenReadStream();
+        Span<byte> head = stackalloc byte[ReceiptFileTypes.SignatureLength];
+        var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+
+        return ReceiptFileTypes.Matches(contentType, head[..read]);
     }
 
     private async Task<ReceiptAttachment> FindAttachment(Guid expenseId, Guid attachmentId, CancellationToken ct) =>

@@ -3,7 +3,9 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using GroupSplit.API.Extensions;
+using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking.Suggestions;
+using GroupSplit.API.Test.Base;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -230,14 +232,31 @@ public class DecisionClientTest
         return provider.GetRequiredService<IOptions<FilingSuggestionOptions>>().Value;
     }
 
-    private static DecisionClient Client(HttpMessageHandler handler, bool captureMessageContent = false) =>
+    /// <summary>
+    /// Over the day's service-wide cap, the decision model is not asked at all, and the
+    /// answer is the "no answer" every caller already reads as no suggestion (#461).
+    /// </summary>
+    [Fact]
+    public async Task A_capped_decision_is_not_asked_and_answers_nothing()
+    {
+        var gate = PaidOperationGates.Over(new() { [GroupSplit.Shared.PaidOperationNames.Decision] = 0 });
+        var handler = new Recording(Answered);
+
+        var answer = await Client(handler, gate: gate).ChooseAsync(new { row = "LIDL" }, "Pick one.",
+            new Dictionary<string, string> { ["a"] = "A", ["b"] = "B" }, TestContext.Current.CancellationToken);
+
+        Assert.Null(answer);
+        Assert.Null(handler.Uri);
+    }
+
+    private static DecisionClient Client(HttpMessageHandler handler, bool captureMessageContent = false, PaidOperationGate? gate = null) =>
         new(new HttpClient(handler), Microsoft.Extensions.Options.Options.Create(new FilingSuggestionOptions
         {
             Deployment = "Decision-1",
             Endpoint = new Uri("https://resource.openai.azure.com/"),
             Key = "test-key",
             CaptureMessageContent = captureMessageContent
-        }));
+        }), gate ?? PaidOperationGates.Over());
 
     /// <summary>
     /// The decision spans this test's own thread finishes. Tests run in parallel and the

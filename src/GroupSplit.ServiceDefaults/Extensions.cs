@@ -77,6 +77,9 @@ public static class Extensions
 
                     metrics.AddAspNetCoreInstrumentation()
                         .AddMeter("Npgsql")
+                        // Receipt transcription: tokens used and time taken per call, from
+                        // the chat client's OpenTelemetry wrapper.
+                        .AddMeter("GroupSplit.ReceiptTranscription")
                         .AddHttpClientInstrumentation()
                         .AddRuntimeInstrumentation()
                         .AddAWSInstrumentation();

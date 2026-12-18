@@ -80,7 +80,7 @@ public class TransactionSummaryTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
     public async Task A_filter_narrows_the_summary_the_same_way_it_narrows_the_listing()
     {
         var home = await GroupWithCategory("Home", "Groceries");
-        var trip = await GroupWithCategory("Lisbon", "Lodging");
+        var trip = await GroupWithCategory("Miami", "Lodging");
 
         await Expense(home, "Costco", 20m, DateTimeOffset.UtcNow);
         await Expense(trip, "Hotel", 300m, DateTimeOffset.UtcNow);
