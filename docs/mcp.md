@@ -295,6 +295,14 @@ neither paid nor had a share in that currency; spending may still show them.
 An unavailable time zone or an ambiguous or nonexistent month boundary is refused.
 Do not silently guess a group or time zone.
 
+For the month still in progress, `group_forecast` takes a group and a time-zone ID
+and answers in the group's currency: spending so far by category beside the same
+point of a usual month (the average of up to three earlier full months), a
+projected month-end total, the occurrences of running repeating expenses still due
+this month with how each would divide, and each person's balance now and once
+those are recorded. A group with no full month of expenses before this one gets no
+usual month or projection. Nothing is stored or recorded from a forecast.
+
 For a custom MCP client or plugin, connect to the authenticated `/mcp` endpoint
 as described above and let its tool discovery expose `household_summary` and the
 inbox tools. A starter prompt can instruct the assistant to identify the group,

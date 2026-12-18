@@ -6243,4 +6243,49 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>Could not copy it. Select the address and copy it by hand.</value>
   </data>
+  <data name="estimate" xml:space="preserve">
+    <value>estimate</value>
+  </data>
+  <data name="Spent so far" xml:space="preserve">
+    <value>Spent so far</value>
+  </data>
+  <data name="On track for" xml:space="preserve">
+    <value>On track for</value>
+  </data>
+  <data name="last month came to {0}" xml:space="preserve">
+    <value>last month came to {0}</value>
+  </data>
+  <data name="a usual month comes to {0}" xml:space="preserve">
+    <value>a usual month comes to {0}</value>
+  </data>
+  <data name="A projection appears once the group has a full month of expenses behind it." xml:space="preserve">
+    <value>A projection appears once the group has a full month of expenses behind it.</value>
+  </data>
+  <data name="Still due this month" xml:space="preserve">
+    <value>Still due this month</value>
+  </data>
+  <data name="from the bank" xml:space="preserve">
+    <value>from the bank</value>
+  </data>
+  <data name="about" xml:space="preserve">
+    <value>about</value>
+  </data>
+  <data name="Once they&#x27;re recorded" xml:space="preserve">
+    <value>Once they're recorded</value>
+  </data>
+  <data name="now {0}" xml:space="preserve">
+    <value>now {0}</value>
+  </data>
+  <data name="about usual for this point of the month" xml:space="preserve">
+    <value>about usual for this point of the month</value>
+  </data>
+  <data name="{0} more than usual by now" xml:space="preserve">
+    <value>{0} more than usual by now</value>
+  </data>
+  <data name="{0} less than usual by now" xml:space="preserve">
+    <value>{0} less than usual by now</value>
+  </data>
+  <data name="Paid by you" xml:space="preserve">
+    <value>Paid by you</value>
+  </data>
 </root>

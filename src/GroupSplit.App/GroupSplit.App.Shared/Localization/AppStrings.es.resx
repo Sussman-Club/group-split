@@ -6243,4 +6243,49 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>No se pudo copiar. Selecciona la dirección y cópiala a mano.</value>
   </data>
+  <data name="estimate" xml:space="preserve">
+    <value>estimación</value>
+  </data>
+  <data name="Spent so far" xml:space="preserve">
+    <value>Gastado hasta ahora</value>
+  </data>
+  <data name="On track for" xml:space="preserve">
+    <value>Va camino de</value>
+  </data>
+  <data name="last month came to {0}" xml:space="preserve">
+    <value>el mes pasado fueron {0}</value>
+  </data>
+  <data name="a usual month comes to {0}" xml:space="preserve">
+    <value>un mes normal suma {0}</value>
+  </data>
+  <data name="A projection appears once the group has a full month of expenses behind it." xml:space="preserve">
+    <value>La previsión aparece cuando el grupo tiene un mes completo de gastos detrás.</value>
+  </data>
+  <data name="Still due this month" xml:space="preserve">
+    <value>Pendiente este mes</value>
+  </data>
+  <data name="from the bank" xml:space="preserve">
+    <value>desde el banco</value>
+  </data>
+  <data name="about" xml:space="preserve">
+    <value>unos</value>
+  </data>
+  <data name="Once they&#x27;re recorded" xml:space="preserve">
+    <value>Cuando se registren</value>
+  </data>
+  <data name="now {0}" xml:space="preserve">
+    <value>ahora {0}</value>
+  </data>
+  <data name="about usual for this point of the month" xml:space="preserve">
+    <value>lo normal a estas alturas del mes</value>
+  </data>
+  <data name="{0} more than usual by now" xml:space="preserve">
+    <value>{0} más de lo normal a estas alturas</value>
+  </data>
+  <data name="{0} less than usual by now" xml:space="preserve">
+    <value>{0} menos de lo normal a estas alturas</value>
+  </data>
+  <data name="Paid by you" xml:space="preserve">
+    <value>Pagado por ti</value>
+  </data>
 </root>
