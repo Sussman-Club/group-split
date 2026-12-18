@@ -67,7 +67,7 @@ public sealed class DecisionClient(HttpClient http, IOptions<FilingSuggestionOpt
         IReadOnlyDictionary<string, string> choices,
         CancellationToken ct = default)
     {
-        // Stopped or over today's cap reads as no answer, which every caller already
+        // Over today's cap reads as no answer, which every caller already
         // treats as "no suggestion".
         if (!await paidOperations.TryTake(GroupSplit.Shared.PaidOperationNames.Decision, ct))
         {

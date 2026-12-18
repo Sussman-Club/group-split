@@ -132,7 +132,7 @@ routing, authentication, model binding, an unhandled exception.
 | `GROUP_JOIN_LINK_REVOKED` | The join link was withdrawn by the group before it expired. Kept apart from expiry because they are different things to have happened to the person holding the link. Removing a member puts out the group's live link, so a link they joined by answers this afterwards. | |
 | `GROUP_REJOIN_NEEDS_NEW_INVITATION` | Somebody who left the group, or was removed from it, used a join link or an invitation issued at or before their departure. Answered by the landing page's read as well as by joining or claiming, so the page can say it before the button. A link or invitation issued after they left works. | `leftAt`, `leftReason` (`Left`, `Removed` or `AccountDeleted`), `issuedAt`. |
 | `BANK_SYNC_UNAVAILABLE` | This deployment has no bank provider configured, so there is nothing to link through. `GET /bank-connections` says the same thing without failing, through `enabled`. | |
-| `RECEIPT_TRANSCRIPTION_UNAVAILABLE` | This deployment has no receipt transcription provider configured, staff have stopped transcription, or today's service-wide transcription cap is used up. Uploading and viewing receipt files still works. | |
+| `RECEIPT_TRANSCRIPTION_UNAVAILABLE` | This deployment has no receipt transcription provider configured, or today's service-wide transcription cap is used up. Uploading and viewing receipt files still works. | |
 | `BANK_TRANSACTION_ALREADY_FILED` | The imported row is already an expense. Filing it again would be a second expense for one payment. Deleting the expense undoes the filing: the row goes back to the inbox as waiting, with the receipt files attached to it there, and can be filed, linked or ignored again. A row the bank has withdrawn since it was filed goes with the expense instead. Also answered by uploading a receipt file to a row that is no longer waiting. | |
 | `BANK_CONNECTION_NEEDS_ATTENTION` | The bank needs the person before it will share anything -- a new sign-in, a locked account, a password it wants reset, an agreement waiting on its own site, no account shared -- so a sync would only be told so. Link in update mode is the way out, after whatever the bank asks for. | |
 | `RECEIPT_ALREADY_FILED` | The private receipt has already been filed; it cannot be edited, deleted, or filed elsewhere. | |
@@ -323,7 +323,6 @@ catch (Exception exception) when (ApiErrors.IsApiFailure(exception))
 | `INVALID_TICKET` | 400 | Ticket fields, filters, or internal note content are invalid. |
 | `TICKET_NOT_FOUND` | 404 | The ticket does not exist. |
 | `TICKET_CHANGED` | 409 | Another update has changed the ticket since it was loaded; refresh before saving. |
-| `PAID_OPERATION_NOT_FOUND` | 404 | Staff named a paid operation other than `receipt-transcription` or `decision`. |
 
 Staff authorization failures use the standard 401/403 responses before the domain service
 is invoked. Ticket status history and the ticket update are saved together. Internal notes

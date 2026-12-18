@@ -20,11 +20,6 @@ public record FileBankTransactionRequest
     public Guid? CategoryId { get; set; }
 
     /// <summary>
-    /// Who paid, when it was not the person filing. Only meaningful in a group.
-    /// </summary>
-    public Guid? PaidByUserId { get; set; }
-
-    /// <summary>
     /// A rule to divide by, whatever the category says, or null to let the category decide.
     /// See <see cref="CreateTransactionRequest.SplitRuleId"/>.
     /// </summary>

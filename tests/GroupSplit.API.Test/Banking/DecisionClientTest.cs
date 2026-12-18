@@ -233,14 +233,13 @@ public class DecisionClientTest
     }
 
     /// <summary>
-    /// Stopped by staff, the decision model is not asked at all, and the answer is the "no
-    /// answer" every caller already reads as no suggestion (#461).
+    /// Over the day's service-wide cap, the decision model is not asked at all, and the
+    /// answer is the "no answer" every caller already reads as no suggestion (#461).
     /// </summary>
     [Fact]
-    public async Task A_stopped_decision_is_not_asked_and_answers_nothing()
+    public async Task A_capped_decision_is_not_asked_and_answers_nothing()
     {
-        var gate = PaidOperationGates.Over();
-        await gate.Set(GroupSplit.Shared.PaidOperationNames.Decision, stopped: true, Guid.NewGuid(), TestContext.Current.CancellationToken);
+        var gate = PaidOperationGates.Over(new() { [GroupSplit.Shared.PaidOperationNames.Decision] = 0 });
         var handler = new Recording(Answered);
 
         var answer = await Client(handler, gate: gate).ChooseAsync(new { row = "LIDL" }, "Pick one.",

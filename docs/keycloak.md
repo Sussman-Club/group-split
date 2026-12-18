@@ -25,11 +25,25 @@ page. Using the configured base URL avoids trusting a caller-supplied return ori
 broadening the OIDC callback allowlist. The browser tab uses the Group Split mark: the login
 theme supplies `img/favicon.ico`, and the account theme uses its existing SVG logo.
 
-Nobody signs themselves up. `registrationAllowed` is `false`, so Keycloak serves no
+By default nobody signs themselves up. The `self-registration-enabled` parameter (default
+`false`) is the switch. Off, `registrationAllowed` is `false`, so Keycloak serves no
 registration page and its login page has no "no account?" link, even for somebody who kept the
 URL. An admin creates accounts in the admin console; locally the seeder creates the demo ones
 (see [getting-started.md](getting-started.md)). Google signs in an existing account and never
-creates one.
+creates one, whichever way the switch is set.
+
+Turning sign-up on changes three things together, because none of them is safe alone:
+
+- `registrationAllowed` becomes `true`, and the login page links to a registration form.
+- `verifyEmail` becomes `true`. An account nobody verified can be opened for anyone's address,
+  so a new account has to confirm its address before it can sign in. It needs mail, and
+  publishing fails when the switch is on and `smtp-enabled` is not. Existing accounts whose
+  address was never verified are asked to verify it at their next sign-in.
+- Google's first sign-in stops linking on the address alone. See
+  [Which account a first Google sign-in lands in](#which-account-a-first-google-sign-in-lands-in).
+
+The app's join and claim pages only say "sign in". The registration link, when there is one,
+is on Keycloak's page.
 
 What the API does with the token it is handed is under
 [Sign-ins and accounts](#sign-ins-and-accounts).
@@ -494,13 +508,29 @@ clients it deletes. MCP, which replaced the CLI, signs in through clients of its
 ### Which account a first Google sign-in lands in
 
 The `google` provider's `trustEmail`, its first broker login flow, and its essential-claim
-filter are reconciled, and so is that flow, which is brought into line before the provider is
-pointed at it. The flow is rebuilt whole if it differs at all. It runs two steps: find the
-account that holds the email Google sent, then link to it. Before them there is no profile
-form, because the email field on that form was what got looked up, and typing somebody else's
-address there linked your Google account to theirs. The filter makes Keycloak refuse any Google
-ID token whose `email_verified` is not `true`, so an address Google never checked cannot match
-an account either.
+filter are reconciled. The provider names one of two flows, picked by the sign-up switch:
+`first broker login, sign-up false` or `first broker login, sign-up true`. The worker keeps
+both in line on every run and only then points the provider at the one in use, so flipping
+the switch never points Google at a flow that is not ready. A flow is rebuilt whole if it
+differs at all.
+
+With sign-up off, the flow runs two steps: find the account that holds the email Google sent,
+then link to it. Before them there is no profile form, because the email field on that form
+was what got looked up, and typing somebody else's address there linked your Google account to
+theirs. The filter makes Keycloak refuse any Google ID token whose `email_verified` is not
+`true`, so an address Google never checked cannot match an account either.
+
+Linking on the address is safe only while nobody can create an account for an address they do
+not own. With sign-up on, somebody could register `victim@example.com` with a password of
+their own and wait for the victim's first Google sign-in to land in that account. So the
+sign-up flow finds the account the same way and then asks for its password. The victim does
+not know the squatter's password; they reset it by mail, which ends the squatter's. A
+confirmation mail would not stop this, because the victim would accept a mail asking to link
+"their" account.
+
+The worker changes the realm and the provider in the order that never pairs open sign-up with
+linking on the address: opening sign-up, it moves Google first; closing it, it closes sign-up
+first.
 
 A sign-in that arrives mid-rebuild meets a flow that is empty or short of its last step. It
 ends with no account chosen and fails; it cannot land in the wrong account.

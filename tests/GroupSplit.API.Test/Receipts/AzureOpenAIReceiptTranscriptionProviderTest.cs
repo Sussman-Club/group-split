@@ -361,28 +361,21 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
     }
 
     /// <summary>
-    /// Staff stopping transcription, or the day's service-wide cap running out, refuses the
-    /// next receipt before the model is asked (#461).
+    /// The day's service-wide cap running out refuses the next receipt before the model is
+    /// asked (#461).
     /// </summary>
     [Fact]
-    public async Task A_stopped_or_capped_transcription_is_refused_before_the_model_is_asked()
+    public async Task A_capped_transcription_is_refused_before_the_model_is_asked()
     {
-        var ct = TestContext.Current.CancellationToken;
-        var stoppedGate = PaidOperationGates.Over();
-        await stoppedGate.Set(PaidOperationNames.ReceiptTranscription, stopped: true, Guid.NewGuid(), ct);
-        var cappedGate = PaidOperationGates.Over(new() { [PaidOperationNames.ReceiptTranscription] = 0 });
+        var gate = PaidOperationGates.Over(new() { [PaidOperationNames.ReceiptTranscription] = 0 });
+        var client = new StubChatClient("""{"subtotal":10,"tax":0,"tip":0,"total":10,"items":[]}""");
+        var provider = new AzureOpenAIReceiptTranscriptionProvider(client, gate, NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
 
-        foreach (var gate in new[] { stoppedGate, cappedGate })
-        {
-            var client = new StubChatClient("""{"subtotal":10,"tax":0,"tip":0,"total":10,"items":[]}""");
-            var provider = new AzureOpenAIReceiptTranscriptionProvider(client, gate, NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+        var refusal = await Assert.ThrowsAsync<ConflictException>(() => provider.Transcribe(
+            new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]), TestContext.Current.CancellationToken));
 
-            var refusal = await Assert.ThrowsAsync<ConflictException>(() => provider.Transcribe(
-                new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]), ct));
-
-            Assert.Equal(ErrorCodes.ReceiptTranscriptionUnavailable, refusal.Code);
-            Assert.Equal(0, client.Calls);
-        }
+        Assert.Equal(ErrorCodes.ReceiptTranscriptionUnavailable, refusal.Code);
+        Assert.Equal(0, client.Calls);
     }
 
     [Fact]

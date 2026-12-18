@@ -1,8 +1,6 @@
-using GroupSplit.API.Errors;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
-using GroupSplit.Shared.Errors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -21,7 +19,7 @@ public sealed class PaidOperationOptions
 }
 
 /// <summary>
-/// The service-wide stop and daily cap in front of every paid model call (#461). The
+/// The service-wide daily cap in front of every paid model call (#461). The
 /// per-user rate limits bound one account; this bounds the bill when many accounts, each
 /// within its own limit, add up.
 /// </summary>
@@ -36,14 +34,14 @@ public sealed class PaidOperationOptions
 /// </remarks>
 public sealed class PaidOperationGate(IServiceScopeFactory scopes, IOptionsMonitor<PaidOperationOptions> options, TimeProvider clock)
 {
-    /// <summary>Counts one call, or answers false when the operation is stopped or today's cap is used up.</summary>
+    /// <summary>Counts one call, or answers false when today's cap is used up.</summary>
     public async Task<bool> TryTake(string operation, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var limit = Limit(operation);
-        if (limit <= 0 || await db.Set<PaidOperationStop>().AnyAsync(stop => stop.Operation == operation, ct))
+        if (limit <= 0)
         {
             return false;
         }
@@ -85,31 +83,8 @@ public sealed class PaidOperationGate(IServiceScopeFactory scopes, IOptionsMonit
         var day = Today();
         var used = await db.Set<PaidUsage>().Where(usage => usage.Day == day)
             .ToDictionaryAsync(usage => usage.Operation, usage => usage.Count, ct);
-        var stopped = await db.Set<PaidOperationStop>().Select(stop => stop.Operation).ToListAsync(ct);
         return [.. PaidOperationNames.All.Select(operation => new PaidOperationResponse(operation,
-            stopped.Contains(operation), used.GetValueOrDefault(operation), Limit(operation)))];
-    }
-
-    /// <summary>Stops or resumes new calls to one operation. Calls already running finish.</summary>
-    public async Task Set(string operation, bool stopped, Guid staffId, CancellationToken ct)
-    {
-        if (!PaidOperationNames.All.Contains(operation))
-        {
-            throw new NotFoundException(ErrorCodes.PaidOperationNotFound, "There is no paid operation by that name.");
-        }
-
-        await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var stop = await db.Set<PaidOperationStop>().FindAsync([operation], ct);
-        if (stopped && stop is null)
-        {
-            db.Add(new PaidOperationStop { Operation = operation, StoppedAt = clock.GetUtcNow(), StoppedById = staffId });
-        }
-        else if (!stopped && stop is not null)
-        {
-            db.Remove(stop);
-        }
-        await db.SaveChangesAsync(ct);
+            used.GetValueOrDefault(operation), Limit(operation)))];
     }
 
     private int Limit(string operation) => options.CurrentValue.DailyLimits.GetValueOrDefault(operation);

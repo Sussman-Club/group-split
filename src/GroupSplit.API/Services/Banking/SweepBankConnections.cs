@@ -15,7 +15,8 @@ namespace GroupSplit.API.Services.Banking;
 /// has something to schedule: a daily trigger dispatches this, and this dispatches the rest.
 /// <para>
 /// It dispatches rather than syncing in place, one job per connection, so a slow bank holds
-/// up nobody else's and each connection's failure is its own.
+/// up nobody else's and each connection's failure is its own. The syncs it queues wait
+/// behind any other job.
 /// </para>
 /// </remarks>
 public sealed record SweepBankConnections : IJob;
@@ -34,7 +35,7 @@ internal sealed class SweepBankConnectionsHandler(
 
         foreach (var id in ids)
         {
-            await jobs.DispatchAsync(new SyncBankConnection(id), cancellationToken);
+            await jobs.DispatchAsync(new SyncBankConnection(id, Swept: true), cancellationToken);
         }
 
         logger.LogInformation("Bank sweep queued {Count} connections.", ids.Count);

@@ -44,12 +44,6 @@ public partial class AppDbContext
             e.HasKey(a => new { a.Day, a.Operation });
             e.Property(a => a.Operation).HasMaxLength(32);
         });
-        model.Entity<PaidOperationStop>(e =>
-        {
-            e.HasKey(a => a.Operation);
-            e.Property(a => a.Operation).HasMaxLength(32);
-            e.HasOne<User>().WithMany().HasForeignKey(a => a.StoppedById).OnDelete(DeleteBehavior.SetNull);
-        });
     }
 
     private List<Merchant> ChangedMerchantNames()

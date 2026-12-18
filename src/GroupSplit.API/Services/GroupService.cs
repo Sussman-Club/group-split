@@ -510,7 +510,8 @@ public class GroupService(
             // Being a stand-in is not enough: one left behind by an invitation
             // that was claimed or withdrawn before guests existed is named by old
             // rule versions and nothing else, and was never removed from anything.
-            .Select(user => new UserInfo(user.Id, user.FirstName, user.LastName, user.Email,
+            // No email: somebody who left is no longer anybody's contact here (#607).
+            .Select(user => new UserInfo(user.Id, user.FirstName, user.LastName, null,
                 context.Set<GroupMembershipEvent>().Any(change =>
                     change.GroupId == groupId && change.UserId == user.Id &&
                     change.Kind == MembershipEventKind.GuestRemoved),

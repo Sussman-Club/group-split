@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 {
     [DbContext(typeof(PostgreSqlAppDbContext))]
-    [Migration("20261217232612_PaidOperationCaps")]
+    [Migration("20261218021215_PaidOperationCaps")]
     partial class PaidOperationCaps
     {
         /// <inheritdoc />
@@ -333,8 +333,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DefaultSplitRuleId");
-
-                    b.HasIndex("Name");
 
                     b.ToTable("Group");
                 });
@@ -687,25 +685,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.ToTable("MerchantRedirect");
                 });
 
-            modelBuilder.Entity("GroupSplit.Data.Entities.PaidOperationStop", b =>
-                {
-                    b.Property<string>("Operation")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<DateTimeOffset>("StoppedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("StoppedById")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Operation");
-
-                    b.HasIndex("StoppedById");
-
-                    b.ToTable("PaidOperationStop");
-                });
-
             modelBuilder.Entity("GroupSplit.Data.Entities.PaidUsage", b =>
                 {
                     b.Property<DateOnly>("Day")
@@ -1001,8 +980,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("NormalizedName");
 
                     b.HasIndex("ReceiptId");
 
@@ -1608,13 +1585,15 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.HasIndex("MerchantId");
 
-                    b.HasIndex("Name");
-
                     b.HasIndex("SplitRuleVersionId");
 
-                    b.HasIndex("UserId");
-
                     b.HasIndex("GroupId", "DateTime");
+
+                    b.HasIndex("GroupId", "UserId");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("GroupId", "UserId"), new[] { "Amount", "DateTime", "Discriminator", "Id" });
+
+                    b.HasIndex("UserId", "DateTime");
 
                     b.ToTable("Transaction");
 
@@ -1642,6 +1621,8 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId"), new[] { "TransactionId", "Amount" });
 
                     b.HasIndex("TransactionId", "UserId")
                         .IsUnique();
@@ -2026,14 +2007,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .HasForeignKey("MerchantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("GroupSplit.Data.Entities.PaidOperationStop", b =>
-                {
-                    b.HasOne("GroupSplit.Data.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("StoppedById")
-                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.PendingBankLink", b =>

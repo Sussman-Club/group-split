@@ -38,7 +38,6 @@ public static class Problems
         [ErrorCodes.CategoryNotFound] = "Category not found",
         [ErrorCodes.SplitRuleNotFound] = "Split rule not found",
         [ErrorCodes.BankConnectionNotFound] = "Bank connection not found",
-        [ErrorCodes.PaidOperationNotFound] = "Paid operation not found",
         [ErrorCodes.BankTransactionNotFound] = "Imported transaction not found",
         [ErrorCodes.SettlementRequestNotFound] = "Settlement request not found",
 

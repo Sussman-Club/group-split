@@ -13,16 +13,3 @@ public sealed class PaidUsage
 
     public int Count { get; set; }
 }
-
-/// <summary>
-/// An operator's stop on one paid operation, set by staff without a deploy (#461). No row
-/// means the operation runs.
-/// </summary>
-public sealed class PaidOperationStop
-{
-    public required string Operation { get; init; }
-
-    public DateTimeOffset StoppedAt { get; set; }
-
-    public Guid? StoppedById { get; set; }
-}

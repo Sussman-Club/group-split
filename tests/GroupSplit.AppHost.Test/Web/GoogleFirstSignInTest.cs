@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aspire.Hosting.Testing;
 using GroupSplit.AppHost.Test.Base;
@@ -152,13 +153,63 @@ public class GoogleFirstSignInTest(AppHostFixture appHost) : WebPageTest(appHost
     }
 
     /// <summary>
-    /// Starts at the app's login page, clicks the external provider, signs in there,
-    /// and reports where it ended. No provider hint bypasses the hosted UI.
+    /// The pre-registration attack sign-up opens (#358): somebody registers another person's
+    /// address with a password of their own and waits. When the owner of the address signs in
+    /// with Google, the account must not be linked on the address alone, or the owner ends up
+    /// in an account whose password a stranger holds.
     /// </summary>
-    /// <param name="typeOnTheWayIn">
-    /// What to put in the email field if a profile form appears and lets it be edited.
-    /// </param>
-    private async Task<Outcome> SignInWithGoogleAsync(string username, string? typeOnTheWayIn = null)
+    [Fact(Timeout = 240_000)]
+    public async Task With_sign_up_on_an_account_holding_the_address_is_not_linked_without_its_password()
+    {
+        // Registered by whoever knows KeycloakAdmin.AccountPassword, which the owner does not.
+        var squatted = await CreateAccountAsync();
+        await CreateStandInPersonAsync(squatted.Email, emailVerified: true);
+        await UseTheSignUpFlowAsync();
+
+        await StartGoogleSignInAsync(squatted.Email);
+
+        await Expect(Page).ToHaveURLAsync(
+            new Regex($"/realms/{Realm}/"),
+            new PageAssertionsToHaveURLOptions { Timeout = OperationTimeoutMs });
+        await Expect(Page.Locator("#password")).ToBeVisibleAsync(Visible);
+        await Expect(NavLink("Groups")).ToHaveCountAsync(0);
+        Assert.Empty(await LinksAsync(squatted.Id));
+    }
+
+    [Fact(Timeout = 240_000)]
+    public async Task With_sign_up_on_the_owner_links_google_by_giving_the_password()
+    {
+        var account = await CreateAccountAsync();
+        await CreateStandInPersonAsync(account.Email, emailVerified: true);
+        await UseTheSignUpFlowAsync();
+
+        await StartGoogleSignInAsync(account.Email);
+        await Page.FillAsync("#password", KeycloakAdmin.AccountPassword, new PageFillOptions { Timeout = OperationTimeoutMs });
+        await Page.ClickAsync("#kc-login", new PageClickOptions { Timeout = OperationTimeoutMs });
+
+        await Expect(NavLink("Groups")).ToBeVisibleAsync(Visible);
+        Assert.Equal([_standIn], await LinksAsync(account.Id));
+    }
+
+    /// <summary>
+    /// Points the stand-in at the flow Google runs while sign-up is on. The fixture runs with
+    /// sign-up off, so this is the only way the flow is exercised; the realm worker keeps it
+    /// built either way, so it is there to point at.
+    /// </summary>
+    private async Task UseTheSignUpFlowAsync()
+    {
+        var path = $"admin/realms/{Realm}/identity-provider/instances/{_standIn}";
+        var provider = JsonNode.Parse((await Admin.GetAsync(path, Ct)).GetRawText())!.AsObject();
+        provider["firstBrokerLoginFlowAlias"] = "first broker login, sign-up true";
+
+        await Admin.SendAsync(HttpMethod.Put, path, provider, Ct);
+    }
+
+    /// <summary>
+    /// From the app's login page to the stand-in's sign-in, submitted. Where it lands is the
+    /// caller's to check.
+    /// </summary>
+    private async Task StartGoogleSignInAsync(string username)
     {
         await Page.GotoAsync(Url("login?returnUrl=/groups"), new PageGotoOptions { Timeout = OperationTimeoutMs });
         var provider = Page.Locator($"#social-{_standIn}");
@@ -175,6 +226,18 @@ public class GoogleFirstSignInTest(AppHostFixture appHost) : WebPageTest(appHost
         await Page.FillAsync("#username", username, new PageFillOptions { Timeout = OperationTimeoutMs });
         await Page.FillAsync("#password", StandInPassword, new PageFillOptions { Timeout = OperationTimeoutMs });
         await Page.ClickAsync("#kc-login", new PageClickOptions { Timeout = OperationTimeoutMs });
+    }
+
+    /// <summary>
+    /// Starts at the app's login page, clicks the external provider, signs in there,
+    /// and reports where it ended. No provider hint bypasses the hosted UI.
+    /// </summary>
+    /// <param name="typeOnTheWayIn">
+    /// What to put in the email field if a profile form appears and lets it be edited.
+    /// </param>
+    private async Task<Outcome> SignInWithGoogleAsync(string username, string? typeOnTheWayIn = null)
+    {
+        await StartGoogleSignInAsync(username);
 
         var signedIn = NavLink("Groups");
         var refused = Page.Locator("#kc-error-message");

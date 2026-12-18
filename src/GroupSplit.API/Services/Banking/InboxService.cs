@@ -212,7 +212,8 @@ public sealed class InboxService(
         {
             GroupId = request.GroupId,
             CategoryId = request.CategoryId,
-            PaidByUserId = request.PaidByUserId,
+            // The row's owner, always: a bank row is their card charge, so it is never
+            // somebody else's payment (#607).
             SplitRuleId = request.SplitRuleId,
             Splits = request.Splits,
             Name = Named(request.Name, row),
@@ -516,7 +517,7 @@ public sealed class InboxService(
 
     private static string Named(string? requested, BankTransaction row) =>
         string.IsNullOrWhiteSpace(requested)
-            ? Clip(string.IsNullOrWhiteSpace(row.MerchantName) ? row.Description : row.MerchantName, TransactionNames.MaxLength)
+            ? Clip(string.IsNullOrWhiteSpace(row.MerchantName) ? BankDescriptions.Readable(row.Description) : row.MerchantName, TransactionNames.MaxLength)
             : requested;
 
     private static string Clip(string value, int maxLength) =>

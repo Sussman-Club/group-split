@@ -21,7 +21,6 @@ public static class ErrorCodes
     public const string SupportTicketNotFound = "TICKET_NOT_FOUND";
     public const string SupportTicketChanged = "TICKET_CHANGED";
     public const string InvalidSupportReport = "INVALID_SUPPORT_REPORT";
-    public const string PaidOperationNotFound = "PAID_OPERATION_NOT_FOUND";
 
     // ---- Generic, chosen from the status code when nothing more specific applies --------
 

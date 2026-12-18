@@ -391,8 +391,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .WithMany()
                 .HasForeignKey(group => group.DefaultSplitRuleId)
                 .OnDelete(DeleteBehavior.NoAction);
-
-            entity.HasIndex(group => group.Name);
         });
 
         modelBuilder.Entity<SplitRule>(entity =>
@@ -644,7 +642,14 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(transaction => transaction.DateTime);
-            entity.HasIndex(transaction => transaction.Name);
+
+            // What each member paid in a group, and the group's expense ids the owed side
+            // joins splits to. The PostgreSQL context makes it covering (#336).
+            entity.HasIndex(transaction => new { transaction.GroupId, transaction.UserId });
+
+            // A person's own expenses in a date range: the /transactions listing and the
+            // duplicate check. It also backs the payer's foreign key.
+            entity.HasIndex(transaction => new { transaction.UserId, transaction.DateTime });
 
             // Every expense listing filters on the group and orders by the date, and EF
             // adds the discriminator to that predicate itself, so the three travel
@@ -906,7 +911,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(i => i.Name).HasMaxLength(128).IsRequired();
             entity.Property(i => i.NormalizedName).HasMaxLength(128).IsRequired();
             entity.Property(i => i.Description).HasMaxLength(1000);
-            entity.HasIndex(i => i.NormalizedName);
             entity.Property(i => i.UnitPrice).HasPrecision(18, 2);
             entity.Property(i => i.Quantity).HasPrecision(18, 3);
             entity.Property(i => i.TotalPrice).HasPrecision(18, 2);

@@ -77,8 +77,12 @@ public sealed class RealmSettingsReconcilerTests
         "MCP_EXCHANGE_CLIENT_SECRET" => ExchangeSecret,
         "MCP_RESOURCE" => McpResource,
         "SMTP_ENABLED" => "true",
+        "SELF_REGISTRATION_ENABLED" => "false",
         _ => null
     };
+
+    /// <summary>The worker's environment on a deployment that lets people sign up.</summary>
+    private static string? WithSignUp(string name) => name == "SELF_REGISTRATION_ENABLED" ? "true" : Environment(name);
 
     /// <summary>The worker's environment on a deployment that sends no mail.</summary>
     private static string? WithoutMail(string name) => name == "SMTP_ENABLED" ? "false" : Environment(name);
@@ -288,7 +292,12 @@ public sealed class RealmSettingsReconcilerTests
         Assert.Equal(writes, admin.Writes.Count);
     }
 
-    private const string BrokerFlow = "link only first broker login";
+    private const string BrokerFlow = "first broker login, sign-up false";
+
+    private const string PasswordFlow = "first broker login, sign-up true";
+
+    /// <summary>The flow a realm imported before #358 named, nested profile form and all.</summary>
+    private const string OldBrokerFlow = "link only first broker login";
 
     /// <summary>
     /// The realm every deployment so far was created with: a profile form in front of the link,
@@ -302,15 +311,16 @@ public sealed class RealmSettingsReconcilerTests
         realm["authenticationFlows"] = JsonNode.Parse(
             $$"""
             [
-              { "alias": "{{BrokerFlow}}", "topLevel": true, "authenticationExecutions": [
+              { "alias": "{{OldBrokerFlow}}", "topLevel": true, "authenticationExecutions": [
                 { "authenticator": "idp-review-profile", "requirement": "REQUIRED", "priority": 10 },
-                { "flowAlias": "{{BrokerFlow}} user creation or linking", "requirement": "REQUIRED", "priority": 20 } ] },
-              { "alias": "{{BrokerFlow}} user creation or linking", "topLevel": false, "authenticationExecutions": [
+                { "flowAlias": "{{OldBrokerFlow}} user creation or linking", "requirement": "REQUIRED", "priority": 20 } ] },
+              { "alias": "{{OldBrokerFlow}} user creation or linking", "topLevel": false, "authenticationExecutions": [
                 { "authenticator": "idp-detect-existing-broker-user", "requirement": "REQUIRED", "priority": 10 },
                 { "authenticator": "idp-auto-link", "requirement": "REQUIRED", "priority": 20 } ] }
             ]
             """);
 
+        Google(realm)["firstBrokerLoginFlowAlias"] = OldBrokerFlow;
         var config = Google(realm)["config"]!.AsObject();
         config.Remove("filteredByClaim");
         config.Remove("claimFilterName");
@@ -321,9 +331,80 @@ public sealed class RealmSettingsReconcilerTests
 
     private static JsonObject Google(JsonObject realm) => KeycloakRealmDefinition.IdentityProvider(realm, "google")!;
 
-    private static string[] Steps(StubRealmAdmin admin) =>
-        admin.Flows[BrokerFlow].Select(execution =>
+    private static string[] Steps(StubRealmAdmin admin, string flow = BrokerFlow) =>
+        admin.Flows[flow].Select(execution =>
             $"{execution["level"]} {execution["providerId"] ?? execution["displayName"]} {execution["requirement"]}").ToArray();
+
+    /// <summary>
+    /// Opening sign-up turns on mail verification and moves Google to the flow that asks for
+    /// the account's password before linking (#358).
+    /// </summary>
+    [Fact]
+    public async Task Opening_sign_up_verifies_mail_and_makes_google_ask_for_the_password()
+    {
+        var admin = new StubRealmAdmin(Imported());
+
+        await Reconcile(admin, WithSignUp);
+
+        Assert.True(admin.RealmData["registrationAllowed"]!.GetValue<bool>());
+        Assert.True(admin.RealmData["verifyEmail"]!.GetValue<bool>());
+        Assert.Equal(PasswordFlow, admin.IdentityProviders["google"]["firstBrokerLoginFlowAlias"]!.GetValue<string>());
+        Assert.Equal(
+            ["0 idp-detect-existing-broker-user REQUIRED", "0 idp-username-password-form REQUIRED"],
+            Steps(admin, PasswordFlow));
+    }
+
+    /// <summary>
+    /// Between the two writes, sign-up open with Google still linking on the address alone is
+    /// the pairing the switch exists to prevent. Opening, Google moves first; closing, sign-up
+    /// closes first.
+    /// </summary>
+    [Fact]
+    public async Task The_switch_never_leaves_sign_up_open_beside_a_link_on_the_address()
+    {
+        var admin = new StubRealmAdmin(Imported());
+
+        await Reconcile(admin, WithSignUp);
+        Assert.Equal([$"provider google -> {PasswordFlow}", "realm"], admin.Sequence);
+
+        admin.Sequence.Clear();
+        await Reconcile(admin);
+        Assert.Equal(["realm", $"provider google -> {BrokerFlow}"], admin.Sequence);
+        Assert.False(admin.RealmData["registrationAllowed"]!.GetValue<bool>());
+        Assert.False(admin.RealmData["verifyEmail"]!.GetValue<bool>());
+    }
+
+    /// <summary>
+    /// Both flows are kept in shape whichever is in use, so flipping the switch repoints the
+    /// provider at a flow that is already right.
+    /// </summary>
+    [Fact]
+    public async Task The_flow_not_in_use_is_kept_ready()
+    {
+        var current = Imported();
+        var admin = new StubRealmAdmin(current);
+        admin.Flows[PasswordFlow][1]["requirement"] = "DISABLED";
+
+        await Reconcile(admin);
+
+        Assert.Equal(
+            ["0 idp-detect-existing-broker-user REQUIRED", "0 idp-username-password-form REQUIRED"],
+            Steps(admin, PasswordFlow));
+        Assert.Equal(BrokerFlow, admin.IdentityProviders["google"]["firstBrokerLoginFlowAlias"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_worker_not_told_whether_sign_up_is_open_fails_before_anything_is_written()
+    {
+        var admin = new StubRealmAdmin(Imported(WithSignUp));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Reconcile(admin, name => name == "SELF_REGISTRATION_ENABLED" ? null : Environment(name)));
+
+        Assert.Contains("SELF_REGISTRATION_ENABLED", failure.Message);
+        Assert.Empty(admin.Writes);
+        Assert.Equal(0, admin.RealmUpdates);
+    }
 
     [Fact]
     public async Task The_profile_form_in_front_of_the_link_is_taken_out_of_an_existing_realm()
@@ -409,6 +490,11 @@ public sealed class RealmSettingsReconcilerTests
                 "add idp-auto-link",
                 "require idp-detect-existing-broker-user REQUIRED",
                 "require idp-auto-link REQUIRED",
+                $"create {PasswordFlow}",
+                "add idp-detect-existing-broker-user",
+                "add idp-username-password-form",
+                "require idp-detect-existing-broker-user REQUIRED",
+                "require idp-username-password-form REQUIRED",
                 "provider google"
             ],
             admin.Writes);
@@ -1029,6 +1115,7 @@ public sealed class RealmSettingsReconcilerTests
             IdentityProviders[alias] = copy;
             IdentityProviderUpdates++;
             Writes.Add($"provider {alias}");
+            Sequence.Add($"provider {alias} -> {copy["firstBrokerLoginFlowAlias"]}");
             return Task.CompletedTask;
         }
 
@@ -1096,6 +1183,9 @@ public sealed class RealmSettingsReconcilerTests
         public Dictionary<string, JsonObject> Clients { get; } = [];
 
         public int RealmUpdates { get; private set; }
+
+        /// <summary>Realm and provider writes, in the order they were made.</summary>
+        public List<string> Sequence { get; } = [];
         public int ClientUpdates { get; private set; }
 
         public Task SignInAsync(CancellationToken ct = default) => throw new NotSupportedException();
@@ -1114,6 +1204,7 @@ public sealed class RealmSettingsReconcilerTests
         {
             RealmData = (JsonObject)updated.DeepClone();
             RealmUpdates++;
+            Sequence.Add("realm");
             return Task.CompletedTask;
         }
 
