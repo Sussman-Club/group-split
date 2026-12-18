@@ -4,6 +4,7 @@ using GroupSplit.App.Shared.Services;
 using GroupSplit.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using MudBlazor;
 
 namespace GroupSplit.App.Web.Test.Components;
 
@@ -34,5 +35,17 @@ public sealed class HomePageTest : ComponentTest
         var page = Render<Home>();
 
         Assert.Equal("https://groupsplit.sussman.win/mcp", page.Find(".gs-landing-assistants code").TextContent);
+    }
+
+    [Fact]
+    public void The_copy_button_puts_the_assistant_address_on_the_clipboard()
+    {
+        JSInterop.Setup<bool>("gs.copy", "http://localhost/mcp").SetResult(true);
+
+        var page = Render<Home>();
+        page.Find(".gs-landing-address button").Click();
+
+        JSInterop.VerifyInvoke("gs.copy");
+        Snackbar.Verify(snackbar => snackbar.Add(It.IsAny<string>(), Severity.Success, It.IsAny<Action<SnackbarOptions>>(), It.IsAny<string>()), Times.Once);
     }
 }
