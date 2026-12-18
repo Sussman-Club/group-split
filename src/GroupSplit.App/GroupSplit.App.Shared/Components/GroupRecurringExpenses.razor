@@ -74,15 +74,6 @@
                     {
                         <span class="meta" data-testid="recurring-price-changed">@Loc["Price changed from {0} to {1}", was.ToMoney(item.Details.Currency ?? Group.Currency), item.Details.Amount.ToMoney(item.Details.Currency ?? Group.Currency)]</span>
                     }
-                    @if (item.Detected)
-                    {
-                        <div class="gs-inline" style="gap: 8px" data-testid="recurring-detected">
-                            <span class="gs-tag">@Loc["Set up from your history"]</span>
-                            <MudButton Variant="Variant.Text" Size="Size.Small"
-                                       aria-label="@(Loc["Undo {0}", item.Details.Name].Value)"
-                                       OnClick="@(() => UndoAsync(item))">@Loc["Undo"]</MudButton>
-                        </div>
-                    }
                     @if (item.NotSeen is { } missing)
                     {
                         <MudAlert Severity="Severity.Warning" Dense="true" data-testid="recurring-not-seen">
@@ -171,12 +162,6 @@
             _items?.RemoveAll(candidate => candidate.Id == item.Id);
             await InvokeAsync(StateHasChanged);
         }
-    }
-
-    private async Task UndoAsync(RecurringExpenseResponse item)
-    {
-        if (await Recurring.UndoAsync(item.Id))
-            _items?.RemoveAll(candidate => candidate.Id == item.Id);
     }
 
     private async Task KeepAsync(RecurringOccurrenceResponse occurrence)

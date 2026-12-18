@@ -6,7 +6,7 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 public sealed class BankTransactionTools
 {
-    [McpServerTool(Name = "get_bank_row", ReadOnly = true), Description("Get one of your imported bank rows.")]
+    [McpServerTool(Name = "get_bank_row", ReadOnly = true), Description("Get one of your imported bank rows. For a waiting row, repeats is set when it looks like the latest of a monthly series in a group (groupId, count including this row); offer to file it with repeat.")]
     public static Task<BankTransactionResponse> GetBankRow(InboxClient client, Guid bankRowId, CancellationToken ct = default) => client.GetBankTransactionAsync(bankRowId, ct);
 
     [McpServerTool(Name = "search_receipt_bank_rows", ReadOnly = true), Description("Search imported bank rows when matching a receipt, 100 per page.")]
@@ -20,7 +20,7 @@ public sealed class BankTransactionTools
         client.SuggestBankTransactionFilingsAsync(request, ct);
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "file_bank_row", ReadOnly = false, Destructive = false, Idempotent = false), Description("Create an expense from an imported bank row. A possible duplicate is refused unless the user explicitly confirms it is a separate payment and fileAnyway is set.")]
+    [McpServerTool(Name = "file_bank_row", ReadOnly = false, Destructive = false, Idempotent = false), Description("Create an expense from an imported bank row. A possible duplicate is refused unless the user explicitly confirms it is a separate payment and fileAnyway is set. Set repeat to also make it a repeating expense from the occurrence after the row's day.")]
     public static Task<TransactionResponse> FileBankRow(InboxClient client, Guid bankRowId, FileBankTransactionRequest request, CancellationToken ct = default) =>
         client.FileBankTransactionAsync(bankRowId, request, ct);
 

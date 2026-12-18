@@ -87,21 +87,6 @@ public class GroupRecurringExpensesTest : ComponentTest
     }
 
     [Fact]
-    public async Task One_the_app_set_up_says_so_and_undoing_it_stops_it()
-    {
-        Listing(ARent() with { Detected = true });
-
-        var (section, _) = await RenderAsync();
-        Assert.Contains("Set up from your history",
-            section.Find("[data-testid=recurring-detected]").TextContent, StringComparison.Ordinal);
-
-        await Action(section, "Undo Rent").ClickAsync(new MouseEventArgs());
-
-        section.WaitForAssertion(() => Assert.Empty(section.FindAll("[data-testid=recurring-expense]")));
-        _recurring.Verify(client => client.StopRecurringExpenseAsync(Rent, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
     public async Task One_matched_with_the_bank_says_so()
     {
         Listing(ARent() with

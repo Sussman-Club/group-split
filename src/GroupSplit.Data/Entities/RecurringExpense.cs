@@ -53,12 +53,6 @@ public class RecurringExpense : Entity
     public string? Problem { get; set; }
 
     /// <summary>
-    /// Set up by the app from the payer's history rather than by a person. Stopping it is how
-    /// that is undone, and a stopped one is kept, so the same series is not set up again.
-    /// </summary>
-    public bool Detected { get; set; }
-
-    /// <summary>
     /// The amounts it was set up from were not all the same -- a utility bill -- so a bank
     /// charge up to a quarter away from an occurrence's amount can still be that occurrence.
     /// </summary>

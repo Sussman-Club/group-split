@@ -1,5 +1,6 @@
 using GroupSplit.API.Errors;
 using GroupSplit.API.Services;
+using GroupSplit.API.Services.Banking;
 using GroupSplit.API.Services.Push;
 using GroupSplit.API.Services.RecurringExpenses;
 using GroupSplit.API.Test.Base;
@@ -225,6 +226,36 @@ public class RecurringChargeTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         await RunOn(2026, 12, 10);
         Assert.Equal(14.58m, (await Occurrences(group)).OrderBy(e => e.DateTime).Last().Amount);
+    }
+
+    [Fact]
+    public async Task A_price_change_in_the_first_month_is_told_from_the_charges_before_it()
+    {
+        var (group, _) = await GroupWithFriend();
+        var peacock = await AMerchant("Peacock");
+        await Bank(Me.Id);
+        await Device(Me.Id);
+        var inbox = GetService<IInboxService>();
+
+        _clock.SetUtcNow(At(2026, 9, 11));
+        var first = await Row(Me.Id, 12.34m, new DateOnly(2026, 9, 10), "Peacock", "a1", peacock);
+        await inbox.File(first.Id, new FileBankTransactionRequest { GroupId = group }, Ct);
+        _clock.SetUtcNow(At(2026, 10, 11));
+        var second = await Row(Me.Id, 12.34m, new DateOnly(2026, 10, 10), "Peacock", "s1", peacock);
+        await inbox.File(second.Id, new FileBankTransactionRequest
+        {
+            GroupId = group,
+            Repeat = new RepeatExpenseRequest(RepeatFrequency.Monthly, null)
+        }, Ct);
+
+        await RunOn(2026, 11, 10);
+        await Row(Me.Id, 14.58m, new DateOnly(2026, 11, 10), "Peacock", "o1", peacock);
+        await RunOn(2026, 11, 11);
+
+        var listed = Assert.Single(await Recurring.InGroup(group, Ct));
+        Assert.Equal(14.58m, listed.Details.Amount);
+        Assert.Equal(12.34m, listed.PreviousAmount);
+        Assert.Single(await Pushes(PushNotificationKind.RecurringPriceChanged));
     }
 
     [Fact]

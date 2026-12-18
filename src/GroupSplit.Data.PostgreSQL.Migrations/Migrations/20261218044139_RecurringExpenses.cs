@@ -39,7 +39,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     PausedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     StoppedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     Problem = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
-                    Detected = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                     AmountVaries = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                     PausedForNoCharge = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                     NameDrifts = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),

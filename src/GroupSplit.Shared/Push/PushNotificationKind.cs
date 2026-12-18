@@ -12,7 +12,6 @@ public enum PushNotificationKind
     StaffTicketCreated,
     StaffCustomerReplied,
     RecurringChargeNotSeen,
-    RecurringExpenseDetected,
     RecurringPriceChanged
 }
 
@@ -43,7 +42,6 @@ public static class PushNotificationKinds
         new(PushNotificationKind.StaffTicketCreated, PushNotificationCategory.StaffSupport, "A new support ticket is ready to review."),
         new(PushNotificationKind.StaffCustomerReplied, PushNotificationCategory.StaffSupport, "A customer replied to a support ticket."),
         new(PushNotificationKind.RecurringChargeNotSeen, PushNotificationCategory.Expenses, "A repeating expense in {0} has no matching charge in your bank."),
-        new(PushNotificationKind.RecurringExpenseDetected, PushNotificationCategory.Expenses, "A repeating expense was set up in {0} from your history."),
         // The whole sentence ("Peacock went from 12.34 to 14.58.") is composed at delivery,
         // from the repeating expense, and handed in where the group's name usually goes.
         new(PushNotificationKind.RecurringPriceChanged, PushNotificationCategory.Expenses, "{0}")

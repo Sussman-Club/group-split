@@ -1021,11 +1021,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("Detected")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
-
                     b.Property<Guid>("EnteredById")
                         .HasColumnType("uuid");
 

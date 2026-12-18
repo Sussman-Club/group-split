@@ -377,7 +377,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
             // The job's question: which are due, among those still running.
             entity.HasIndex(recurring => new { recurring.StoppedAt, recurring.PausedAt, recurring.NextOn });
-            entity.Property(recurring => recurring.Detected).IsRequired().HasDefaultValue(false);
             entity.Property(recurring => recurring.AmountVaries).IsRequired().HasDefaultValue(false);
             entity.Property(recurring => recurring.PausedForNoCharge).IsRequired().HasDefaultValue(false);
             entity.Property(recurring => recurring.NameDrifts).IsRequired().HasDefaultValue(false);

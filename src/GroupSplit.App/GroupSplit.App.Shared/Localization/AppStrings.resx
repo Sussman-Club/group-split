@@ -6108,15 +6108,6 @@
   <data name="Price changed from {0} to {1}" xml:space="preserve">
     <value>Price changed from {0} to {1}</value>
   </data>
-  <data name="Set up from your history" xml:space="preserve">
-    <value>Set up from your history</value>
-  </data>
-  <data name="Undo {0}" xml:space="preserve">
-    <value>Undo {0}</value>
-  </data>
-  <data name="Undo" xml:space="preserve">
-    <value>Undo</value>
-  </data>
   <data name="No charge in {0}&#x27;s bank matched the one on {1} ({2})." xml:space="preserve">
     <value>No charge in {0}&#x27;s bank matched the one on {1} ({2}).</value>
   </data>
@@ -6132,10 +6123,10 @@
   <data name="Delete the &#x27;{0}&#x27; expense of {1}? It keeps repeating." xml:space="preserve">
     <value>Delete the &#x27;{0}&#x27; expense of {1}? It keeps repeating.</value>
   </data>
-  <data name="Undone. It won&#x27;t be set up again." xml:space="preserve">
-    <value>Undone. It won&#x27;t be set up again.</value>
-  </data>
   <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
     <value>Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses.</value>
+  </data>
+  <data name="Looks like this repeats every month ({0} times so far)" xml:space="preserve">
+    <value>Looks like this repeats every month ({0} times so far)</value>
   </data>
 </root>

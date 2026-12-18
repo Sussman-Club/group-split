@@ -85,7 +85,8 @@ public static class InboxApi
                 var matches = status is InboxStatus.New or InboxStatus.Ignored ? (await inbox.Matches(id, ct)).ToResponses() : [];
                 return Results.Ok(row with
                 {
-                    PossibleDuplicates = matches
+                    PossibleDuplicates = matches,
+                    Repeats = status == InboxStatus.New ? await inbox.Repeats(id, ct) : null
                 });
             }
             return Results.NotFound();

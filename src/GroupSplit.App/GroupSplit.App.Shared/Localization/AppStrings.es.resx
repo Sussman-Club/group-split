@@ -6108,15 +6108,6 @@
   <data name="Price changed from {0} to {1}" xml:space="preserve">
     <value>El precio cambió de {0} a {1}</value>
   </data>
-  <data name="Set up from your history" xml:space="preserve">
-    <value>Creado a partir de tu historial</value>
-  </data>
-  <data name="Undo {0}" xml:space="preserve">
-    <value>Deshacer {0}</value>
-  </data>
-  <data name="Undo" xml:space="preserve">
-    <value>Deshacer</value>
-  </data>
   <data name="No charge in {0}&#x27;s bank matched the one on {1} ({2})." xml:space="preserve">
     <value>Ningún cargo en el banco de {0} coincidió con el del {1} ({2}).</value>
   </data>
@@ -6132,10 +6123,10 @@
   <data name="Delete the &#x27;{0}&#x27; expense of {1}? It keeps repeating." xml:space="preserve">
     <value>¿Eliminar el gasto &#x27;{0}&#x27; del {1}? Seguirá repitiéndose.</value>
   </data>
-  <data name="Undone. It won&#x27;t be set up again." xml:space="preserve">
-    <value>Deshecho. No se volverá a crear.</value>
-  </data>
   <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
     <value>No aparece en el banco: ningún cargo coincidió con este gasto recurrente en siete días. Mantenlo, elimínalo o pausa la repetición desde Gastos recurrentes del grupo.</value>
+  </data>
+  <data name="Looks like this repeats every month ({0} times so far)" xml:space="preserve">
+    <value>Parece que se repite cada mes ({0} veces hasta ahora)</value>
   </data>
 </root>

@@ -289,10 +289,16 @@ internal sealed class RecurringCharges(
 
     /// <summary>
     /// The bank charged something other than what the repeating expense says it costs, so
-    /// the occurrences still to come take the bank's amount. When the two occurrences before
-    /// this one cost exactly what it said -- a fixed price, not a bill that varies -- the
-    /// payer is told the price changed; a varying bill follows its charges quietly.
+    /// the occurrences still to come take the bank's amount. When the two expenses of the
+    /// series before this one cost exactly what it said -- a fixed price, not a bill that
+    /// varies -- the payer is told the price changed; a varying bill follows its charges
+    /// quietly.
     /// </summary>
+    /// <remarks>
+    /// The series is the payer's expenses in the group under its merchant or name, however
+    /// they were entered, as well as its own occurrences: one set up from the bank after
+    /// months of the same charge has a history before its first occurrence.
+    /// </remarks>
     private static async Task FollowThePrice(IServiceProvider services, Expense expense, decimal charged,
         CancellationToken ct)
     {
@@ -303,13 +309,27 @@ internal sealed class RecurringCharges(
             return;
         }
 
-        var before = await services.GetRequiredService<AppDbContext>().Set<Expense>()
-            .Where(other => other.RecurringExpenseId == recurring.Id && other.Id != expense.Id &&
-                            other.DateTime < expense.DateTime)
+        // Far enough back for two of them, whatever the frequency.
+        var since = expense.DateTime.AddDays(recurring.Frequency switch
+        {
+            RepeatFrequency.Weekly => -25,
+            RepeatFrequency.Monthly => -100,
+            _ => -800
+        });
+        var name = RecurringSeries.Normalized(template.Name);
+        var before = (await services.GetRequiredService<AppDbContext>().Set<Expense>().AsNoTracking()
+                .Where(other => other.GroupId == recurring.GroupId && other.UserId == expense.UserId &&
+                                other.Id != expense.Id && other.Amount > 0 &&
+                                other.DateTime >= since && other.DateTime < expense.DateTime)
+                .Select(other => new { other.RecurringExpenseId, other.MerchantId, other.Name, other.Amount, other.DateTime })
+                .ToListAsync(ct))
+            .Where(other => other.RecurringExpenseId == recurring.Id ||
+                            template.MerchantId is not null && other.MerchantId == template.MerchantId ||
+                            RecurringSeries.Normalized(other.Name) == name)
             .OrderByDescending(other => other.DateTime)
             .Select(other => other.Amount)
             .Take(2)
-            .ToListAsync(ct);
+            .ToList();
         var fixedPrice = before.Count == 2 && before.All(amount => amount == template.Amount);
 
         var was = template.Amount;

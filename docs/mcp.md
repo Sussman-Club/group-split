@@ -82,8 +82,9 @@ its amount. A tie, or a row two occurrences both want, is left to the inbox's
 suggestions. The link goes through the same code as `link_bank_row`, and the expense
 then takes the bank's date and amount: a split by rule, category or group is divided
 again, and typed shares are scaled in proportion. Later occurrences take the new amount
-too; when the two before it cost exactly the old amount, the payer gets a push saying
-the price changed and the listing shows `previousAmount`. An ordinary edit to an
+too; when the payer's two expenses of the series before it (same group, same merchant
+or name, however they were entered) cost exactly the old amount, the payer gets a push
+saying the price changed and the listing shows `previousAmount`. An ordinary edit to an
 expense's amount alone is still refused.
 
 An occurrence with no row linked seven days after its day, once the payer's bank has
@@ -94,18 +95,22 @@ synced since, is marked not seen and the payer gets a push. In
 repetition. A charge that posts later still links and clears it. Two not seen in a
 row pause the repeating expense with `pausedForNoCharge`; resuming clears it.
 
-`DetectRecurringExpenses` runs daily. It looks for at least three expenses in one group
-with the same payer and the same merchant (or, without one, the same name ignoring case
-and punctuation), each 25 to 38 days after the one before, the latest within 40 days,
-the last three within 25% of each other, typically costing at least 1.00. Bills whose
-name changes are caught by grouping what that finds no series in again by category,
-among expenses filed from bank rows only, with amounts within 1% of each other.
-Occurrences of repeating expenses are never evidence, and a series any repeating
-expense of the group covers, running or stopped, is skipped. A match becomes a monthly
-repeating expense built the way `repeat_expense` builds one from the latest expense,
-starting after today, with `detected` set, and the payer gets a push. Stopping it with
-`stop_recurring_expense` is the undo: the stopped one is kept, so the series is not
-set up again.
+Nothing is set up without the user asking, but a bank row that looks like the next
+charge of a monthly series says so. `get_bank_row` (`GET /inbox/{id}`) fills in
+`repeats` for a waiting row when, filed, it would be the latest of at least three
+expenses in one group with the same payer and the same merchant (or, without one, the
+same name ignoring case and punctuation), each 25 to 38 days after the one before, the
+latest within 40 days, the last three within 25% of each other, typically costing at
+least 1.00. Bills whose name changes are caught by category instead, among expenses
+filed from bank rows only, with amounts within 1% of each other. `repeats` names the
+group and how many times it has come, this row included. Occurrences of repeating
+expenses are never evidence. A running or paused repeating expense of the group
+covering the series means no hint; a stopped one only sets aside the expenses dated on
+or before the day it was stopped, so a new rent after a move is offered once it has
+come three times. The listing does not work this out for every row. Filing with
+`repeat` (`file_bank_row`, `POST /inbox/{id}/file`) records the expense and makes it
+repeat from the occurrence after the row's day, in one transaction. The app's filing
+dialog preselects Every month when the group picked is the series' group.
 
 ## Configuration
 
