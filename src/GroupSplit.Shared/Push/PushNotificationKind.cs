@@ -12,7 +12,8 @@ public enum PushNotificationKind
     StaffTicketCreated,
     StaffCustomerReplied,
     RecurringChargeNotSeen,
-    RecurringPriceChanged
+    RecurringPriceChanged,
+    RecurringFoundInBank
 }
 
 public enum PushNotificationCategory
@@ -44,7 +45,9 @@ public static class PushNotificationKinds
         new(PushNotificationKind.RecurringChargeNotSeen, PushNotificationCategory.Expenses, "A repeating expense in {0} has no matching charge in your bank."),
         // The whole sentence ("Peacock went from 12.34 to 14.58.") is composed at delivery,
         // from the repeating expense, and handed in where the group's name usually goes.
-        new(PushNotificationKind.RecurringPriceChanged, PushNotificationCategory.Expenses, "{0}")
+        new(PushNotificationKind.RecurringPriceChanged, PushNotificationCategory.Expenses, "{0}"),
+        // Likewise ("Netflix comes every month, so ..."), from the repeating expense found.
+        new(PushNotificationKind.RecurringFoundInBank, PushNotificationCategory.Expenses, "{0}")
     ]);
 
     public static IReadOnlyList<PushNotificationKind> Settings { get; } = Array.AsReadOnly(
@@ -111,6 +114,12 @@ public static class PushNotificationKinds
                 ? "/settlement-requests/" + requestToken : null;
         }
 
-        return groupId == Guid.Empty ? null : $"/groups/{groupId}";
+        if (groupId == Guid.Empty)
+        {
+            return null;
+        }
+
+        // Where it can be changed or stopped.
+        return kind == PushNotificationKind.RecurringFoundInBank ? $"/groups/{groupId}/repeating" : $"/groups/{groupId}";
     }
 }

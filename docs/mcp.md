@@ -105,7 +105,8 @@ filed from bank rows only, with amounts within 1% of each other. When the last t
 before the row (two, when there are only two) are in one category and divided alike,
 with the same people each taking the same share, the series becomes a repeating
 expense with `fromBank` set, built from the latest of them, and the row is filed as its
-first expense. Occurrences of repeating expenses are never evidence. A running or
+first expense. The payer gets one push saying so, which opens the group's repeating
+expenses. Occurrences of repeating expenses are never evidence. A running or
 paused repeating expense of the group covering the series means it is not found again;
 a stopped one only sets aside the expenses dated on or before the day it was stopped,
 so a new rent after a move is found once it has come three times.

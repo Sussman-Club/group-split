@@ -1,5 +1,6 @@
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking;
+using GroupSplit.API.Services.Push;
 using GroupSplit.API.Services.RecurringExpenses;
 using GroupSplit.API.Test.Base;
 using GroupSplit.Data;
@@ -183,6 +184,24 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         Assert.True(listed.FromBank);
         Assert.Equal(new DateOnly(2026, 12, 5), listed.NextOn);
         Assert.Equal(filed.RecurringExpenseId, listed.Id);
+    }
+
+    [Fact]
+    public async Task The_payer_is_told_once_that_it_is_now_filed_from_their_bank()
+    {
+        var group = await AGroup();
+        await Device(Me.Id);
+        await Device(_friend.Id);
+        await Expense(group, "Internet", 40, 9, 5);
+        await Expense(group, "Internet", 40, 10, 5);
+        await Row("Internet", 40, 11, 5, "nov");
+        await Sync();
+        await Row("Internet", 40, 12, 5, "dec");
+        await Sync();
+
+        var push = Assert.Single(await Pushes(PushNotificationKind.RecurringFoundInBank));
+        Assert.Equal(Me.Id, push.UserId);
+        Assert.Equal(Assert.Single(await Recurring.InGroup(group, Ct)).Id, push.SubjectId);
     }
 
     [Fact]
@@ -454,6 +473,29 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         Assert.NotNull(filed);
         Assert.NotNull((await Reload(row)).AutoFiledAt);
         return filed;
+    }
+
+    private async Task Device(Guid owner)
+    {
+        DbContext.Add(new PushDevice
+        {
+            UserId = owner,
+            Token = $"token-{owner:N}",
+            ExpensesEnabled = true,
+            UpdatedAt = _clock.GetUtcNow().AddYears(5)
+        });
+        await DbContext.SaveChangesAsync(Ct);
+    }
+
+    private async Task<List<SendPushNotification>> Pushes(PushNotificationKind kind)
+    {
+        await using var scope = ServiceProvider.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<BackgroundJob>().AsNoTracking()
+                .Where(job => job.Type == SendPushNotification.Name)
+                .ToListAsync(Ct))
+            .Select(job => System.Text.Json.JsonSerializer.Deserialize<SendPushNotification>(job.Payload)!)
+            .Where(job => job.Kind == kind)
+            .ToList();
     }
 
     private async Task<List<Expense>> FromSchedule(Guid group) =>

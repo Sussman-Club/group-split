@@ -296,6 +296,11 @@ internal sealed class RecurringCharges(
             {
                 var found = await services.GetRequiredService<IRecurringExpenseService>()
                     .FromBank(seen, row.AuthorizedDate ?? row.Date, ct);
+
+                // From now on the app files these unasked, so the payer is told once.
+                await services.GetRequiredService<PushNotificationQueue>()
+                    .ForGroup(PushNotificationKind.RecurringFoundInBank, seen.GroupId, Guid.Empty, ct, found.Id, [payerId]);
+                await context.SaveChangesAsync(ct);
                 logger.LogInformation("Bank row {Row} continues a series in group {Group}; repeating expense {Recurring} set up from the bank.",
                     row.Id, seen.GroupId, found.Id);
             }

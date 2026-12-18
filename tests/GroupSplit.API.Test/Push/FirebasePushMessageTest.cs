@@ -50,6 +50,7 @@ public sealed class FirebasePushMessageTest
     [InlineData(PushNotificationKind.StaffCustomerReplied, "A customer replied to a support ticket.")]
     [InlineData(PushNotificationKind.RecurringChargeNotSeen, "A repeating expense in Trip has no matching charge in your bank.")]
     [InlineData(PushNotificationKind.RecurringPriceChanged, "Trip")]
+    [InlineData(PushNotificationKind.RecurringFoundInBank, "Trip")]
     public void Categories_include_their_own_channel_and_routing_data(PushNotificationKind kind, string body)
     {
         var groupId = Guid.NewGuid();
@@ -58,6 +59,13 @@ public sealed class FirebasePushMessageTest
         Assert.Equal(body, message.Notification.Body);
         Assert.Equal(PushNotificationKinds.Channel(kind), message.Android.Notification.ChannelId);
         Assert.Equal(kind.ToString(), message.Data["notificationKind"]);
+    }
+
+    [Fact]
+    public void A_series_found_in_the_bank_opens_the_group_s_repeating_expenses()
+    {
+        var group = Guid.NewGuid();
+        Assert.Equal($"/groups/{group}/repeating", PushNotificationKinds.Route(PushNotificationKind.RecurringFoundInBank, group));
     }
 
     [Fact]
