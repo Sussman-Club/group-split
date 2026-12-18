@@ -38,7 +38,18 @@ public class PostgreSqlAppDbContext(DbContextOptions<PostgreSqlAppDbContext> opt
                     appValue => appValue.ToUniversalTime(),
                     dbValue => dbValue
                 );
+
+            // Balances sum these without reading the table: the amount, the date a cutoff
+            // compares, the discriminator EF adds for Set<Expense>(), and the id splits join on.
+            entity.HasIndex(transaction => new { transaction.GroupId, transaction.UserId })
+                .IncludeProperties("Amount", "DateTime", "Discriminator", "Id");
         });
+
+        // The owed side of a balance: every split this person is named in, with what the
+        // join and the sum need.
+        modelBuilder.Entity<TransactionSplit>()
+            .HasIndex(split => split.UserId)
+            .IncludeProperties(split => new { split.TransactionId, split.Amount });
 
         // At most one current version per rule. A partial index because that is the only
         // way to say "unique among the rows that matter" -- every superseded version of a
