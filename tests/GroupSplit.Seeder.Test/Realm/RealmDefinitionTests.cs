@@ -169,6 +169,20 @@ public sealed class RealmDefinitionTests
     }
 
     /// <summary>
+    /// Keycloak stores a flow's description in a 255-character column; a longer one stops
+    /// the server on first boot, while it imports the realm.
+    /// </summary>
+    [Fact]
+    public void Every_flow_description_fits_keycloaks_column()
+    {
+        foreach (var flow in KeycloakRealmDefinition.Load()["authenticationFlows"]!.AsArray())
+        {
+            var description = flow!["description"]?.GetValue<string>() ?? "";
+            Assert.True(description.Length <= 255, $"{flow["alias"]} has a {description.Length}-character description.");
+        }
+    }
+
+    /// <summary>
     /// A provider the worker does not reconcile keeps whatever the realm was first imported
     /// with, which is how the profile form outlived the file that removed it.
     /// </summary>
