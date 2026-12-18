@@ -141,6 +141,11 @@ public partial class MerchantService
             return;
         }
 
+        if (normalized != merchant.NormalizedName)
+        {
+            await KeepOldName(merchant.Id, merchant.Name, merchant.NormalizedName, ct);
+        }
+
         merchant.Version = Guid.NewGuid();
         StaffActivityService.Record(dbContext, actorId, "Merchants", id, "Merchant updated", clock.GetUtcNow(), changes.ToArray());
         merchant.Name = request.Name.Trim();
