@@ -78,6 +78,7 @@ public static class DomainServiceExtensions
             services.AddScoped<IJoinLinkService, JoinLinkService>();
             services.AddScoped<ITransactionService, TransactionService>();
             services.AddScoped<IRecurringExpenseService, RecurringExpenseService>();
+            services.AddScoped<IGroupForecastService, GroupForecastService>();
             services.AddScoped<IRecurringCharges, RecurringCharges>();
             services.AddScoped<IDueOccurrences, DueOccurrences>();
             services.AddScoped<IRecurringSeries, RecurringSeries>();
