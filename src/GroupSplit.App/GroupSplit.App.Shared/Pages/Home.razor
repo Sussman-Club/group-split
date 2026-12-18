@@ -13,9 +13,9 @@
 {
     <section class="gs-landing">
         <div>
-            <div class="gs-eyebrow" style="color: var(--gs-teal)">@Loc["Shared expenses, settled"]</div>
-            <h1>@Loc["Split the bill."]<br /><em>@Loc["Keep the friends."]</em></h1>
-            <p class="lead">@Loc["Track what your group spends, split it by the rules you choose, and see at a glance who owes whom. No spreadsheets, no awkward maths."]</p>
+            <div class="gs-eyebrow" style="color: var(--gs-teal)">@Loc["For couples and housemates"]</div>
+            <h1>@Loc["Share the bills."]<br /><em>@Loc["Keep your own money."]</em></h1>
+            <p class="lead">@Loc["Rent, groceries and utilities come round every month. GroupSplit records who paid each one, works out everyone's share and keeps the balance between you, without a joint account."]</p>
             <div class="gs-inline">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large" Class="gs-btn-pill gs-landing-cta"
                            EndIcon="@Icons.Material.Rounded.ArrowForward" Href="/login">@Loc["Sign in to get started"]</MudButton>
@@ -29,29 +29,28 @@
 
         <div class="gs-landing-art" aria-hidden="true">
             <div class="gs-card gs-card-pad" style="padding: 18px 20px">
-                <div class="gs-eyebrow">@Loc["Weekend in Miami"]</div>
+                <div class="gs-eyebrow">@Loc["Home, this month"]</div>
                 <div class="gs-inline" style="margin-top: 8px; justify-content: space-between">
                     <span class="gs-avatar-stack">
                         <Avatar Name="Daniel Rivero" Size="sm" Style="--i:0" />
                         <Avatar Name="Anabel Benítez" Size="sm" Style="--i:1" />
-                        <Avatar Name="Omar Sussman" Size="sm" Style="--i:2" />
                     </span>
-                    <span class="gs-money" style="font-size: 1.25rem">@((1284.50m).ToMoney("USD"))</span>
+                    <span class="gs-money" style="font-size: 1.25rem">@((1946.30m).ToMoney("USD"))</span>
                 </div>
             </div>
             <div class="gs-card gs-hero" style="padding: 18px 20px">
                 <div class="gs-eyebrow">@Loc["You are owed"]</div>
                 <div class="gs-hero-amount" style="font-size: 2.25rem; margin-top: 6px">@((214.20m).ToMoney("USD"))</div>
-                <div class="gs-hero-sub">@Loc["from 2 people"]</div>
+                <div class="gs-hero-sub">@Loc["from Daniel"]</div>
             </div>
             <div class="gs-card gs-card-pad" style="padding: 14px 20px">
                 <div class="gs-row" style="margin: 0; padding: 0; cursor: default">
-                    <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.Restaurant" /></span>
+                    <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.ShoppingCart" /></span>
                     <div>
-                        <div class="title"><span>@Loc["Dinner in Little Havana"]</span> <span class="gs-tag">@Loc["Food"]</span></div>
-                        <div class="meta">@Loc["Paid by Anabel"]</div>
+                        <div class="title"><span>@Loc["Weekly groceries"]</span> <span class="gs-tag">@Loc["Groceries"]</span></div>
+                        <div class="meta">@Loc["Paid by Anabel · your share {0}", (48.15m).ToMoney("USD")]</div>
                     </div>
-                    <div class="gs-money">@((96m).ToMoney("USD"))</div>
+                    <div class="gs-money">@((96.30m).ToMoney("USD"))</div>
                 </div>
             </div>
         </div>
@@ -59,20 +58,32 @@
 
     <section class="gs-features gs-scroll-reveal">
         <div class="gs-card gs-feature gs-card-hover">
-            <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.Groups" /></span>
-            <h3>@Loc["Groups that fit real life"]</h3>
-            <p>@Loc["Flatmates, trips, the five-a-side team. Members come and go, the history stays put."]</p>
+            <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.AccountBalanceWallet" /></span>
+            <h3>@Loc["Separate accounts, one household"]</h3>
+            <p>@Loc["Each of you pays from your own card. GroupSplit keeps track of who covered what, so nobody has to open a joint account to share the costs."]</p>
         </div>
         <div class="gs-card gs-feature gs-card-hover">
-            <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.Rule" /></span>
-            <h3>@Loc["Split by your rules"]</h3>
-            <p>@Loc["Equal, by percentage, or a category rule you define once and reuse on every expense."]</p>
+            <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.ReceiptLong" /></span>
+            <h3>@Loc["Receipts matched to the bank"]</h3>
+            <p>@Loc["Connect your bank and add a photo of the receipt. GroupSplit matches the two and splits the bill line by line, so the shared groceries and your own shampoo each go where they belong."]</p>
         </div>
         <div class="gs-card gs-feature gs-card-hover">
-            <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.Handshake" /></span>
-            <h3>@Loc["Settle in one tap"]</h3>
-            <p>@Loc["Balances net out automatically, so you pay the fewest people the smallest amounts."]</p>
+            <span class="gs-row-icon"><MudIcon Icon="@Icons.Material.Rounded.Person" /></span>
+            <h3>@Loc["Your share, not the household's"]</h3>
+            <p>@Loc["Next to every total, GroupSplit shows your part of it, so you see what the month cost you and not only what the house spent."]</p>
         </div>
+    </section>
+
+    <section class="gs-card gs-card-pad gs-landing-assistants gs-scroll-reveal">
+        <div>
+            <h2>@Loc["Ask ChatGPT or Claude"]</h2>
+            <p>@Loc["GroupSplit works as a connector for ChatGPT and Claude. Ask what the household spent on groceries this month, or who owes whom, and the answer comes from your own expenses."]</p>
+        </div>
+        <ol>
+            <li>@Loc["In ChatGPT or Claude, open the settings and add a custom connector."]</li>
+            <li>@Loc["Use this address:"] <code>@McpUrl</code></li>
+            <li>@Loc["Sign in with your GroupSplit account when it asks."]</li>
+        </ol>
     </section>
 }
 else if (_checkingStart)
@@ -86,6 +97,9 @@ else
 
 @code {
     [CascadingParameter] public UserInfo? UserInfo { get; set; }
+
+    /// <summary>Where an assistant connects: the MCP server, served on the web origin.</summary>
+    private string McpUrl => AppLinks.PublicUrl(Nav.BaseUri, "mcp");
     private bool _checkingStart;
     private Guid? _checkedUser;
     private int _checkVersion;

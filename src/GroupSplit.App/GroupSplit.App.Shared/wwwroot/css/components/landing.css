@@ -109,6 +109,45 @@
     font-size: 0.875rem;
 }
 
+/* How to reach GroupSplit from an assistant: what it is on one side, the three steps on the
+   other, stacked on a phone. */
+.gs-landing-assistants {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px 32px;
+    align-items: start;
+    margin-top: 14px;
+    padding: 24px;
+}
+
+.gs-landing-assistants h2 {
+    margin: 0 0 6px;
+    font-size: 1.25rem;
+}
+
+.gs-landing-assistants p {
+    margin: 0;
+    color: var(--gs-muted);
+    font-size: 0.875rem;
+}
+
+.gs-landing-assistants ol {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding-left: 1.25rem;
+    font-size: 0.875rem;
+}
+
+.gs-landing-assistants code {
+    overflow-wrap: anywhere;
+    padding: 1px 6px;
+    border-radius: var(--gs-radius-sm);
+    background: var(--gs-teal-soft);
+    color: var(--gs-ink);
+    font-size: 0.8125rem;
+}
+
 /* ---------------------------------------------------------- group cards ---- */
 
 .gs-group-grid {

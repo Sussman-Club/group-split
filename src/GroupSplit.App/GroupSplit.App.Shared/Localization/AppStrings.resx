@@ -861,12 +861,6 @@
   <data name="Not found - Group Split" xml:space="preserve">
     <value>Not found - Group Split</value>
   </data>
-  <data name="Shared expenses, settled" xml:space="preserve">
-    <value>Shared expenses, settled</value>
-  </data>
-  <data name="Split the bill." xml:space="preserve">
-    <value>Split the bill.</value>
-  </data>
   <data name="Keep the" xml:space="preserve">
     <value>Keep the</value>
   </data>
@@ -878,39 +872,6 @@
   </data>
   <data name="Get the Android app" xml:space="preserve">
     <value>Get the Android app</value>
-  </data>
-  <data name="Weekend in Miami" xml:space="preserve">
-    <value>Weekend in Miami</value>
-  </data>
-  <data name="from 2 people" xml:space="preserve">
-    <value>from 2 people</value>
-  </data>
-  <data name="Dinner in Little Havana" xml:space="preserve">
-    <value>Dinner in Little Havana</value>
-  </data>
-  <data name="Paid by Anabel" xml:space="preserve">
-    <value>Paid by Anabel</value>
-  </data>
-  <data name="Groups that fit real life" xml:space="preserve">
-    <value>Groups that fit real life</value>
-  </data>
-  <data name="Flatmates, trips, the five-a-side team. Members come and go, the history stays put." xml:space="preserve">
-    <value>Flatmates, trips, the five-a-side team. Members come and go, the history stays put.</value>
-  </data>
-  <data name="Split by your rules" xml:space="preserve">
-    <value>Split by your rules</value>
-  </data>
-  <data name="Equal, by percentage, or a category rule you define once and reuse on every expense." xml:space="preserve">
-    <value>Equal, by percentage, or a category rule you define once and reuse on every expense.</value>
-  </data>
-  <data name="Settle in one tap" xml:space="preserve">
-    <value>Settle in one tap</value>
-  </data>
-  <data name="Balances net out automatically, so you pay the fewest people the smallest amounts." xml:space="preserve">
-    <value>Balances net out automatically, so you pay the fewest people the smallest amounts.</value>
-  </data>
-  <data name="Track what your group spends, split it by the rules you choose, and see at a glance who owes whom. No spreadsheets, no awkward maths." xml:space="preserve">
-    <value>Track what your group spends, split it by the rules you choose, and see at a glance who owes whom. No spreadsheets, no awkward maths.</value>
   </data>
   <data name="Everyone you share costs with, and where each of you stands." xml:space="preserve">
     <value>Everyone you share costs with, and where each of you stands.</value>
@@ -4170,9 +4131,6 @@
   <data name="The bill comes to {0} and the expense says {1}. They have to match before it can be divided this way. The difference is {2}." xml:space="preserve">
     <value>The bill comes to {0} and the expense says {1}. They have to match before it can be divided this way. The difference is {2}.</value>
   </data>
-  <data name="Keep the friends." xml:space="preserve">
-    <value>Keep the friends.</value>
-  </data>
   <data name="in your pocket." xml:space="preserve">
     <value>in your pocket.</value>
   </data>
@@ -6146,5 +6104,65 @@
   </data>
   <data name="No charge came from {0}&#x27;s bank around {1}." xml:space="preserve">
     <value>No charge came from {0}&#x27;s bank around {1}.</value>
+  </data>
+  <data name="For couples and housemates" xml:space="preserve">
+    <value>For couples and housemates</value>
+  </data>
+  <data name="Share the bills." xml:space="preserve">
+    <value>Share the bills.</value>
+  </data>
+  <data name="Keep your own money." xml:space="preserve">
+    <value>Keep your own money.</value>
+  </data>
+  <data name="Rent, groceries and utilities come round every month. GroupSplit records who paid each one, works out everyone&#x27;s share and keeps the balance between you, without a joint account." xml:space="preserve">
+    <value>Rent, groceries and utilities come round every month. GroupSplit records who paid each one, works out everyone's share and keeps the balance between you, without a joint account.</value>
+  </data>
+  <data name="Home, this month" xml:space="preserve">
+    <value>Home, this month</value>
+  </data>
+  <data name="from Daniel" xml:space="preserve">
+    <value>from Daniel</value>
+  </data>
+  <data name="Weekly groceries" xml:space="preserve">
+    <value>Weekly groceries</value>
+  </data>
+  <data name="Groceries" xml:space="preserve">
+    <value>Groceries</value>
+  </data>
+  <data name="Paid by Anabel · your share {0}" xml:space="preserve">
+    <value>Paid by Anabel · your share {0}</value>
+  </data>
+  <data name="Separate accounts, one household" xml:space="preserve">
+    <value>Separate accounts, one household</value>
+  </data>
+  <data name="Each of you pays from your own card. GroupSplit keeps track of who covered what, so nobody has to open a joint account to share the costs." xml:space="preserve">
+    <value>Each of you pays from your own card. GroupSplit keeps track of who covered what, so nobody has to open a joint account to share the costs.</value>
+  </data>
+  <data name="Receipts matched to the bank" xml:space="preserve">
+    <value>Receipts matched to the bank</value>
+  </data>
+  <data name="Connect your bank and add a photo of the receipt. GroupSplit matches the two and splits the bill line by line, so the shared groceries and your own shampoo each go where they belong." xml:space="preserve">
+    <value>Connect your bank and add a photo of the receipt. GroupSplit matches the two and splits the bill line by line, so the shared groceries and your own shampoo each go where they belong.</value>
+  </data>
+  <data name="Your share, not the household&#x27;s" xml:space="preserve">
+    <value>Your share, not the household's</value>
+  </data>
+  <data name="Next to every total, GroupSplit shows your part of it, so you see what the month cost you and not only what the house spent." xml:space="preserve">
+    <value>Next to every total, GroupSplit shows your part of it, so you see what the month cost you and not only what the house spent.</value>
+  </data>
+  <data name="Ask ChatGPT or Claude" xml:space="preserve">
+    <value>Ask ChatGPT or Claude</value>
+  </data>
+  <data name="GroupSplit works as a connector for ChatGPT and Claude. Ask what the household spent on groceries this month, or who owes whom, and the answer comes from your own expenses." xml:space="preserve">
+    <value>GroupSplit works as a connector for ChatGPT and Claude. Ask what the household spent on groceries this month, or who owes whom, and the answer comes from your own expenses.</value>
+  </data>
+  <data name="In ChatGPT or Claude, open the settings and add a custom connector." xml:space="preserve">
+    <value>In ChatGPT or Claude, open the settings and add a custom connector.</value>
+  </data>
+  <data name="Use this address:" xml:space="preserve">
+    <value>Use this address:</value>
+  </data>
+  <data name="Sign in with your GroupSplit account when it asks." xml:space="preserve">
+    <value>Sign in with your GroupSplit account when it asks.</value>
   </data>
 </root>
