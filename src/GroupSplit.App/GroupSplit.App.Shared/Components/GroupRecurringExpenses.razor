@@ -3,6 +3,7 @@
 @using GroupSplit.App.Shared.Services.Errors
 @namespace GroupSplit.App.Shared.Components
 @inject IRecurringExpenseCommands Recurring
+@inject ITransactionCommands Transactions
 @inject IGroupsClient GroupsClient
 @inject ApiErrorPresenter Errors
 @inject IDialogService DialogService
@@ -37,9 +38,17 @@
                     <div class="gs-rule-head">
                         <span class="title">
                             <span>@item.Details.Name</span>
-                            @if (item.Paused)
+                            @if (item.PausedForNoCharge)
+                            {
+                                <span class="gs-tag clay" data-testid="recurring-paused-no-charge">@Loc["Paused: no charge seen for two months"]</span>
+                            }
+                            else if (item.Paused)
                             {
                                 <span class="gs-tag neutral">@Loc["Paused"]</span>
+                            }
+                            @if (item.LastOccurrence?.BankCheck == OccurrenceBankCheck.Confirmed)
+                            {
+                                <span class="gs-tag" data-testid="recurring-matched">@Loc["Matched with the bank"]</span>
                             }
                         </span>
                         <span class="gs-inline" style="gap: 2px">
@@ -60,6 +69,33 @@
                     @if (!item.Paused)
                     {
                         <span class="meta">@Loc["Next on {0}", item.NextOn.ToString("d MMM yyyy")]</span>
+                    }
+                    @if (item.PreviousAmount is { } was)
+                    {
+                        <span class="meta" data-testid="recurring-price-changed">@Loc["Price changed from {0} to {1}", was.ToMoney(item.Details.Currency ?? Group.Currency), item.Details.Amount.ToMoney(item.Details.Currency ?? Group.Currency)]</span>
+                    }
+                    @if (item.Detected)
+                    {
+                        <div class="gs-inline" style="gap: 8px" data-testid="recurring-detected">
+                            <span class="gs-tag">@Loc["Set up from your history"]</span>
+                            <MudButton Variant="Variant.Text" Size="Size.Small"
+                                       aria-label="@(Loc["Undo {0}", item.Details.Name].Value)"
+                                       OnClick="@(() => UndoAsync(item))">@Loc["Undo"]</MudButton>
+                        </div>
+                    }
+                    @if (item.NotSeen is { } missing)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" data-testid="recurring-not-seen">
+                            <div>@Loc["No charge in {0}'s bank matched the one on {1} ({2}).", item.PaidByUserName, missing.On.ToString("d MMM yyyy"), missing.Amount.ToMoney(item.Details.Currency ?? Group.Currency)]</div>
+                            <div class="gs-inline" style="gap: 4px">
+                                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => KeepAsync(missing))">@Loc["Keep it"]</MudButton>
+                                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => DeleteOccurrenceAsync(item, missing))">@Loc["Delete the expense"]</MudButton>
+                                @if (!item.Paused)
+                                {
+                                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => SetPausedAsync(item, true))">@Loc["Pause it"]</MudButton>
+                                }
+                            </div>
+                        </MudAlert>
                     }
                     @if (item.Problem is { } problem)
                     {
@@ -133,6 +169,43 @@
         if (await dialog.ConfirmedAsync() && await Recurring.StopAsync(item.Id))
         {
             _items?.RemoveAll(candidate => candidate.Id == item.Id);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task UndoAsync(RecurringExpenseResponse item)
+    {
+        if (await Recurring.UndoAsync(item.Id))
+            _items?.RemoveAll(candidate => candidate.Id == item.Id);
+    }
+
+    private async Task KeepAsync(RecurringOccurrenceResponse occurrence)
+    {
+        if (await Recurring.KeepAsync(occurrence.ExpenseId) is { } kept)
+            Replace(kept);
+    }
+
+    private async Task DeleteOccurrenceAsync(RecurringExpenseResponse item, RecurringOccurrenceResponse occurrence)
+    {
+        var dialog = await DialogService.ShowAsync<ConfirmationDialog>(Loc["Delete the expense"].Value,
+            new DialogParameters<ConfirmationDialog>
+            {
+                { x => x.ContentText, Loc["Delete the '{0}' expense of {1}? It keeps repeating.", item.Details.Name, occurrence.On.ToString("d MMM yyyy")].Value },
+                { x => x.ButtonText, Loc["Delete"].Value },
+                { x => x.Color, Color.Error }
+            });
+
+        _ = DeleteWhenConfirmedAsync(dialog, item, occurrence);
+    }
+
+    private async Task DeleteWhenConfirmedAsync(IDialogReference dialog, RecurringExpenseResponse item,
+        RecurringOccurrenceResponse occurrence)
+    {
+        if (await dialog.ConfirmedAsync() &&
+            await Transactions.DeleteAsync(occurrence.ExpenseId, item.Details.Name) &&
+            await Recurring.ForGroupAsync(Group.Id) is { } reloaded)
+        {
+            _items = [.. reloaded];
             await InvokeAsync(StateHasChanged);
         }
     }

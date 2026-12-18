@@ -71,6 +71,42 @@ for example by changing the payer. If the person it is entered by has left, savi
 it as somebody still in the group fixes it. Changes apply to occurrences still to
 come. Days that pass while one is paused are not created.
 
+When the payer has a bank linked, the bank wins. After every sync, and every hour,
+an occurrence is linked to a waiting row of the payer's bank without asking when the
+row is within seven days of the occurrence's day either way, in the same currency, from
+a merchant the series has already been charged by (or, when either side names none,
+under a name that reads alike), and for the same amount. The amount may be up to 25%
+off when the series' amounts vary or the merchant is one the series knows, and a series
+whose charges came under more than one name also takes a row of any name within 1% of
+its amount. A tie, or a row two occurrences both want, is left to the inbox's
+suggestions. The link goes through the same code as `link_bank_row`, and the expense
+then takes the bank's date and amount: a split by rule, category or group is divided
+again, and typed shares are scaled in proportion. Later occurrences take the new amount
+too; when the two before it cost exactly the old amount, the payer gets a push saying
+the price changed and the listing shows `previousAmount`. An ordinary edit to an
+expense's amount alone is still refused.
+
+An occurrence with no row linked seven days after its day, once the payer's bank has
+synced since, is marked not seen and the payer gets a push. In
+`list_recurring_expenses` it shows as `notSeen`, and on the expense as `bankCheck`
+`NotSeen`. From the app the payer can keep it (`POST
+/recurring-expenses/occurrences/{expenseId}/keep`), delete the expense, or pause the
+repetition. A charge that posts later still links and clears it. Two not seen in a
+row pause the repeating expense with `pausedForNoCharge`; resuming clears it.
+
+`DetectRecurringExpenses` runs daily. It looks for at least three expenses in one group
+with the same payer and the same merchant (or, without one, the same name ignoring case
+and punctuation), each 25 to 38 days after the one before, the latest within 40 days,
+the last three within 25% of each other, typically costing at least 1.00. Bills whose
+name changes are caught by grouping what that finds no series in again by category,
+among expenses filed from bank rows only, with amounts within 1% of each other.
+Occurrences of repeating expenses are never evidence, and a series any repeating
+expense of the group covers, running or stopped, is skipped. A match becomes a monthly
+repeating expense built the way `repeat_expense` builds one from the latest expense,
+starting after today, with `detected` set, and the payer gets a push. Stopping it with
+`stop_recurring_expense` is the undo: the stopped one is kept, so the series is not
+set up again.
+
 ## Configuration
 
 Set `Mcp__Issuer` to the exact HTTPS Keycloak realm issuer and `Mcp__Resource`

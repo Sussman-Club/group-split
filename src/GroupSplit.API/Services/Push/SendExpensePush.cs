@@ -87,6 +87,23 @@ public sealed class SendPushNotificationHandler(AppDbContext db, IPushSender sen
                 return;
             }
 
+            if (job.Kind == PushNotificationKind.RecurringPriceChanged)
+            {
+                var changed = await db.Set<RecurringExpense>()
+                    .Where(r => r.Id == job.SubjectId && r.GroupId == job.GroupId && r.PreviousAmount != null)
+                    .Select(r => new { r.Template, r.PreviousAmount })
+                    .SingleOrDefaultAsync(ct);
+                if (changed is null)
+                {
+                    return;
+                }
+
+                var template = System.Text.Json.JsonSerializer.Deserialize<RecurringExpenseRequest>(changed.Template,
+                    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+                groupName = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0} went from {1:0.00} to {2:0.00}.", template.Name, changed.PreviousAmount, template.Amount);
+            }
+
             if (job.Kind == PushNotificationKind.PaymentRequest)
             {
                 requestToken = await db.Set<SettlementRequest>()

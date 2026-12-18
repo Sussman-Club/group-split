@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 namespace GroupSplit.API.Services.RecurringExpenses;
 
 /// <summary>
-/// Create every occurrence of a repeating expense whose day has come. Runs every hour.
+/// Create every occurrence of a repeating expense whose day has come, then check the ones
+/// already created against their payers' banks (<see cref="IRecurringCharges"/>). Runs every
+/// hour.
 /// </summary>
 public sealed record CreateDueRecurringExpenses : IJob;
 
@@ -31,6 +33,7 @@ public sealed record CreateDueRecurringExpenses : IJob;
 /// </remarks>
 internal sealed class CreateDueRecurringExpensesHandler(
     IServiceScopeFactory scopes,
+    IRecurringCharges charges,
     TimeProvider clock,
     ILogger<CreateDueRecurringExpensesHandler> logger) : IJobHandler<CreateDueRecurringExpenses>
 {
@@ -62,6 +65,18 @@ internal sealed class CreateDueRecurringExpensesHandler(
                 // One that fails in a way nobody can fix from the app does not hold up the rest.
                 logger.LogError(e, "Creating the occurrences of repeating expense {Id} failed.", id);
             }
+        }
+
+        // Matched first, so a charge that is already in the inbox clears an occurrence before
+        // it could be reported as not seen.
+        try
+        {
+            await charges.MatchAll(cancellationToken);
+            await charges.FlagNotSeen(cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogError(e, "Checking repeating expenses against the bank failed.");
         }
     }
 
@@ -97,7 +112,7 @@ internal sealed class CreateDueRecurringExpensesHandler(
                 try
                 {
                     await services.GetRequiredService<ITransactionService>()
-                        .Create(template.On(day), TransactionSource.Schedule, ct);
+                        .CreateOccurrence(template.On(day), recurring.Id, ct);
                     continue;
                 }
                 catch (DbUpdateConcurrencyException)

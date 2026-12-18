@@ -1,3 +1,5 @@
+using GroupSplit.Shared;
+
 namespace GroupSplit.Data.Entities;
 
 /// <summary>
@@ -35,4 +37,19 @@ public class Expense : Transaction
 
     /// <summary>Source images and documents attached to this expense.</summary>
     public virtual ICollection<ReceiptAttachment> ReceiptAttachments { get; } = [];
+
+    /// <summary>
+    /// The repeating expense that created this on its day, or null for one created any
+    /// other way. Set by the job that creates occurrences and by nothing else; it goes null
+    /// if the repeating expense is ever deleted, and the expense stays.
+    /// </summary>
+    public virtual RecurringExpense? RecurringExpense { get; set; }
+
+    public Guid? RecurringExpenseId { get; set; }
+
+    /// <summary>
+    /// On an occurrence whose payer has a bank linked, whether that bank has shown the
+    /// charge. <see cref="OccurrenceBankCheck.None"/> on every other expense.
+    /// </summary>
+    public OccurrenceBankCheck BankCheck { get; set; }
 }

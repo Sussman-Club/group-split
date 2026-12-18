@@ -26,6 +26,7 @@ public static class RecurringExpensesApi
             group.MapPauseRecurringExpense();
             group.MapResumeRecurringExpense();
             group.MapStopRecurringExpense();
+            group.MapKeepRecurringOccurrence();
 
             return group;
         }
@@ -118,6 +119,21 @@ public static class RecurringExpensesApi
                 })
                 .WithName("StopRecurringExpense")
                 .Produces(StatusCodes.Status204NoContent)
+                .ProducesProblem(StatusCodes.Status404NotFound);
+        }
+
+        /// <summary>
+        /// Keeps an occurrence the payer's bank showed no charge for. Deleting it is
+        /// <c>DELETE /transactions/{id}</c>, and pausing the repetition is the pause above.
+        /// </summary>
+        private RouteHandlerBuilder MapKeepRecurringOccurrence()
+        {
+            return group.MapPost("/occurrences/{expenseId:guid}/keep", async (
+                    Guid expenseId,
+                    IRecurringExpenseService recurring,
+                    CancellationToken ct) => Results.Ok(await recurring.Keep(expenseId, ct)))
+                .WithName("KeepRecurringOccurrence")
+                .Produces<RecurringExpenseResponse>()
                 .ProducesProblem(StatusCodes.Status404NotFound);
         }
     }

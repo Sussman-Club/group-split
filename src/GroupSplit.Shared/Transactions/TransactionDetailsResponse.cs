@@ -74,6 +74,15 @@ public record TransactionDetailsResponse : TransactionResponse
     /// only it is told the reader's offset.
     /// </summary>
     public SettlementCoverage? Coverage { get; init; }
+
+    /// <summary>The repeating expense that created it, or null for any other expense.</summary>
+    public Guid? RecurringExpenseId { get; init; }
+
+    /// <summary>
+    /// On an occurrence of a repeating expense, whether the payer's bank has shown the charge.
+    /// See <see cref="OccurrenceBankCheck"/>.
+    /// </summary>
+    public OccurrenceBankCheck BankCheck { get; init; }
 }
 
 /// <summary>

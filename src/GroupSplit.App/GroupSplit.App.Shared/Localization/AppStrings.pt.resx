@@ -6099,4 +6099,43 @@
   <data name="Nothing usable could be read from it. Enter the details yourself." xml:space="preserve">
     <value>Não foi possível ler nada útil. Digite os dados você mesmo.</value>
   </data>
+  <data name="Paused: no charge seen for two months" xml:space="preserve">
+    <value>Em pausa: sem cobrança há dois meses</value>
+  </data>
+  <data name="Matched with the bank" xml:space="preserve">
+    <value>Corresponde ao banco</value>
+  </data>
+  <data name="Price changed from {0} to {1}" xml:space="preserve">
+    <value>O preço mudou de {0} para {1}</value>
+  </data>
+  <data name="Set up from your history" xml:space="preserve">
+    <value>Criada a partir do seu histórico</value>
+  </data>
+  <data name="Undo {0}" xml:space="preserve">
+    <value>Anular {0}</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Anular</value>
+  </data>
+  <data name="No charge in {0}&#x27;s bank matched the one on {1} ({2})." xml:space="preserve">
+    <value>Nenhuma cobrança no banco de {0} correspondeu à de {1} ({2}).</value>
+  </data>
+  <data name="Keep it" xml:space="preserve">
+    <value>Manter</value>
+  </data>
+  <data name="Delete the expense" xml:space="preserve">
+    <value>Eliminar a despesa</value>
+  </data>
+  <data name="Pause it" xml:space="preserve">
+    <value>Pausar</value>
+  </data>
+  <data name="Delete the &#x27;{0}&#x27; expense of {1}? It keeps repeating." xml:space="preserve">
+    <value>Eliminar a despesa &#x27;{0}&#x27; de {1}? Continua a repetir-se.</value>
+  </data>
+  <data name="Undone. It won&#x27;t be set up again." xml:space="preserve">
+    <value>Anulado. Não voltará a ser criado.</value>
+  </data>
+  <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
+    <value>Não aparece no banco: nenhuma cobrança correspondeu a esta despesa recorrente em sete dias. Mantenha-a, elimine-a ou pause a repetição em Despesas recorrentes do grupo.</value>
+  </data>
 </root>

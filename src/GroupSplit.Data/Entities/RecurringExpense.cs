@@ -52,5 +52,36 @@ public class RecurringExpense : Entity
     /// <summary>Why the occurrence on <see cref="NextOn"/> could not be created, until it can.</summary>
     public string? Problem { get; set; }
 
+    /// <summary>
+    /// Set up by the app from the payer's history rather than by a person. Stopping it is how
+    /// that is undone, and a stopped one is kept, so the same series is not set up again.
+    /// </summary>
+    public bool Detected { get; set; }
+
+    /// <summary>
+    /// The amounts it was set up from were not all the same -- a utility bill -- so a bank
+    /// charge up to a quarter away from an occurrence's amount can still be that occurrence.
+    /// </summary>
+    public bool AmountVaries { get; set; }
+
+    /// <summary>
+    /// Paused by the app, not a person: two occurrences in a row were not seen in the payer's
+    /// bank. Cleared by resuming it.
+    /// </summary>
+    public bool PausedForNoCharge { get; set; }
+
+    /// <summary>
+    /// Set up from a series whose charges came under more than one name (rent from a
+    /// management company that renamed itself), so a bank charge within a hundredth of the
+    /// amount can be an occurrence whatever name it comes under.
+    /// </summary>
+    public bool NameDrifts { get; set; }
+
+    /// <summary>
+    /// What it cost before its bank charge last changed a fixed price, or null when that has
+    /// not happened. Cleared when somebody changes it.
+    /// </summary>
+    public decimal? PreviousAmount { get; set; }
+
     public required DateTimeOffset CreatedAt { get; set; }
 }

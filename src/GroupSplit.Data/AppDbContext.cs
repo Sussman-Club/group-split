@@ -377,6 +377,11 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
             // The job's question: which are due, among those still running.
             entity.HasIndex(recurring => new { recurring.StoppedAt, recurring.PausedAt, recurring.NextOn });
+            entity.Property(recurring => recurring.Detected).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.AmountVaries).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.PausedForNoCharge).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.NameDrifts).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.PreviousAmount).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<Group>(entity =>
@@ -686,6 +691,21 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(expense => expense.CategoryId);
+
+            // Set null, not cascade: the expenses a repeating expense created are the group's
+            // history whatever happens to the schedule.
+            entity.HasOne(expense => expense.RecurringExpense)
+                .WithMany()
+                .HasForeignKey(expense => expense.RecurringExpenseId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(expense => expense.RecurringExpenseId);
+
+            // By name, like the source. Existing rows read None, which is what they are.
+            entity.Property(expense => expense.BankCheck)
+                .HasConversion<string>()
+                .HasMaxLength(16)
+                .HasDefaultValue(OccurrenceBankCheck.None);
         });
 
         modelBuilder.Entity<Transfer>();

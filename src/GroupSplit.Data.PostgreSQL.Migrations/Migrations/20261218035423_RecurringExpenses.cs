@@ -11,6 +11,20 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<string>(
+                name: "BankCheck",
+                table: "Transaction",
+                type: "character varying(16)",
+                maxLength: 16,
+                nullable: true,
+                defaultValue: "None");
+
+            migrationBuilder.AddColumn<Guid>(
+                name: "RecurringExpenseId",
+                table: "Transaction",
+                type: "uuid",
+                nullable: true);
+
             migrationBuilder.CreateTable(
                 name: "RecurringExpense",
                 columns: table => new
@@ -25,6 +39,11 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     PausedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     StoppedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     Problem = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                    Detected = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
+                    AmountVaries = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
+                    PausedForNoCharge = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
+                    NameDrifts = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
+                    PreviousAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
@@ -45,6 +64,11 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_Transaction_RecurringExpenseId",
+                table: "Transaction",
+                column: "RecurringExpenseId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_RecurringExpense_EnteredById",
                 table: "RecurringExpense",
                 column: "EnteredById");
@@ -58,13 +82,37 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                 name: "IX_RecurringExpense_StoppedAt_PausedAt_NextOn",
                 table: "RecurringExpense",
                 columns: new[] { "StoppedAt", "PausedAt", "NextOn" });
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_Transaction_RecurringExpense_RecurringExpenseId",
+                table: "Transaction",
+                column: "RecurringExpenseId",
+                principalTable: "RecurringExpense",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.SetNull);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropForeignKey(
+                name: "FK_Transaction_RecurringExpense_RecurringExpenseId",
+                table: "Transaction");
+
             migrationBuilder.DropTable(
                 name: "RecurringExpense");
+
+            migrationBuilder.DropIndex(
+                name: "IX_Transaction_RecurringExpenseId",
+                table: "Transaction");
+
+            migrationBuilder.DropColumn(
+                name: "BankCheck",
+                table: "Transaction");
+
+            migrationBuilder.DropColumn(
+                name: "RecurringExpenseId",
+                table: "Transaction");
         }
     }
 }

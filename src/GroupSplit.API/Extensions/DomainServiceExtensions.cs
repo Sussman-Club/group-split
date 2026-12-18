@@ -61,9 +61,11 @@ public static class DomainServiceExtensions
                     .AddJobHandler<SweepPendingLoginDeletions, SweepPendingLoginDeletionsHandler>()
                     .AddJobHandler<SweepStaffActivity, SweepStaffActivityHandler>()
                     .AddJobHandler<CreateDueRecurringExpenses, CreateDueRecurringExpensesHandler>()
+                    .AddJobHandler<DetectRecurringExpenses, DetectRecurringExpensesHandler>()
                 .JobsBuilder
                     .Scheduler.Add(new SweepPendingLoginDeletions(), SweepPendingLoginDeletionsHandler.Schedule)
                     .Add(new CreateDueRecurringExpenses(), CreateDueRecurringExpensesHandler.Schedule)
+                    .Add(new DetectRecurringExpenses(), DetectRecurringExpensesHandler.Schedule)
                     .Add(new SweepStaffActivity(), JobSchedule.Every(TimeSpan.FromHours(1), DateTimeOffset.UtcNow.AddMinutes(1)));
             services.AddScoped<IGroupService, GroupService>();
             services.AddScoped<IGroupJoiner, GroupJoiner>();
@@ -75,6 +77,7 @@ public static class DomainServiceExtensions
             services.AddScoped<IJoinLinkService, JoinLinkService>();
             services.AddScoped<ITransactionService, TransactionService>();
             services.AddScoped<IRecurringExpenseService, RecurringExpenseService>();
+            services.AddScoped<IRecurringCharges, RecurringCharges>();
             services.AddScoped<IExpenseProvenance, ExpenseProvenance>();
             // Configuration and the HTTP context are the host's; a test host may have neither,
             // and then nothing it writes reads as MCP.

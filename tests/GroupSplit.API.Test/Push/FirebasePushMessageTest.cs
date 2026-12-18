@@ -48,6 +48,9 @@ public sealed class FirebasePushMessageTest
     [InlineData(PushNotificationKind.BankSyncIssue, "A linked bank needs your attention.")]
     [InlineData(PushNotificationKind.StaffTicketCreated, "A new support ticket is ready to review.")]
     [InlineData(PushNotificationKind.StaffCustomerReplied, "A customer replied to a support ticket.")]
+    [InlineData(PushNotificationKind.RecurringChargeNotSeen, "A repeating expense in Trip has no matching charge in your bank.")]
+    [InlineData(PushNotificationKind.RecurringExpenseDetected, "A repeating expense was set up in Trip from your history.")]
+    [InlineData(PushNotificationKind.RecurringPriceChanged, "Trip")]
     public void Categories_include_their_own_channel_and_routing_data(PushNotificationKind kind, string body)
     {
         var groupId = Guid.NewGuid();

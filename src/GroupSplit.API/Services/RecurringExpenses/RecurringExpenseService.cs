@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GroupSplit.API.Errors;
+using GroupSplit.API.Services.Push;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Data.Extensions;
@@ -48,14 +49,34 @@ public interface IRecurringExpenseService
     /// <summary>Resumes from the next occurrence from today; the paused ones are not created.</summary>
     Task<RecurringExpenseResponse> Resume(Guid id, CancellationToken ct = default);
 
-    /// <summary>Stops it for good. The expenses it already created stay as they are.</summary>
+    /// <summary>
+    /// Stops it for good. The expenses it already created stay as they are. For one the app
+    /// set up from the payer's history this is the undo, and the same series is not set up
+    /// again.
+    /// </summary>
     Task Stop(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Keeps an occurrence the payer's bank showed no charge for: it stays as it is and is no
+    /// longer reported. Returns the repeating expense it belongs to.
+    /// </summary>
+    Task<RecurringExpenseResponse> Keep(Guid expenseId, CancellationToken ct = default);
+
+    /// <summary>
+    /// What <see cref="DetectRecurringExpensesHandler"/> sets up for the caller, as the payer
+    /// of a monthly series: <see cref="Repeat"/> of its latest expense, marked as detected,
+    /// from the first day of the series after today. The payer is told.
+    /// </summary>
+    /// <param name="nameDrifts">The series' charges came under more than one name.</param>
+    Task<RecurringExpenseResponse> Detect(Guid expenseId, bool amountVaries, bool nameDrifts = false,
+        CancellationToken ct = default);
 }
 
 internal sealed class RecurringExpenseService(
     ICurrentUser userContext,
     AppDbContext dbContext,
     ITransactionService transactions,
+    PushNotificationQueue notifications,
     TimeProvider clock) : IRecurringExpenseService
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -99,8 +120,20 @@ internal sealed class RecurringExpenseService(
         return (await Describe([recurring], ct))[0];
     }
 
-    public async Task<RecurringExpenseResponse> Repeat(Guid expenseId, RepeatExpenseRequest request,
-        CancellationToken ct = default)
+    public Task<RecurringExpenseResponse> Repeat(Guid expenseId, RepeatExpenseRequest request,
+        CancellationToken ct = default) =>
+        Repeat(expenseId, request, detected: null, ct);
+
+    public Task<RecurringExpenseResponse> Detect(Guid expenseId, bool amountVaries, bool nameDrifts = false,
+        CancellationToken ct = default) =>
+        Repeat(expenseId, new RepeatExpenseRequest(RepeatFrequency.Monthly, null), (amountVaries, nameDrifts), ct);
+
+    /// <param name="detected">
+    /// Null for a person asking; otherwise the app setting it up from the payer's history,
+    /// with whether the amounts it saw varied and whether the names did.
+    /// </param>
+    private async Task<RecurringExpenseResponse> Repeat(Guid expenseId, RepeatExpenseRequest request,
+        (bool AmountVaries, bool NameDrifts)? detected, CancellationToken ct)
     {
         var expense = await (await transactions.Get(expenseId, ct))
                           .Include(e => e.SplitRuleVersion)
@@ -152,13 +185,25 @@ internal sealed class RecurringExpenseService(
             Template = JsonSerializer.Serialize(await Checked(template, ct), Json),
             Frequency = template.Frequency,
             StartsOn = template.StartsOn,
-            // The expense itself is the first occurrence.
-            NextOn = Recurrence.OnOrAfter(template.StartsOn, template.Frequency,
-                Max(Recurrence.After(template.StartsOn, template.Frequency, template.StartsOn), Today)),
+            // The expense itself is the first occurrence. One the app sets up starts after
+            // today: today's may already have been typed in by the person it noticed.
+            NextOn = detected is null
+                ? Recurrence.OnOrAfter(template.StartsOn, template.Frequency,
+                    Max(Recurrence.After(template.StartsOn, template.Frequency, template.StartsOn), Today))
+                : Recurrence.After(template.StartsOn, template.Frequency, Max(template.StartsOn, Today)),
+            Detected = detected is not null,
+            AmountVaries = detected?.AmountVaries ?? false,
+            NameDrifts = detected?.NameDrifts ?? false,
             CreatedAt = clock.GetUtcNow()
         };
 
         dbContext.Add(recurring);
+        if (detected is not null)
+        {
+            await notifications.ForGroup(PushNotificationKind.RecurringExpenseDetected, expense.GroupId, Guid.Empty, ct,
+                recurring.Id, [expense.UserId]);
+        }
+
         await dbContext.SaveChangesAsync(ct);
 
         return (await Describe([recurring], ct))[0];
@@ -181,6 +226,9 @@ internal sealed class RecurringExpenseService(
         recurring.EnteredById = userContext.User.Id;
         // Checked just now as the person who will enter it, so whatever stopped it is fixed.
         recurring.Problem = null;
+        // Somebody has looked at it and saved it, so it is theirs now, not a guess to undo.
+        recurring.Detected = false;
+        recurring.PreviousAmount = null;
         await dbContext.SaveChangesAsync(ct);
 
         return (await Describe([recurring], ct))[0];
@@ -204,6 +252,7 @@ internal sealed class RecurringExpenseService(
             recurring.NextOn = Recurrence.OnOrAfter(recurring.StartsOn, recurring.Frequency, Max(recurring.NextOn, Today));
             recurring.EnteredById = userContext.User.Id;
             recurring.Problem = null;
+            recurring.PausedForNoCharge = false;
             await dbContext.SaveChangesAsync(ct);
         }
 
@@ -215,6 +264,25 @@ internal sealed class RecurringExpenseService(
         var recurring = await Existing(id, ct);
         recurring.StoppedAt = clock.GetUtcNow();
         await dbContext.SaveChangesAsync(ct);
+    }
+
+    public async Task<RecurringExpenseResponse> Keep(Guid expenseId, CancellationToken ct = default)
+    {
+        var callerId = userContext.User.Id;
+        var occurrence = await dbContext.Set<Expense>()
+                             .Include(expense => expense.RecurringExpense)
+                             .FirstOrDefaultAsync(expense => expense.Id == expenseId &&
+                                                             expense.RecurringExpenseId != null &&
+                                                             expense.Group.Users.Any(u => u.Id == callerId), ct)
+                         ?? throw new NotFoundException(ErrorCodes.TransactionNotFound, "Transaction not found.");
+
+        if (occurrence.BankCheck == OccurrenceBankCheck.NotSeen)
+        {
+            occurrence.BankCheck = OccurrenceBankCheck.Kept;
+            await dbContext.SaveChangesAsync(ct);
+        }
+
+        return (await Describe([occurrence.RecurringExpense!], ct))[0];
     }
 
     /// <summary>
@@ -247,6 +315,31 @@ internal sealed class RecurringExpenseService(
             .Where(user => payerIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, People.Display, ct);
 
+        // Two per repeating expense at most: its latest occurrence, and its latest one the
+        // payer's bank has not shown.
+        var ids = rows.Select(row => row.Id).ToList();
+        var occurrences = await dbContext.Set<Expense>().AsNoTracking()
+            .Where(expense => expense.RecurringExpenseId != null && ids.Contains(expense.RecurringExpenseId.Value))
+            .Select(expense => new
+            {
+                RecurringId = expense.RecurringExpenseId!.Value,
+                expense.Id,
+                expense.DateTime,
+                expense.Amount,
+                expense.BankCheck
+            })
+            .ToListAsync(ct);
+        var byRecurring = occurrences
+            .GroupBy(occurrence => occurrence.RecurringId)
+            .ToDictionary(same => same.Key, same => same.OrderByDescending(occurrence => occurrence.DateTime).ToList());
+
+        RecurringOccurrenceResponse? Occurrence(Guid id, bool notSeenOnly) =>
+            byRecurring.GetValueOrDefault(id)?
+                .Where(occurrence => !notSeenOnly || occurrence.BankCheck == OccurrenceBankCheck.NotSeen)
+                .Select(occurrence => new RecurringOccurrenceResponse(occurrence.Id,
+                    DateOnly.FromDateTime(occurrence.DateTime.UtcDateTime), occurrence.Amount, occurrence.BankCheck))
+                .FirstOrDefault();
+
         return rows.Select((row, i) => new RecurringExpenseResponse(
                 row.Id,
                 row.GroupId,
@@ -255,7 +348,12 @@ internal sealed class RecurringExpenseService(
                 row.EnteredById,
                 row.NextOn,
                 row.PausedAt is not null,
-                row.Problem))
+                row.Problem,
+                row.Detected,
+                row.PausedForNoCharge,
+                Occurrence(row.Id, notSeenOnly: false),
+                Occurrence(row.Id, notSeenOnly: true),
+                row.PreviousAmount))
             .ToList();
     }
 

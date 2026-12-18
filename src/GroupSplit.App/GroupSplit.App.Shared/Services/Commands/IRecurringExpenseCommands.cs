@@ -19,4 +19,10 @@ public interface IRecurringExpenseCommands
     Task<RecurringExpenseResponse?> SetPausedAsync(Guid id, bool paused, CancellationToken ct = default);
 
     Task<bool> StopAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Stops one the app set up from the payer's history; it is not set up again.</summary>
+    Task<bool> UndoAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Keeps an occurrence the payer's bank showed no charge for.</summary>
+    Task<RecurringExpenseResponse?> KeepAsync(Guid expenseId, CancellationToken ct = default);
 }

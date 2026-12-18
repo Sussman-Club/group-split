@@ -12,6 +12,22 @@ namespace GroupSplit.Shared;
 /// Why the occurrence on <paramref name="NextOn"/> could not be created, or null. It is tried
 /// again every hour until it can be, so fixing the cause creates it on its own day.
 /// </param>
+/// <param name="Detected">
+/// The app set it up from the payer's history (three monthly charges in a row) rather than
+/// somebody setting it up. Stopping it is the undo, and it is not set up again.
+/// </param>
+/// <param name="PausedForNoCharge">
+/// Paused by the app because two occurrences in a row were not seen in the payer's bank.
+/// </param>
+/// <param name="LastOccurrence">The latest expense it created, or null before the first.</param>
+/// <param name="NotSeen">
+/// The latest occurrence the payer's bank has not shown a charge for, while nobody has kept,
+/// deleted or matched it. Null when there is none.
+/// </param>
+/// <param name="PreviousAmount">
+/// What it cost before its bank charge last changed a fixed price, or null. The amount in
+/// <paramref name="Details"/> is the new one.
+/// </param>
 public sealed record RecurringExpenseResponse(
     Guid Id,
     Guid GroupId,
@@ -20,4 +36,9 @@ public sealed record RecurringExpenseResponse(
     Guid EnteredByUserId,
     DateOnly NextOn,
     bool Paused,
-    string? Problem);
+    string? Problem,
+    bool Detected = false,
+    bool PausedForNoCharge = false,
+    RecurringOccurrenceResponse? LastOccurrence = null,
+    RecurringOccurrenceResponse? NotSeen = null,
+    decimal? PreviousAmount = null);

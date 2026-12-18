@@ -21,11 +21,13 @@ public class GroupRecurringExpensesTest : ComponentTest
     private static readonly Guid Ana = Guid.NewGuid();
 
     private readonly Mock<IRecurring_expensesClient> _recurring = new();
+    private readonly Mock<ITransactionCommands> _transactions = new();
 
     public GroupRecurringExpensesTest()
     {
         Services.AddSingleton(_recurring.Object);
         Services.AddSingleton(Mock.Of<IGroupsClient>());
+        Services.AddSingleton(_transactions.Object);
         Services.AddScoped<IRecurringExpenseCommands, RecurringExpenseCommands>();
     }
 
@@ -83,6 +85,110 @@ public class GroupRecurringExpensesTest : ComponentTest
         section.WaitForAssertion(() => Assert.Empty(section.FindAll("[data-testid=recurring-expense]")));
         _recurring.Verify(client => client.StopRecurringExpenseAsync(Rent, It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task One_the_app_set_up_says_so_and_undoing_it_stops_it()
+    {
+        Listing(ARent() with { Detected = true });
+
+        var (section, _) = await RenderAsync();
+        Assert.Contains("Set up from your history",
+            section.Find("[data-testid=recurring-detected]").TextContent, StringComparison.Ordinal);
+
+        await Action(section, "Undo Rent").ClickAsync(new MouseEventArgs());
+
+        section.WaitForAssertion(() => Assert.Empty(section.FindAll("[data-testid=recurring-expense]")));
+        _recurring.Verify(client => client.StopRecurringExpenseAsync(Rent, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task One_matched_with_the_bank_says_so()
+    {
+        Listing(ARent() with
+        {
+            LastOccurrence = new RecurringOccurrenceResponse(Guid.NewGuid(), new DateOnly(2026, 11, 3), 900, OccurrenceBankCheck.Confirmed)
+        });
+
+        var (section, _) = await RenderAsync();
+
+        Assert.Contains("Matched with the bank", section.Find("[data-testid=recurring-matched]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(section.FindAll("[data-testid=recurring-not-seen]"));
+    }
+
+    [Fact]
+    public async Task One_paused_for_no_charge_says_why()
+    {
+        Listing(ARent() with { Paused = true, PausedForNoCharge = true });
+
+        var (section, _) = await RenderAsync();
+
+        Assert.Contains("Paused: no charge seen for two months",
+            section.Find("[data-testid=recurring-paused-no-charge]").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(Action(section, "Resume Rent"));
+    }
+
+    [Fact]
+    public async Task A_price_change_shows_both_prices()
+    {
+        Listing(ARent() with { PreviousAmount = 850 });
+
+        var (section, _) = await RenderAsync();
+
+        Assert.Contains("Price changed from $850.00 to $900.00",
+            section.Find("[data-testid=recurring-price-changed]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task One_not_seen_in_the_bank_can_be_kept()
+    {
+        var missing = new RecurringOccurrenceResponse(Guid.NewGuid(), new DateOnly(2026, 11, 1), 900, OccurrenceBankCheck.NotSeen);
+        Listing(ARent() with { NotSeen = missing });
+        _recurring.Setup(client => client.KeepRecurringOccurrenceAsync(missing.ExpenseId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ARent());
+
+        var (section, _) = await RenderAsync();
+        var alert = section.Find("[data-testid=recurring-not-seen]");
+        Assert.Contains("No charge in Ana's bank matched the one on 1 Nov 2026 ($900.00).", alert.TextContent, StringComparison.Ordinal);
+
+        await Button(section, "Keep it").ClickAsync(new MouseEventArgs());
+
+        section.WaitForAssertion(() => Assert.Empty(section.FindAll("[data-testid=recurring-not-seen]")));
+    }
+
+    [Fact]
+    public async Task One_not_seen_in_the_bank_can_have_its_expense_deleted_after_confirming()
+    {
+        var missing = new RecurringOccurrenceResponse(Guid.NewGuid(), new DateOnly(2026, 11, 1), 900, OccurrenceBankCheck.NotSeen);
+        _recurring.SetupSequence(client => client.GetRecurringExpensesAsync(Flat, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([ARent() with { NotSeen = missing }])
+            .ReturnsAsync([ARent()]);
+        _transactions.Setup(commands => commands.DeleteAsync(missing.ExpenseId, "Rent", "expense", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var (section, dialogs) = await RenderAsync();
+        await Button(section, "Delete the expense").ClickAsync(new MouseEventArgs());
+        await dialogs.FindAll("button").Last(button => button.TextContent.Trim() == "Delete").ClickAsync(new MouseEventArgs());
+
+        section.WaitForAssertion(() => Assert.Empty(section.FindAll("[data-testid=recurring-not-seen]")));
+        _transactions.Verify(commands => commands.DeleteAsync(missing.ExpenseId, "Rent", "expense", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task One_not_seen_in_the_bank_can_be_paused_from_the_notice()
+    {
+        var missing = new RecurringOccurrenceResponse(Guid.NewGuid(), new DateOnly(2026, 11, 1), 900, OccurrenceBankCheck.NotSeen);
+        Listing(ARent() with { NotSeen = missing });
+        _recurring.Setup(client => client.PauseRecurringExpenseAsync(Rent, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ARent() with { Paused = true, NotSeen = missing });
+
+        var (section, _) = await RenderAsync();
+        await Button(section, "Pause it").ClickAsync(new MouseEventArgs());
+
+        section.WaitForAssertion(() => Assert.NotNull(Action(section, "Resume Rent")));
+    }
+
+    private static IElement Button(IRenderedComponent<GroupRecurringExpenses> section, string text) =>
+        section.FindAll("button").First(button => button.TextContent.Trim() == text);
 
     private static RecurringExpenseResponse ARent() => new(
         Rent,

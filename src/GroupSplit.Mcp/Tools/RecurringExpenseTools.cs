@@ -6,7 +6,7 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 public sealed class RecurringExpenseTools
 {
-    [McpServerTool(Name = "list_recurring_expenses", ReadOnly = true, Destructive = false, Idempotent = true), Description("List a group's repeating expenses that have not been stopped, the next due first. Each says its next day, whether it is paused, and why its next day could not be created when something is in the way (problem).")]
+    [McpServerTool(Name = "list_recurring_expenses", ReadOnly = true, Destructive = false, Idempotent = true), Description("List a group's repeating expenses that have not been stopped, the next due first. Each says its next day, whether it is paused, and why its next day could not be created when something is in the way (problem). detected: the app set it up from three monthly charges in the payer's history; stop_recurring_expense undoes that for good. When the payer has a bank linked, lastOccurrence.bankCheck says whether its charge was matched (Confirmed: the expense took the bank's date and amount) and notSeen names the latest occurrence with no charge within seven days of its day; pausedForNoCharge means two in a row had none and the app paused it. previousAmount is set when a fixed price changed at the bank; details.amount is the new one.")]
     public static Task<ICollection<RecurringExpenseResponse>> ListRecurringExpenses(Recurring_expensesClient client, Guid groupId, CancellationToken ct = default) =>
         client.GetRecurringExpensesAsync(groupId, ct);
 
@@ -31,7 +31,7 @@ public sealed class RecurringExpenseTools
         paused ? client.PauseRecurringExpenseAsync(recurringExpenseId, ct) : client.ResumeRecurringExpenseAsync(recurringExpenseId, ct);
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "stop_recurring_expense", ReadOnly = false, Destructive = true, Idempotent = true), Description("Stop a repeating expense for good, after the user confirms. Expenses it already created stay.")]
+    [McpServerTool(Name = "stop_recurring_expense", ReadOnly = false, Destructive = true, Idempotent = true), Description("Stop a repeating expense for good, after the user confirms. Expenses it already created stay. For one the app detected, this is the undo: the same series is not set up again.")]
     public static async Task StopRecurringExpense(Recurring_expensesClient client, Guid recurringExpenseId, CancellationToken ct = default) =>
         await client.StopRecurringExpenseAsync(recurringExpenseId, ct);
 }

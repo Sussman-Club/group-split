@@ -410,7 +410,7 @@ public sealed class DuplicateMatcher(
     /// both sides resolved to and gets a real answer. This is what is left when neither side
     /// has one.
     /// </remarks>
-    private static bool ReadsLike(BankTransaction row, Expense expense)
+    internal static bool ReadsLike(BankTransaction row, Expense expense)
     {
         if (row.MerchantName is not { Length: > 0 } merchant || expense.Name.Length == 0)
         {

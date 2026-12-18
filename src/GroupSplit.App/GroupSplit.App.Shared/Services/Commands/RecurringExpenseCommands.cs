@@ -59,4 +59,22 @@ public sealed class RecurringExpenseCommands(
             await recurring.StopRecurringExpenseAsync(id, ct);
             snackbar.Add(UiText.Get("Stopped. The expenses it already added stay."), Severity.Success);
         }, UiText.Get("Could not stop the repeating expense."));
+
+    public async Task<bool> UndoAsync(Guid id, CancellationToken ct = default) =>
+        await errors.TryAsync(async () =>
+        {
+            await recurring.StopRecurringExpenseAsync(id, ct);
+            snackbar.Add(UiText.Get("Undone. It won't be set up again."), Severity.Success);
+        }, UiText.Get("Could not stop the repeating expense."));
+
+    public async Task<RecurringExpenseResponse?> KeepAsync(Guid expenseId, CancellationToken ct = default)
+    {
+        RecurringExpenseResponse? kept = null;
+        var done = await errors.TryAsync(async () =>
+        {
+            kept = await recurring.KeepRecurringOccurrenceAsync(expenseId, ct);
+        }, UiText.Get("Could not save the repeating expense."));
+
+        return done ? kept : null;
+    }
 }
