@@ -509,7 +509,7 @@ clients it deletes. MCP, which replaced the CLI, signs in through clients of its
 
 The `google` provider's `trustEmail`, its first broker login flow, and its essential-claim
 filter are reconciled. The provider names one of two flows, picked by the sign-up switch:
-`first broker login, sign-up false` or `first broker login, sign-up true`. The worker keeps
+`first broker login sign-up false` or `first broker login sign-up true`. The worker keeps
 both in line on every run and only then points the provider at the one in use, so flipping
 the switch never points Google at a flow that is not ready. A flow is rebuilt whole if it
 differs at all.

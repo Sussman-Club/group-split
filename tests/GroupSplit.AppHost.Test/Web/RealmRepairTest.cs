@@ -29,7 +29,7 @@ public class RealmRepairTest(AppHostFixture appHost)
     private const string Realm = "group-split";
 
     /// <summary>The flow Google runs while sign-up is off, which the fixture runs with.</summary>
-    private const string Flow = "first broker login, sign-up false";
+    private const string Flow = "first broker login sign-up false";
 
     private static readonly string FlowExecutions =
         $"admin/realms/{Realm}/authentication/flows/{Uri.EscapeDataString(Flow)}/executions";

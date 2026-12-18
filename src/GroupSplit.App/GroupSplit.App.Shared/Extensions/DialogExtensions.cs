@@ -12,20 +12,11 @@ public static class DialogExtensions
     /// cancelled, they pressed escape, or they closed it with the corner button.
     /// </summary>
     /// <remarks>
-    /// This exists because the obvious way to write it throws.
-    /// <para>
-    /// A cancelled dialog carries no data, so its result is null.
-    /// <c>GetReturnValueAsync&lt;bool&gt;</c> casts that null to <c>bool</c>, which is an
-    /// unboxing conversion and raises <see cref="NullReferenceException"/>; MudBlazor guards
-    /// the cast with a <see cref="InvalidCastException"/> handler, which does not catch it.
-    /// So the exception escapes into whoever opened the dialog, and pressing Cancel on a
-    /// confirmation shows an error instead of doing nothing.
-    /// </para>
-    /// <para>
-    /// Asking for a <c>bool?</c> avoids the unboxing entirely: null casts to a nullable
-    /// value type without complaint. Every confirmation goes through here so that the way
-    /// that reads correctly is also the only way it is written.
-    /// </para>
+    /// A cancelled dialog carries no data, so its result is null. Up to MudBlazor 9.9,
+    /// <c>GetReturnValueAsync&lt;bool&gt;</c> unboxed that null and threw
+    /// <see cref="NullReferenceException"/>, so pressing Cancel on a confirmation showed an
+    /// error. Asking for a <c>bool?</c> reads the null as "no" on any version, and every
+    /// confirmation goes through here so it is written one way.
     /// </remarks>
     public static async Task<bool> ConfirmedAsync(this IDialogReference dialog)
     {

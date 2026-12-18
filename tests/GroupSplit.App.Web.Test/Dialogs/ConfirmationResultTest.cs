@@ -48,23 +48,4 @@ public class ConfirmationResultTest
     {
         Assert.False(await Closed(DialogResult.Cancel()).ConfirmedAsync());
     }
-
-    /// <summary>
-    /// Why the extension exists at all, kept executable so it stays honest. Asking
-    /// MudBlazor for a non-nullable <c>bool</c> unboxes the cancelled dialog's null
-    /// result; its <see cref="InvalidCastException"/> guard does not cover that, so the
-    /// throw reaches the caller.
-    /// <para>
-    /// If MudBlazor fixes this, this test fails -- and that failure is the signal to
-    /// delete the extension, not to change this line.
-    /// </para>
-    /// </summary>
-    [Fact]
-    public async Task Asking_for_a_plain_bool_is_what_threw()
-    {
-        var dialog = Closed(DialogResult.Cancel());
-
-        await Assert.ThrowsAsync<NullReferenceException>(
-            async () => await dialog.GetReturnValueAsync<bool>());
-    }
 }
