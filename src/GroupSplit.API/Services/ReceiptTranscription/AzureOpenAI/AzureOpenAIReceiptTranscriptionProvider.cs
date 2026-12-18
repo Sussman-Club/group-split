@@ -104,7 +104,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
         if (!await paidOperations.TryTake(PaidOperationNames.ReceiptTranscription, ct))
         {
             throw new ConflictException(ErrorCodes.ReceiptTranscriptionUnavailable,
-                "Receipt transcription is paused for now. Uploading and filing receipts still works.");
+                "Today's receipt transcription limit is used up. Uploading and filing receipts still works.");
         }
 
         var started = System.Diagnostics.Stopwatch.StartNew();
