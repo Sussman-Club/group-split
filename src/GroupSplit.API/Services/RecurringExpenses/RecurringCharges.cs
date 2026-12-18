@@ -24,10 +24,11 @@ namespace GroupSplit.API.Services.RecurringExpenses;
 /// </para>
 /// <para>
 /// A series nobody set up is found in the bank (<see cref="IRecurringSeries"/>): when a
-/// waiting row is its next charge and the ones before it went to the same group with the same
-/// category and division, the series becomes a repeating expense of its own
+/// waiting row is its next charge and the ones before it went to the same group in the same
+/// category, the series becomes a repeating expense of its own
 /// (<see cref="RecurringExpense.FromBank"/>). Its expenses are filed from its charges as they
-/// come, that one first, and none is created ahead of the bank.
+/// come, that one first, and none is created ahead of the bank. A charge may come from any
+/// member's bank: whoever's card it was is its payer, and the next ones are expected from them.
 /// </para>
 /// </remarks>
 public interface IRecurringCharges
@@ -243,7 +244,7 @@ internal sealed class RecurringCharges(
 
     /// <summary>
     /// Sets up, as found in the bank, each series a waiting row of the payer's is the next
-    /// charge of, when the ones before it were filed alike.
+    /// charge of, when the ones before it were filed in one category.
     /// </summary>
     /// <remarks>
     /// Oldest row first, each in a scope of its own: once one row has set its series up, a
@@ -268,7 +269,7 @@ internal sealed class RecurringCharges(
             var services = scope.ServiceProvider;
             var context = services.GetRequiredService<AppDbContext>();
             if (await services.GetRequiredService<IRecurringSeries>().ForRow(row, payerId, ct) is not { } seen ||
-                !await Alike(context, [.. seen.Earlier.TakeLast(RecurringSeries.FewestInARow)], ct))
+                !await InOneCategory(context, [.. seen.Earlier.TakeLast(RecurringSeries.FewestInARow)], ct))
             {
                 continue;
             }
@@ -297,32 +298,18 @@ internal sealed class RecurringCharges(
     }
 
     /// <summary>
-    /// Whether these expenses are in one category and divided alike -- the same people, each
-    /// with the same share of it -- so the next one can be filed the same way unasked.
+    /// Whether these expenses are all in one category, so the next one can be filed there
+    /// unasked. Not whether they were divided alike: a rule's weights change when somebody's
+    /// income does, and the next one is divided the way the latest was.
     /// </summary>
-    internal static async Task<bool> Alike(AppDbContext context, List<Guid> expenseIds, CancellationToken ct)
+    internal static async Task<bool> InOneCategory(AppDbContext context, List<Guid> expenseIds, CancellationToken ct)
     {
-        var expenses = await context.Set<Expense>().AsNoTracking()
+        var categories = await context.Set<Expense>().AsNoTracking()
             .Where(expense => expenseIds.Contains(expense.Id))
-            .Select(expense => new
-            {
-                expense.CategoryId,
-                expense.Amount,
-                Shares = expense.Splits.Select(split => new { split.UserId, split.Amount }).ToList()
-            })
+            .Select(expense => expense.CategoryId)
             .ToListAsync(ct);
 
-        if (expenses.Count != expenseIds.Count || expenses.Select(expense => expense.CategoryId).Distinct().Count() != 1)
-        {
-            return false;
-        }
-
-        return expenses
-            .Select(expense => string.Join(';', expense.Shares
-                .OrderBy(share => share.UserId)
-                .Select(share => FormattableString.Invariant($"{share.UserId}:{Math.Round(share.Amount / expense.Amount, 2)}"))))
-            .Distinct()
-            .Count() == 1;
+        return categories.Count == expenseIds.Count && categories.Distinct().Count() == 1;
     }
 
     /// <summary>
@@ -377,9 +364,12 @@ internal sealed class RecurringCharges(
 
     private const int MostRounds = 12;
 
+    /// <summary>How far back a payer's own expenses say they pay a merchant elsewhere.</summary>
+    private const int PaysElsewhereDays = 400;
+
     /// <summary>
-    /// For each running repeating expense of the payer's found in the bank, the waiting row
-    /// that is clearly its next charge, with the day it was expected on.
+    /// For each running repeating expense found in the bank of a group the payer is in, the
+    /// waiting row of theirs that is clearly its next charge, with the day it was expected on.
     /// </summary>
     /// <remarks>
     /// Matched as an occurrence on its expected day would be (<see cref="Qualifies"/>). That
@@ -387,6 +377,10 @@ internal sealed class RecurringCharges(
     /// <see cref="WindowDays"/> of the row: a month the bank showed nothing for is passed
     /// over. The earliest expected day wins, then the closest day, then the closest amount;
     /// a tie, or a row two of them want, is left to the payer.
+    /// <para>
+    /// One somebody else has been paying is not taken from this payer's bank when they pay
+    /// its merchant in another group: that charge is their own subscription.
+    /// </para>
     /// </remarks>
     private static async Task<List<(Guid Recurring, Guid Row, DateOnly Expected)>> BankPairs(AppDbContext context,
         Guid payerId, CancellationToken ct)
@@ -396,8 +390,22 @@ internal sealed class RecurringCharges(
                 .AsNoTracking()
                 .ToListAsync(ct))
             .Select(recurring => (Recurring: recurring, Template: Read(recurring.Template)))
-            .Where(schedule => schedule.Template.PaidByUserId == payerId)
             .ToList();
+
+        if (schedules.Count == 0)
+        {
+            return [];
+        }
+
+        var since = Midnight(schedules.Min(schedule => schedule.Recurring.NextOn).AddDays(-PaysElsewhereDays));
+        var elsewhere = await context.Set<Expense>().AsNoTracking()
+            .Where(expense => expense.UserId == payerId && expense.DateTime >= since && expense.Amount > 0)
+            .Select(expense => new { expense.GroupId, expense.MerchantId, expense.Name })
+            .ToListAsync(ct);
+        schedules = [.. schedules.Where(schedule => schedule.Template.PaidByUserId == payerId || !elsewhere.Any(expense =>
+            expense.GroupId != schedule.Recurring.GroupId &&
+            (schedule.Template.MerchantId is not null && expense.MerchantId == schedule.Template.MerchantId ||
+             RecurringSeries.Normalized(expense.Name) == RecurringSeries.Normalized(schedule.Template.Name))))];
 
         if (schedules.Count == 0)
         {
@@ -464,6 +472,8 @@ internal sealed class RecurringCharges(
     /// <remarks>
     /// Moving <see cref="RecurringExpense.NextOn"/> past the expected day is saved with the
     /// expense, and is a concurrency token, so a charge is filed once however many runs see it.
+    /// A charge from another member's bank makes them its payer, and the payer of the ones
+    /// still to come.
     /// </remarks>
     private async Task FileCharge(Guid payerId, Guid recurringId, Guid rowId, DateOnly expected, CancellationToken ct)
     {
@@ -479,8 +489,15 @@ internal sealed class RecurringCharges(
 
             recurring.NextOn = Recurrence.After(recurring.StartsOn, recurring.Frequency, expected);
             recurring.Problem = null;
+            var template = Read(recurring.Template);
+            if (template.PaidByUserId != payerId)
+            {
+                template.PaidByUserId = payerId;
+                recurring.Template = JsonSerializer.Serialize(template, RecurringExpenseService.Json);
+            }
+
             occurrenceId = (await services.GetRequiredService<ITransactionService>()
-                .CreateOccurrence(Read(recurring.Template).On(expected), recurring.Id, ct)).Id;
+                .CreateOccurrence(template.On(expected), recurring.Id, ct)).Id;
         }
 
         await Link(payerId, occurrenceId, rowId, ct);
@@ -573,8 +590,8 @@ internal sealed class RecurringCharges(
     /// quietly.
     /// </summary>
     /// <remarks>
-    /// The series is the payer's expenses in the group under its merchant or name, however
-    /// they were entered, as well as its own occurrences: one set up from the bank after
+    /// The series is the group's expenses under its merchant or name, whoever paid them and
+    /// however they were entered, as well as its own occurrences: one set up from the bank after
     /// months of the same charge has a history before its first occurrence.
     /// </remarks>
     private static async Task FollowThePrice(IServiceProvider services, Expense expense, decimal charged,
@@ -596,7 +613,7 @@ internal sealed class RecurringCharges(
         });
         var name = RecurringSeries.Normalized(template.Name);
         var before = (await services.GetRequiredService<AppDbContext>().Set<Expense>().AsNoTracking()
-                .Where(other => other.GroupId == recurring.GroupId && other.UserId == expense.UserId &&
+                .Where(other => other.GroupId == recurring.GroupId &&
                                 other.Id != expense.Id && other.Amount > 0 &&
                                 other.DateTime >= since && other.DateTime < expense.DateTime)
                 .Select(other => new { other.RecurringExpenseId, other.MerchantId, other.Name, other.Amount, other.DateTime })

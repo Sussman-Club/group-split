@@ -111,6 +111,39 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
     }
 
     [Fact]
+    public async Task A_shop_that_charged_twice_within_20_days_is_not_a_bill()
+    {
+        var group = await AGroup();
+        await Expense(group, "Costco", 112.66m, 9, 20);
+        await Expense(group, "Costco", 289.82m, 10, 2);
+        await Expense(group, "Costco", 254.03m, 11, 7);
+
+        Assert.Null(await SeenFor("Costco", 270, 12, 6));
+    }
+
+    [Fact]
+    public async Task A_series_whose_payer_changed_is_still_one()
+    {
+        var group = await AGroup();
+        await Expense(group, "Phone", 111.52m, 9, 6, paidBy: _friend.Id);
+        await Expense(group, "Phone", 111.52m, 10, 6, paidBy: _friend.Id);
+
+        Assert.Equal(3, (await SeenFor("Phone", 111.52m, 11, 6))?.Count);
+    }
+
+    [Fact]
+    public async Task A_charge_the_payer_also_pays_in_another_group_is_their_own_and_not_the_series()
+    {
+        var group = await AGroup();
+        var other = await GetService<IGroupService>().CreateGroup(new CreateGroupRequest { Name = "Trip" }, Ct);
+        await Expense(other.Id, "Netflix", 15.49m, 8, 20);
+        await Expense(group, "Netflix", 15.49m, 9, 25, paidBy: _friend.Id);
+        await Expense(group, "Netflix", 15.49m, 10, 25, paidBy: _friend.Id);
+
+        Assert.Null(await SeenFor("Netflix", 15.49m, 11, 22));
+    }
+
+    [Fact]
     public async Task Expenses_a_repeating_expense_created_are_not_evidence()
     {
         var group = await AGroup();
@@ -276,7 +309,7 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
     }
 
     [Fact]
-    public async Task Charges_divided_differently_are_left_for_a_person()
+    public async Task Charges_divided_differently_in_one_category_are_filed_as_the_latest_was()
     {
         var group = await AGroup();
         await Expense(group, "Internet", 40, 9, 5);
@@ -289,8 +322,9 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
 
         await Sync();
 
-        Assert.Equal(BankTransactionStatus.New, (await Reload(row)).Status);
-        Assert.Empty(await Recurring.InGroup(group, Ct));
+        var filed = await DbContext.Set<Expense>().AsNoTracking().Include(e => e.Splits)
+            .SingleAsync(e => e.BankTransactionId == row.Id, Ct);
+        Assert.Equal(10, filed.Splits.Single(split => split.UserId == _friend.Id).Amount);
     }
 
     [Fact]
@@ -336,6 +370,45 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
 
         var december = await Row("Internet", 40, 12, 5, "dec");
         await Sync();
+
+        Assert.Equal(BankTransactionStatus.New, (await Reload(december)).Status);
+    }
+
+    [Fact]
+    public async Task A_charge_from_another_members_bank_is_filed_with_them_as_the_payer()
+    {
+        var group = await AGroup();
+        await Expense(group, "Internet", 40, 9, 5);
+        await Expense(group, "Internet", 40, 10, 5);
+        await Row("Internet", 40, 11, 5, "nov");
+        await Sync();
+
+        var friendsBank = await Bank(_friend.Id);
+        var december = await Row("Internet", 40, 12, 6, "dec", _friend.Id);
+        await Charges.MatchForConnection(friendsBank, Ct);
+        DbContext.ChangeTracker.Clear();
+
+        Assert.Equal(_friend.Id, (await Filed(december)).UserId);
+        var listed = Assert.Single(await Recurring.InGroup(group, Ct));
+        Assert.Equal(_friend.Id, listed.Details.PaidByUserId);
+        Assert.Equal(new DateOnly(2027, 1, 5), listed.NextOn);
+    }
+
+    [Fact]
+    public async Task Another_members_charge_is_left_alone_when_they_pay_the_merchant_in_another_group()
+    {
+        var group = await AGroup();
+        var other = await GetService<IGroupService>().CreateGroup(new CreateGroupRequest { Name = "Trip" }, Ct);
+        await JoinGroup(other.Id, _friend);
+        await Expense(other.Id, "Internet", 25, 11, 20, paidBy: _friend.Id);
+        await Expense(group, "Internet", 40, 9, 5);
+        await Expense(group, "Internet", 40, 10, 5);
+        await Row("Internet", 40, 11, 5, "nov");
+        await Sync();
+
+        var friendsBank = await Bank(_friend.Id);
+        var december = await Row("Internet", 40, 12, 6, "dec", _friend.Id);
+        await Charges.MatchForConnection(friendsBank, Ct);
 
         Assert.Equal(BankTransactionStatus.New, (await Reload(december)).Status);
     }
@@ -398,10 +471,17 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         var group = await GetService<IGroupService>().CreateGroup(new CreateGroupRequest { Name = "Flat" }, Ct);
         _friend = await CreateNewUser();
         await JoinGroup(group.Id, _friend);
+        _connection = await Bank(Me.Id);
 
+        return group.Id;
+    }
+
+    /// <summary>A bank linked by <paramref name="owner"/>, with one account.</summary>
+    private async Task<Guid> Bank(Guid owner)
+    {
         var connection = new BankConnection
         {
-            UserId = Me.Id,
+            UserId = owner,
             Provider = "fake",
             ProviderItemId = $"item-{Guid.NewGuid():N}",
             InstitutionName = "Fake Bank",
@@ -411,16 +491,16 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         connection.Accounts.Add(new LinkedAccount { ProviderAccountId = "acc-1", Name = "Everyday", Type = "depository" });
         DbContext.Add(connection);
         await DbContext.SaveChangesAsync(Ct);
-        _connection = connection.Id;
-
-        return group.Id;
+        return connection.Id;
     }
 
     private async Task<Expense> Expense(Guid group, string name, decimal amount, int month, int day,
-        TransactionSource source = TransactionSource.Manual, Guid? category = null, List<SplitInput>? splits = null) =>
+        TransactionSource source = TransactionSource.Manual, Guid? category = null, List<SplitInput>? splits = null,
+        Guid? paidBy = null) =>
         await GetService<ITransactionService>().Create(new CreateTransactionRequest
         {
             GroupId = group,
+            PaidByUserId = paidBy,
             Name = name,
             Amount = amount,
             CategoryId = category,
@@ -428,19 +508,24 @@ public class RecurringDetectionTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
             DateTime = At(2026, month, day)
         }, source, Ct);
 
-    /// <summary>A waiting row of the caller's bank, on a day the clock is moved to.</summary>
-    private Task<BankTransaction> Row(string merchant, decimal amount, int month, int day, string id = "t1")
+    /// <summary>
+    /// A waiting row of the caller's bank, or <paramref name="owner"/>'s, on a day the clock is
+    /// moved to.
+    /// </summary>
+    private Task<BankTransaction> Row(string merchant, decimal amount, int month, int day, string id = "t1",
+        Guid? owner = null)
     {
         _clock.SetUtcNow(At(2026, month, day));
-        return Row(merchant, amount, new DateOnly(2026, month, day), id);
+        return Row(merchant, amount, new DateOnly(2026, month, day), id, owner);
     }
 
-    /// <summary>A waiting row of the caller's bank, dated <paramref name="on"/>; the clock stays.</summary>
-    private async Task<BankTransaction> Row(string merchant, decimal amount, DateOnly on, string id)
+    /// <summary>A waiting row, dated <paramref name="on"/>; the clock stays.</summary>
+    private async Task<BankTransaction> Row(string merchant, decimal amount, DateOnly on, string id, Guid? owner = null)
     {
         await using var scope = ServiceProvider.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var account = await context.Set<LinkedAccount>().FirstAsync(a => a.Connection.UserId == Me.Id, Ct);
+        var ownerId = owner ?? Me.Id;
+        var account = await context.Set<LinkedAccount>().FirstAsync(a => a.Connection.UserId == ownerId, Ct);
         var row = new BankTransaction
         {
             LinkedAccountId = account.Id,

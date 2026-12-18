@@ -40,7 +40,7 @@ public interface IRecurringExpenseService
     /// Sets up a monthly one its payer's bank showed, from the latest expense of the series,
     /// whose next charge, on <paramref name="chargedOn"/>, is about to be filed as its first.
     /// It gets its expenses from the bank only (<see cref="RecurringExpense.FromBank"/>).
-    /// The caller is the payer.
+    /// The caller is the payer, whoever paid the ones before.
     /// </summary>
     Task<RecurringExpenseResponse> FromBank(RecognizedSeries seen, DateOnly chargedOn, CancellationToken ct = default);
 
@@ -158,7 +158,7 @@ internal sealed class RecurringExpenseService(
         CancellationToken ct = default)
     {
         var expense = await Repeated(seen.Earlier[^1], ct);
-        var template = await TemplateFrom(expense, RepeatFrequency.Monthly, chargedOn, ct);
+        var template = await TemplateFrom(expense, RepeatFrequency.Monthly, chargedOn, ct, userContext.User.Id);
 
         var recurring = new RecurringExpense
         {
@@ -192,17 +192,18 @@ internal sealed class RecurringExpenseService(
 
     /// <summary>
     /// An expense as the template of a repeating one from <paramref name="startsOn"/>: same
-    /// group, payer, category, merchant, division and amount. Checked as the caller.
+    /// group, payer (unless <paramref name="payerId"/> says another), category, merchant,
+    /// division and amount. Checked as the caller.
     /// </summary>
     private async Task<RecurringExpenseRequest> TemplateFrom(Expense expense, RepeatFrequency frequency,
-        DateOnly startsOn, CancellationToken ct)
+        DateOnly startsOn, CancellationToken ct, Guid? payerId = null)
     {
         var ruleId = expense.SplitRuleVersion?.SplitRuleId;
         var usualRuleId = expense.Category is { } category ? category.DefaultSplitRuleId : expense.Group.DefaultSplitRuleId;
         var template = new RecurringExpenseRequest
         {
             GroupId = expense.GroupId,
-            PaidByUserId = expense.UserId,
+            PaidByUserId = payerId ?? expense.UserId,
             CategoryId = expense.CategoryId,
             MerchantId = expense.MerchantId,
             // The rule the category (or, without one, the group) divides by anyway is left to it,

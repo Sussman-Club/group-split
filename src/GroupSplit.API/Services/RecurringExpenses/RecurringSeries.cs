@@ -22,13 +22,23 @@ public sealed record RecognizedSeries(Guid GroupId, int Count, bool AmountVaries
 /// </summary>
 /// <remarks>
 /// <para>
-/// A series is at least <see cref="FewestInARow"/> expenses in one group with the same payer
-/// and the same merchant (or, without one, the same name once case, spacing and punctuation
-/// are set aside), each between <see cref="ShortestGap"/> and <see cref="LongestGap"/> days
-/// after the one before, the latest within <see cref="LatestWithinDays"/> days. The last
+/// A series is at least <see cref="FewestInARow"/> expenses in one group with the same
+/// merchant (or, without one, the same name once case, spacing and punctuation are set
+/// aside), each between <see cref="ShortestGap"/> and <see cref="LongestGap"/> days after the
+/// one before, the latest within <see cref="LatestWithinDays"/> days. The last
 /// <see cref="FewestInARow"/> must be within a quarter of each other; earlier ones may differ
 /// more, because a subscription's price rises over the years. A series that typically costs
 /// less than <see cref="SmallestAmount"/> is not worth filing on its own.
+/// </para>
+/// <para>
+/// Who paid does not matter: in a shared home the phone bill moves from one card to another.
+/// Only when the latest is somebody else's than the one before, and that somebody pays the
+/// same merchant in another group of theirs, is it taken for their own subscription instead.
+/// </para>
+/// <para>
+/// A merchant the group was charged by twice within <see cref="ShoppingGap"/> days of each
+/// other in the last <see cref="ShoppingWithinDays"/> is a shop, not a bill: a supermarket
+/// visited about once a month is not a series.
 /// </para>
 /// <para>
 /// Some bills change name: rent from a management company that renamed itself, insurance
@@ -41,16 +51,16 @@ public sealed record RecognizedSeries(Guid GroupId, int Count, bool AmountVaries
 /// </para>
 /// <para>
 /// Expenses a repeating expense created are never evidence. A series a running or paused
-/// repeating expense of the group already covers -- same payer, same merchant or name -- is
-/// not found again. A stopped one only sets aside the expenses dated on or before the day
+/// repeating expense of the group already covers -- same merchant or name, whoever pays it --
+/// is not found again. A stopped one only sets aside the expenses dated on or before the day
 /// it was stopped: a new rent after a move is found once it has come three times.
 /// </para>
 /// </remarks>
 public interface IRecurringSeries
 {
     /// <summary>
-    /// The series a waiting bank row would be the latest of when filed, in whichever of its
-    /// owner's groups has one, or null when none does.
+    /// The series a waiting bank row would be the latest of when filed, with its owner as the
+    /// payer, in whichever of their groups has one, or null when none does.
     /// </summary>
     Task<RecognizedSeries?> ForRow(BankTransaction row, Guid ownerId, CancellationToken ct = default);
 
@@ -70,6 +80,8 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
     internal const decimal AmountSpread = 0.25m;
     internal const decimal SmallestAmount = 1.00m;
     internal const decimal DriftSpread = 0.01m;
+    internal const int ShoppingGap = 20;
+    internal const int ShoppingWithinDays = 180;
 
     /// <summary>Two years back from the latest: enough to say how many times it has come.</summary>
     private const int LookBackDays = 730;
@@ -100,14 +112,17 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
             return null;
         }
 
-        var schedules = await Schedules(ownerId, [.. history.Select(expense => expense.GroupId).Distinct()], ct);
+        var schedules = await Schedules([.. history.Select(expense => expense.GroupId).Distinct()], ct);
         var today = Today;
+        var key = Key(latest);
 
         RecognizedSeries? best = null;
         foreach (var inGroup in history.GroupBy(expense => expense.GroupId))
         {
+            var paysElsewhere = history.Any(expense =>
+                expense.GroupId != inGroup.Key && expense.PayerId == ownerId && Key(expense) == key);
             var found = Recognize(latest with { GroupId = inGroup.Key }, [.. inGroup],
-                [.. schedules.Where(schedule => schedule.GroupId == inGroup.Key)], today);
+                [.. schedules.Where(schedule => schedule.GroupId == inGroup.Key)], today, paysElsewhere);
             if (found is not null && (best is null || Better(found, best)))
             {
                 best = found;
@@ -128,25 +143,27 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
         }
 
         var history = await History(expense.UserId, expense.GroupId, latest.On, expense.Id, ct);
-        return Recognize(latest, history, [], Today);
+        return Recognize(latest, history, [], Today, paysElsewhere: false);
     }
 
     private static bool Better(RecognizedSeries found, RecognizedSeries best) =>
         found.NameDrifts != best.NameDrifts ? !found.NameDrifts : found.Count > best.Count;
 
     /// <summary>
-    /// The payer's expenses up to and including the latest's day, that could be earlier ones
-    /// of its series.
+    /// The expenses up to and including the latest's day that could be earlier ones of its
+    /// series, whoever paid them: those of <paramref name="groupId"/>, or without one of every
+    /// group <paramref name="memberId"/> is in.
     /// </summary>
-    private async Task<List<Candidate>> History(Guid payerId, Guid? groupId, DateOnly latestOn, Guid? latestId,
+    private async Task<List<Candidate>> History(Guid memberId, Guid? groupId, DateOnly latestOn, Guid? latestId,
         CancellationToken ct)
     {
         var since = new DateTimeOffset(latestOn.AddDays(-LookBackDays).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var until = new DateTimeOffset(latestOn.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
         return (await context.Set<Expense>().AsNoTracking()
-                .Where(expense => expense.UserId == payerId
-                                  && (groupId == null || expense.GroupId == groupId)
+                .Where(expense => (groupId == null
+                                      ? expense.Group.Users.Any(user => user.Id == memberId)
+                                      : expense.GroupId == groupId)
                                   && expense.Id != latestId
                                   && expense.DateTime >= since
                                   && expense.DateTime < until
@@ -173,8 +190,8 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
             .ToList();
     }
 
-    /// <summary>The payer's repeating expenses in those groups, stopped ones included.</summary>
-    private async Task<List<Schedule>> Schedules(Guid payerId, List<Guid> groupIds, CancellationToken ct) =>
+    /// <summary>The repeating expenses of those groups, stopped ones included.</summary>
+    private async Task<List<Schedule>> Schedules(List<Guid> groupIds, CancellationToken ct) =>
         (await context.Set<RecurringExpense>().AsNoTracking()
             .Where(recurring => groupIds.Contains(recurring.GroupId))
             .Select(recurring => new { recurring.GroupId, recurring.Template, recurring.StoppedAt })
@@ -182,12 +199,12 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
         .Select(recurring => new Schedule(recurring.GroupId,
             JsonSerializer.Deserialize<RecurringExpenseRequest>(recurring.Template, RecurringExpenseService.Json)!,
             recurring.StoppedAt is { } stopped ? DateOnly.FromDateTime(stopped.UtcDateTime) : null))
-        .Where(schedule => schedule.Template.PaidByUserId == payerId)
         .ToList();
 
-    /// <param name="history">The payer's other expenses in the latest's group, none after it.</param>
+    /// <param name="history">The other expenses in the latest's group, none after it.</param>
+    /// <param name="paysElsewhere">The latest's payer pays its merchant in another group too.</param>
     private static RecognizedSeries? Recognize(Candidate latest, List<Candidate> history, List<Schedule> schedules,
-        DateOnly today)
+        DateOnly today, bool paysElsewhere)
     {
         var key = Key(latest);
         if (Since(schedules, latest, drift: false) is not { } since)
@@ -195,9 +212,15 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
             return null;
         }
 
-        if (Run(Ending(latest, history.Where(expense => Key(expense) == key && expense.On > since)), today) is { } run)
+        var same = history.Where(expense => Key(expense) == key).ToList();
+        if (Shopping(latest, same))
         {
-            return Found(latest, run, nameDrifts: false);
+            return null;
+        }
+
+        if (Run(Ending(latest, same.Where(expense => expense.On > since)), today) is { } run)
+        {
+            return run[^2].PayerId != latest.PayerId && paysElsewhere ? null : Found(latest, run, nameDrifts: false);
         }
 
         if (latest.Source != TransactionSource.Bank)
@@ -206,7 +229,9 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
         }
 
         // The same bill under names that keep changing, grouped by category and an amount
-        // within a hundredth instead. Not expenses another name's own series explains.
+        // within a hundredth instead, and only the payer's own: a different name and a
+        // different card are too little to go on. Not expenses another name's own series
+        // explains.
         var explained = history
             .GroupBy(Key)
             .Where(same => same.Key != key && Run(Dated(same), today) is not null)
@@ -215,7 +240,7 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
             .ToHashSet();
         var pool = history
             .Where(expense => expense.Source == TransactionSource.Bank && expense.CategoryId is not null &&
-                              !explained.Contains(expense.Id))
+                              expense.PayerId == latest.PayerId && !explained.Contains(expense.Id))
             .ToList();
 
         // A row is not in a category until it is filed, so each one its payer's bank charges
@@ -262,6 +287,17 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
         }
 
         return covering.Select(schedule => schedule.StoppedOn!.Value).DefaultIfEmpty(DateOnly.MinValue).Max();
+    }
+
+    /// <summary>
+    /// Whether the merchant charged twice within <see cref="ShoppingGap"/> days in the
+    /// <see cref="ShoppingWithinDays"/> before the latest, the latest included.
+    /// </summary>
+    private static bool Shopping(Candidate latest, List<Candidate> same)
+    {
+        var from = latest.On.AddDays(-ShoppingWithinDays);
+        var days = same.Where(expense => expense.On >= from).Select(expense => expense.On).Append(latest.On).Order().ToList();
+        return days.Zip(days.Skip(1)).Any(pair => pair.Second.DayNumber - pair.First.DayNumber < ShoppingGap);
     }
 
     private static string Key(Candidate expense) => expense.MerchantId?.ToString() ?? "name:" + Normalized(expense.Name);
@@ -340,11 +376,10 @@ internal sealed class RecurringSeries(AppDbContext context, TimeProvider clock) 
     /// <see cref="DriftSpread"/> too, since its next charge may come under yet another name.
     /// </remarks>
     private static bool Covers(RecurringExpenseRequest template, Candidate latest, bool drift) =>
-        template.PaidByUserId == latest.PayerId &&
-        (template.MerchantId is not null && template.MerchantId == latest.MerchantId ||
-         Normalized(template.Name) == Normalized(latest.Name) ||
-         drift && template.CategoryId == latest.CategoryId &&
-         Math.Abs(template.Amount - latest.Amount) <= latest.Amount * DriftSpread);
+        template.MerchantId is not null && template.MerchantId == latest.MerchantId ||
+        Normalized(template.Name) == Normalized(latest.Name) ||
+        drift && template.CategoryId == latest.CategoryId &&
+        Math.Abs(template.Amount - latest.Amount) <= latest.Amount * DriftSpread;
 
     /// <summary>A name with case, spacing and punctuation set aside: "Rent " and "rent." are one.</summary>
     internal static string Normalized(string name)

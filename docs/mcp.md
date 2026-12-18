@@ -83,8 +83,8 @@ its amount. A tie, or a row two occurrences both want, is left to the inbox's
 suggestions. The link goes through the same code as `link_bank_row`, and the expense
 then takes the bank's date and amount: a split by rule, category or group is divided
 again, and typed shares are scaled in proportion. Later occurrences take the new amount
-too; when the payer's two expenses of the series before it (same group, same merchant
-or name, however they were entered) cost exactly the old amount, the payer gets a push
+too; when the two expenses of the series before it (same group, same merchant or name,
+whoever paid them and however they were entered) cost exactly the old amount, the payer gets a push
 saying the price changed and the listing shows `previousAmount`. An ordinary edit to an
 expense's amount alone is still refused.
 
@@ -98,15 +98,18 @@ row pause the repeating expense with `pausedForNoCharge`; resuming clears it.
 
 Series nobody set up are found in the bank. After every sync, and in the daily run, a waiting
 row is the next charge of a monthly series when, filed, it would be the latest of at least
-three expenses in one group with the same payer and the same merchant (or, without one, the
-same name ignoring case and punctuation), each 25 to 38 days after the one before, the
-latest within 40 days, the last three within 25% of each other, typically costing at
-least 1.00. Bills whose name changes are caught by category instead, among expenses
-filed from bank rows only, with amounts within 1% of each other. When the last three
-before the row (two, when there are only two) are in one category and divided alike,
-with the same people each taking the same share, the series becomes a repeating
-expense with `fromBank` set, built from the latest of them, and the row is filed as its
-first expense. The payer gets one push saying so, which opens the group's repeating
+three expenses in one group with the same merchant (or, without one, the same name
+ignoring case and punctuation), each 25 to 38 days after the one before, the latest
+within 40 days, the last three within 25% of each other, typically costing at least
+1.00. Who paid does not matter, so a bill that moved to another member's card is still
+one series, unless the row's owner pays that merchant in another group of theirs, which
+makes it their own subscription. A merchant the group was charged by twice within 20 days
+in the last six months is a shop, not a bill, and is never a series. Bills whose name
+changes are caught by category instead, among the payer's own expenses filed from bank
+rows only, with amounts within 1% of each other. When the last three before the row (two,
+when there are only two) are in one category, the series becomes a repeating expense
+with `fromBank` set, built from the latest of them with the row's owner as its payer, and
+the row is filed as its first expense, divided the way the latest was. The payer gets one push saying so, which opens the group's repeating
 expenses. Occurrences of repeating expenses are never evidence. A running or
 paused repeating expense of the group covering the series means it is not found again;
 a stopped one only sets aside the expenses dated on or before the day it was stopped,
@@ -116,7 +119,9 @@ One with `fromBank` gets no expense ahead of its charge and is never marked not 
 Its `nextOn` is the day the next charge is expected around. A waiting row that
 qualifies as an occurrence on one of its days, from `nextOn` on, is filed as its next
 expense, through the same code as a created occurrence and `link_bank_row`, so it takes
-the bank's day and amount. A month the bank shows nothing for is passed over. A row the
+the bank's day and amount. The row can come from any member's bank: its owner becomes
+the payer of that expense and of the ones still to come, unless they pay the merchant in
+another group. A month the bank shows nothing for is passed over. A row the
 app filed and somebody sent back to the inbox, by deleting its expense, is left for a
 person.
 
