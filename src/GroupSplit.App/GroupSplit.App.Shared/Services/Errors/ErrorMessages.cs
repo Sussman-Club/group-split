@@ -92,7 +92,7 @@ public static class ErrorMessages
         [ErrorCodes.ReceiptItemNotFound] = "That line is no longer on the bill.",
         [ErrorCodes.ReceiptAttachmentNotFound] = "That receipt file is no longer attached to this expense.",
         [ErrorCodes.ReceiptAttachmentInvalid] = "Choose a JPG, PNG, WebP, or PDF file no larger than 10 MB.",
-        [ErrorCodes.ReceiptTranscriptionUnavailable] = "Receipt transcription is not switched on for this app yet.",
+        [ErrorCodes.ReceiptTranscriptionUnavailable] = "Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself.",
         [ErrorCodes.ReceiptTranscriptionProviderUnavailable] = "We could not read that receipt just now. Please try again in a few minutes, or enter the details yourself.",
         [ErrorCodes.ReceiptAlreadyFiled] = "This receipt has already been filed. Refresh your inbox.",
         [ErrorCodes.ReceiptAlreadyAttached] = "That expense already has an itemized receipt. Choose another expense.",

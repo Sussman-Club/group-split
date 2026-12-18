@@ -43,7 +43,7 @@ public sealed record DecisionAnswer(string Choice, double Confidence);
 /// <c>groupsplit.decision.*</c>.
 /// </para>
 /// </remarks>
-public sealed class DecisionClient(HttpClient http, IOptions<FilingSuggestionOptions> options) : IDecisionClient
+public sealed class DecisionClient(HttpClient http, IOptions<FilingSuggestionOptions> options, PaidOperationGate paidOperations) : IDecisionClient
 {
     /// <summary>The source the spans come from, which the tracer has to be told to listen to.</summary>
     public const string ActivitySourceName = "GroupSplit.FilingSuggestions";
@@ -67,6 +67,13 @@ public sealed class DecisionClient(HttpClient http, IOptions<FilingSuggestionOpt
         IReadOnlyDictionary<string, string> choices,
         CancellationToken ct = default)
     {
+        // Over today's cap reads as no answer, which every caller already
+        // treats as "no suggestion".
+        if (!await paidOperations.TryTake(GroupSplit.Shared.PaidOperationNames.Decision, ct))
+        {
+            return null;
+        }
+
         var settings = options.Value;
         var endpoint = new Uri(settings.Endpoint!, "providers/microsoft/v1/systemone");
 

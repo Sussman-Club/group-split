@@ -2,9 +2,11 @@ using System.ClientModel;
 using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
+using GroupSplit.API.Test.Base;
 using GroupSplit.API.Services.ReceiptTranscription;
 using GroupSplit.API.Services.ReceiptTranscription.AzureOpenAI;
 using GroupSplit.Shared;
+using GroupSplit.Shared.Errors;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,7 +68,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
                 totalPrice = 10m, taxAmount = 0m, taxRate = rate, isTaxable = true } }
         });
         var provider = new AzureOpenAIReceiptTranscriptionProvider(new StubChatClient(json),
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
         var receipt = await provider.Transcribe(new ReceiptSourceDocument(Guid.NewGuid(), "receipt.jpg", "image/jpeg", [1]));
         var item = Assert.Single(receipt.Items);
         Assert.Equal(expected, item.TaxRate);
@@ -93,7 +95,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
                 totalPrice = 10m, taxAmount = tax, taxRate = rate, isTaxable = true } }
         });
         var provider = new AzureOpenAIReceiptTranscriptionProvider(new StubChatClient(json),
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
         var receipt = await provider.Transcribe(new ReceiptSourceDocument(Guid.NewGuid(), "receipt.jpg", "image/jpeg", [1]));
         Assert.Equal(expected, Assert.Single(receipt.Items).TaxRate);
     }
@@ -123,7 +125,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
             }
         });
         var provider = new AzureOpenAIReceiptTranscriptionProvider(new StubChatClient(json),
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
         var receipt = await provider.Transcribe(new ReceiptSourceDocument(Guid.NewGuid(), "receipt.jpg", "image/jpeg", [1]));
         Assert.Equal(expected, receipt.Items[0].TaxRate);
         Assert.Equal(expected, receipt.Items[1].TaxRate);
@@ -144,7 +146,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
             "\"totalPrice\":-2.00,\"taxAmount\":0,\"taxRate\":null,\"isTaxable\":null}]}");
         var provider = new AzureOpenAIReceiptTranscriptionProvider(
             client,
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
 
         var receipt = await provider.Transcribe(
             new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1, 2, 3]),
@@ -176,7 +178,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
         var provider = new AzureOpenAIReceiptTranscriptionProvider(
             new StubChatClient("{\"purchaseDate\":\"23/09/2026\",\"subtotal\":5,\"tax\":0,\"tip\":0,\"total\":5," +
                 "\"items\":[{\"name\":\"Soup\",\"unitPrice\":5,\"quantity\":1,\"totalPrice\":5,\"taxAmount\":0}]}"),
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
 
         var receipt = await provider.Transcribe(
             new ReceiptSourceDocument(Guid.NewGuid(), "lunch.jpg", "image/jpeg", [1]),
@@ -191,7 +193,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
     {
         var provider = new AzureOpenAIReceiptTranscriptionProvider(
             new StubChatClient(new HttpRequestException("Azure is unavailable")),
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
 
         var error = await Assert.ThrowsAsync<BadGatewayException>(() => provider.Transcribe(
             new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]),
@@ -213,7 +215,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
                 "\"items\":[{\"name\":\"Bananas\",\"unitPrice\":3.33333,\"quantity\":3.00049," +
                 "\"totalPrice\":10.004,\"taxAmount\":0.8255,\"taxRate\":8.250049,\"isTaxable\":true}," +
                 "{\"name\":\"Bag\",\"unitPrice\":0.1,\"quantity\":0,\"totalPrice\":0.1,\"taxAmount\":0,\"taxRate\":825}]}"),
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
 
         var receipt = await provider.Transcribe(
             new ReceiptSourceDocument(Guid.NewGuid(), "market.jpg", "image/jpeg", [1]),
@@ -239,7 +241,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
     {
         var noItems = await new AzureOpenAIReceiptTranscriptionProvider(
                 new StubChatClient("{\"merchantName\":null,\"subtotal\":0,\"tax\":0,\"tip\":0,\"total\":0,\"items\":null}"),
-                NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance)
+                PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance)
             .Transcribe(new ReceiptSourceDocument(Guid.NewGuid(), "blank.jpg", "image/jpeg", [1]),
                 TestContext.Current.CancellationToken);
 
@@ -251,7 +253,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
                     "\"items\":[null," +
                     "{\"name\":null,\"unitPrice\":4,\"quantity\":1,\"totalPrice\":4,\"taxAmount\":0}," +
                     "{\"name\":\" \",\"unitPrice\":0,\"quantity\":1,\"totalPrice\":0,\"taxAmount\":0}]}"),
-                NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance)
+                PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance)
             .Transcribe(new ReceiptSourceDocument(Guid.NewGuid(), "smudged.jpg", "image/jpeg", [1]),
                 TestContext.Current.CancellationToken);
 
@@ -270,7 +272,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
         var timingOut = new AzureOpenAIReceiptTranscriptionProvider(
             new StubChatClient(new TaskCanceledException("The operation was cancelled because it exceeded the configured timeout.",
                 new TimeoutException())),
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
 
         var error = await Assert.ThrowsAsync<BadGatewayException>(() => timingOut.Transcribe(
             new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]),
@@ -281,7 +283,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
         await cancelled.CancelAsync();
         var abandoned = new AzureOpenAIReceiptTranscriptionProvider(
             new StubChatClient(new OperationCanceledException(cancelled.Token)),
-            NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => abandoned.Transcribe(
             new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]), cancelled.Token));
@@ -325,6 +327,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddReceiptTranscription(configuration);
+        services.AddSingleton(PaidOperationGates.Over());
         services.AddKeyedSingleton<IChatClient>(
             "receipt-transcription",
             new StubChatClient("{\"items\":[]}"));
@@ -342,7 +345,8 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
     {
         var client = new StubChatClient("""{"subtotal":10,"tax":0,"tip":0,"total":10,"items":[]}""",
             new HttpRequestException("Azure is busy"));
-        var provider = new AzureOpenAIReceiptTranscriptionProvider(client, NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+        var gate = PaidOperationGates.Over();
+        var provider = new AzureOpenAIReceiptTranscriptionProvider(client, gate, NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
 
         var receipt = await provider.Transcribe(
             new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]),
@@ -350,6 +354,28 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
 
         Assert.Equal(10, receipt.Total);
         Assert.Equal(2, client.Calls);
+        // One receipt, counted once against the service-wide cap (#461).
+        var usage = (await gate.List(TestContext.Current.CancellationToken))
+            .Single(operation => operation.Operation == PaidOperationNames.ReceiptTranscription);
+        Assert.Equal(1, usage.UsedToday);
+    }
+
+    /// <summary>
+    /// The day's service-wide cap running out refuses the next receipt before the model is
+    /// asked (#461).
+    /// </summary>
+    [Fact]
+    public async Task A_capped_transcription_is_refused_before_the_model_is_asked()
+    {
+        var gate = PaidOperationGates.Over(new() { [PaidOperationNames.ReceiptTranscription] = 0 });
+        var client = new StubChatClient("""{"subtotal":10,"tax":0,"tip":0,"total":10,"items":[]}""");
+        var provider = new AzureOpenAIReceiptTranscriptionProvider(client, gate, NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+
+        var refusal = await Assert.ThrowsAsync<ConflictException>(() => provider.Transcribe(
+            new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]), TestContext.Current.CancellationToken));
+
+        Assert.Equal(ErrorCodes.ReceiptTranscriptionUnavailable, refusal.Code);
+        Assert.Equal(0, client.Calls);
     }
 
     [Fact]
@@ -359,7 +385,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
         var refused = new StubChatClient(new ClientResultException("unsupported file", new StubResponse(400)));
         foreach (var client in new[] { timingOut, refused })
         {
-            var provider = new AzureOpenAIReceiptTranscriptionProvider(client, NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
+            var provider = new AzureOpenAIReceiptTranscriptionProvider(client, PaidOperationGates.Over(), NullLogger<AzureOpenAIReceiptTranscriptionProvider>.Instance);
             await Assert.ThrowsAsync<BadGatewayException>(() => provider.Transcribe(
                 new ReceiptSourceDocument(Guid.NewGuid(), "dinner.jpg", "image/jpeg", [1]),
                 TestContext.Current.CancellationToken));

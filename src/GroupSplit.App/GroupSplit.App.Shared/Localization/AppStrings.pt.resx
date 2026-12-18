@@ -2706,8 +2706,8 @@
   <data name="Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places." xml:space="preserve">
     <value>O subtotal, imposto, gorjeta e total devem ser montantes não negativos com até duas casas decimais.</value>
   </data>
-  <data name="Receipt transcription is not switched on for this app yet." xml:space="preserve">
-    <value>A leitura automática de recibos ainda não está ativa.</value>
+  <data name="Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself." xml:space="preserve">
+    <value>A leitura automática de recibos não está disponível neste momento. Pode carregar o recibo e preenchê-lo à mão.</value>
   </data>
   <data name="Recent expenses" xml:space="preserve">
     <value>Despesas recentes</value>
