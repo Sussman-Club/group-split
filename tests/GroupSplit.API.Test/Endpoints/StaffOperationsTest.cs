@@ -207,6 +207,21 @@ public class StaffOperationsTest : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_staff_read_the_sign_up_funnel()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var range = $"/staff/signup-funnel?from={today.AddDays(-7):yyyy-MM-dd}&to={today:yyyy-MM-dd}";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await _host.Client.GetAsync(range, Ct)).StatusCode);
+
+        using var staff = Staff();
+        var funnel = (await staff.GetFromJsonAsync<SignUpFunnelResponse>(range, Ct))!;
+        Assert.Equal(today, funnel.To);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await staff.GetAsync($"/staff/signup-funnel?from={today:yyyy-MM-dd}&to={today.AddDays(-1):yyyy-MM-dd}", Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Staff_can_page_all_active_accounts_and_filter_the_directory()
     {
         using (var scope = _host.Services.CreateScope())
