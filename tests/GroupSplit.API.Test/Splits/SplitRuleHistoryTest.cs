@@ -398,15 +398,13 @@ public class SplitRuleHistoryTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 /// The same thing over real HTTP, because the body is a bare JSON array and the polymorphic
 /// definitions inside it are the part a service test never exercises.
 /// </summary>
-public class SplitRuleHistoryEndpointTest : IAsyncLifetime
+public class SplitRuleHistoryEndpointTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 

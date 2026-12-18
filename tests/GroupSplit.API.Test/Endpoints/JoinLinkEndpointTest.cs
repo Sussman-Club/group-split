@@ -18,14 +18,12 @@ namespace GroupSplit.API.Test.Endpoints;
 /// holding it is told anything useful. Two clients, because the whole point is that the
 /// second person is somebody the group had no way to reach.
 /// </remarks>
-public class JoinLinkEndpointTest : IAsyncLifetime
+public class JoinLinkEndpointTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
