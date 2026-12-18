@@ -329,18 +329,19 @@ public class FileBankTransactionDialogTest : ComponentTest
 
     /// <summary>
     /// A row that looks like the next charge of a monthly series offers to repeat it: the
-    /// listing's row does not carry the series, so the dialog reads the row's own page.
+    /// listing's row does not carry the series, so the dialog reads the row's own page. The
+    /// series' group is preselected, since the hint only shows there; nobody has to pick it
+    /// to find out.
     /// </summary>
     [Fact]
-    public async Task A_row_of_a_monthly_series_preselects_every_month_with_a_hint()
+    public async Task A_row_of_a_monthly_series_preselects_its_group_and_every_month_with_a_hint()
     {
         _inbox.Setup(client => client.GetBankTransactionAsync(Row.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Row with { Repeats = new RecurringSeriesHint(Flat.Id, RepeatFrequency.Monthly, 4) });
 
         var (provider, reference) = await OpenAsync();
-        var decisions = provider.FindComponent<ExpenseDecisions>();
-        await provider.InvokeAsync(() => decisions.Instance.GroupIdChanged.InvokeAsync(Flat.Id));
 
+        Assert.Equal(Flat.Id, provider.FindComponent<ExpenseDecisions>().Instance.GroupId);
         var repeat = provider.FindComponent<MudSelect<RepeatFrequency?>>();
         Assert.Equal(RepeatFrequency.Monthly, repeat.Instance.Value);
         Assert.Contains("Looks like this repeats every month (4 times so far)", provider.Markup, StringComparison.Ordinal);

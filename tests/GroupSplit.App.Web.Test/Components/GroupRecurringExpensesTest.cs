@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using GroupSplit.App.Shared.Components;
 using GroupSplit.App.Shared.Services.Commands;
+using GroupSplit.App.Shared.Services.Users;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -138,6 +139,19 @@ public class GroupRecurringExpensesTest : ComponentTest
         await Button(section, "Keep it").ClickAsync(new MouseEventArgs());
 
         section.WaitForAssertion(() => Assert.Empty(section.FindAll("[data-testid=recurring-not-seen]")));
+    }
+
+    [Fact]
+    public async Task The_payer_reads_not_seen_about_their_own_bank()
+    {
+        Services.AddSingleton(Mock.Of<IUserLogin>(login => login.User == new UserInfo(Ana, "Ana", null, null)));
+        var missing = new RecurringOccurrenceResponse(Guid.NewGuid(), new DateOnly(2026, 11, 1), 900, OccurrenceBankCheck.NotSeen);
+        Listing(ARent() with { NotSeen = missing });
+
+        var (section, _) = await RenderAsync();
+
+        Assert.Contains("No charge in your bank matched the one on 1 Nov 2026 ($900.00).",
+            section.Find("[data-testid=recurring-not-seen]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]

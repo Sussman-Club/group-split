@@ -82,7 +82,9 @@ internal sealed class RecurringExpenseService(
 
         var rows = await dbContext.Set<RecurringExpense>().AsNoTracking()
             .Where(recurring => recurring.GroupId == groupId && recurring.StoppedAt == null)
-            .OrderBy(recurring => recurring.NextOn)
+            // A paused one has no next day to show, so it goes after the running ones.
+            .OrderBy(recurring => recurring.PausedAt != null)
+            .ThenBy(recurring => recurring.NextOn)
             .ToListAsync(ct);
 
         return await Describe(rows, ct);

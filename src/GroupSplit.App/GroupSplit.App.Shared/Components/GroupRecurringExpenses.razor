@@ -8,6 +8,8 @@
 @inject ApiErrorPresenter Errors
 @inject IDialogService DialogService
 @inject LocalClock Clock
+@using GroupSplit.App.Shared.Services.Users
+@inject IUserLogin UserLogin
 
 @* A group's repeating expenses (#546): what comes round next, and pausing, changing or
    stopping one. The expenses they add are ordinary ones, edited from the activity list. *@
@@ -77,7 +79,9 @@
                     @if (item.NotSeen is { } missing)
                     {
                         <MudAlert Severity="Severity.Warning" Dense="true" data-testid="recurring-not-seen">
-                            <div>@Loc["No charge in {0}'s bank matched the one on {1} ({2}).", item.PaidByUserName, missing.On.ToString("d MMM yyyy"), missing.Amount.ToMoney(item.Details.Currency ?? Group.Currency)]</div>
+                            <div>@(item.Details.PaidByUserId == UserLogin.User?.Id
+                                ? Loc["No charge in your bank matched the one on {0} ({1}).", missing.On.ToString("d MMM yyyy"), missing.Amount.ToMoney(item.Details.Currency ?? Group.Currency)]
+                                : Loc["No charge in {0}'s bank matched the one on {1} ({2}).", item.PaidByUserName, missing.On.ToString("d MMM yyyy"), missing.Amount.ToMoney(item.Details.Currency ?? Group.Currency)])</div>
                             <div class="gs-inline" style="gap: 4px">
                                 <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => KeepAsync(missing))">@Loc["Keep it"]</MudButton>
                                 <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => DeleteOccurrenceAsync(item, missing))">@Loc["Delete the expense"]</MudButton>

@@ -508,12 +508,20 @@
     /// unless the person has already said otherwise. Only a preselection: whatever is
     /// selected when the button is pressed is what gets sent.
     /// </summary>
+    /// <remarks>
+    /// A monthly series wins over the classifier: three or more of these already went to
+    /// its group, and the repeat it offers only shows there.
+    /// </remarks>
     private async Task ApplySuggestionAsync()
     {
-        if (_suggestion is not { } suggestion || _pickedByHand)
+        if (_pickedByHand)
             return;
 
-        if (suggestion.IsPersonal)
+        if (_series is { } series && _groups.FirstOrDefault(group => group.Id == series.GroupId) is { } seriesGroup)
+            _groupId = seriesGroup.IsPersonal ? null : seriesGroup.Id;
+        else if (_suggestion is not { } suggestion)
+            return;
+        else if (suggestion.IsPersonal)
             _groupId = null;
         else if (_groups.Any(group => group.Id == suggestion.GroupId))
             _groupId = suggestion.GroupId;

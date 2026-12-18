@@ -6108,6 +6108,9 @@
   <data name="Price changed from {0} to {1}" xml:space="preserve">
     <value>El precio cambió de {0} a {1}</value>
   </data>
+  <data name="No charge in your bank matched the one on {0} ({1})." xml:space="preserve">
+    <value>Ningún cargo en tu banco coincidió con el del {0} ({1}).</value>
+  </data>
   <data name="No charge in {0}&#x27;s bank matched the one on {1} ({2})." xml:space="preserve">
     <value>Ningún cargo en el banco de {0} coincidió con el del {1} ({2}).</value>
   </data>
