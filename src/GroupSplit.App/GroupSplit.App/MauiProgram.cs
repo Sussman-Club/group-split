@@ -16,6 +16,7 @@ public static class MauiProgram
         builder.Services.AddTransient<MainPage>();
 #if ANDROID
         builder.Services.AddSingleton<Shared.Services.IReceiptCamera, NativeReceiptCamera>();
+        builder.Services.AddSingleton<Shared.Services.SharedReceipts>();
 #endif
 
 #if DEBUG
