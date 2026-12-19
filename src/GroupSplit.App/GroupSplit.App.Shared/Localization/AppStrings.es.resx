@@ -6243,4 +6243,10 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>No se pudo copiar. Selecciona la dirección y cópiala a mano.</value>
   </data>
+  <data name="1 file was left out: only photos and PDFs up to 10 MB can be read as receipts." xml:space="preserve">
+    <value>Se dejó fuera 1 archivo: solo se pueden leer como recibo fotos y PDF de hasta 10 MB.</value>
+  </data>
+  <data name="{0} files were left out: only photos and PDFs up to 10 MB can be read as receipts." xml:space="preserve">
+    <value>Se dejaron fuera {0} archivos: solo se pueden leer como recibo fotos y PDF de hasta 10 MB.</value>
+  </data>
 </root>
