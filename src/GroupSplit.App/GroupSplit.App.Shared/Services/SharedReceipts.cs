@@ -28,7 +28,9 @@ public sealed class SharedReceipts
 
     public bool HasPending
     {
-        get { lock (_gate)
+        get
+        {
+            lock (_gate)
             {
                 return _pending is not null;
             }
