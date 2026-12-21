@@ -1,6 +1,7 @@
 ﻿using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
+using GroupSplit.API.Services.Plans;
 using GroupSplit.Data.Entities;
 using GroupSplit.Data;
 using GroupSplit.Shared;
@@ -110,14 +111,15 @@ public static class UserApi
         private RouteHandlerBuilder MapGetCurrentUser()
         {
             return group.MapGet("/me", (
-                    ICurrentUser currentUser) =>
+                    ICurrentUser currentUser, TimeProvider clock) =>
                 {
                     var user = currentUser.User;
                     var userInfo = new UserInfo(user.Id, user.FirstName, user.LastName, user.Email,
                         PreferredLanguage: user.PreferredLanguage, OnboardingGroupId: user.Onboarding.GroupId,
                         OnboardingChecklistDismissed: user.Onboarding.ChecklistDismissed,
                         OnboardingExpenseDismissed: user.Onboarding.ExpenseDismissed,
-                        OnboardingBankDismissed: user.Onboarding.BankDismissed);
+                        OnboardingBankDismissed: user.Onboarding.BankDismissed,
+                        Plan: PlanService.Describe(user.Plan, clock.GetUtcNow()));
                     return Results.Ok(userInfo);
                 })
                 .WithName("GetCurrentUser")

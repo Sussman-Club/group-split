@@ -81,6 +81,12 @@ public static class ErrorCodes
     public const string MerchantEditForbidden = "MERCHANT_EDIT_FORBIDDEN";
 
     /// <summary>
+    /// Linking a bank or reading a receipt, by an account on the Free plan. Both cost money
+    /// each time, so they come with Connected. Nothing was sent to the bank or the model.
+    /// </summary>
+    public const string ConnectedPlanRequired = "CONNECTED_PLAN_REQUIRED";
+
+    /// <summary>
     /// The token is valid and names an account that has been deleted. Its login is being
     /// deleted at the identity provider, or was a moment ago and this token predates that;
     /// either way nothing is provisioned in its place.

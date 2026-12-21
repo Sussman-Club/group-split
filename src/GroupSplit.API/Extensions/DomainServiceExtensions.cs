@@ -51,6 +51,8 @@ public static class DomainServiceExtensions
             services.AddScoped<PushNotificationQueue>();
             services.AddScoped<NotificationRetention>();
             services.AddOptions<PaidOperationOptions>();
+            services.AddOptions<Services.Plans.PlanOptions>();
+            services.AddScoped<Services.Plans.PlanService>();
             services.AddSingleton<PaidOperationGate>();
             services.AddBackgroundJobs();
             services.AddScoped<ILoginDeletion, LoginDeletion>();

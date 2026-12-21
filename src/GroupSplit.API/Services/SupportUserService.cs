@@ -47,7 +47,9 @@ public sealed class SupportUserService(AppDbContext db)
     {
         var user = await Describe(db.Set<User>().Where(u => u.Id == id && u.Kind == UserKind.Account)).SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.UserNotFound, "Account not found.");
-        return user;
+        var plan = await db.Set<User>().AsNoTracking().Where(u => u.Id == id)
+            .Select(u => new AccountPlan { Kind = u.Plan.Kind, EndsAt = u.Plan.EndsAt }).SingleAsync(ct);
+        return user with { Plan = Plans.PlanService.Describe(plan, DateTimeOffset.UtcNow) };
     }
 
     private IQueryable<SupportUserResponse> Describe(IQueryable<User> query) => query.Select(u =>

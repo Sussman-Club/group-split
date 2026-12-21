@@ -33,6 +33,7 @@ public static class ReceiptInboxApi
 
             return Results.Ok(await transcription.Transcribe(form, ct));
         }).WithName("TranscribeInboxReceipt").Produces<ReceiptDraftResponse>()
+          .ProducesProblem(StatusCodes.Status403Forbidden)
           .ProducesProblem(StatusCodes.Status502BadGateway)
           .RateLimitedAs(ApiRateLimitPolicies.Transcription);
 

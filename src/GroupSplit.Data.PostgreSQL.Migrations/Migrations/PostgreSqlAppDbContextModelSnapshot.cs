@@ -2501,6 +2501,34 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
             modelBuilder.Entity("GroupSplit.Data.Entities.User", b =>
                 {
+                    b.OwnsOne("GroupSplit.Data.Entities.AccountPlan", "Plan", b1 =>
+                        {
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTimeOffset?>("EndsAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("PlanEndsAt");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(16)
+                                .HasColumnType("character varying(16)")
+                                .HasColumnName("PlanKind");
+
+                            b1.Property<string>("Reason")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("PlanReason");
+
+                            b1.HasKey("UserId");
+
+                            b1.ToTable("User");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UserId");
+                        });
+
                     b.OwnsOne("GroupSplit.Data.Entities.OnboardingState", "Onboarding", b1 =>
                         {
                             b1.Property<Guid>("UserId")
@@ -2531,6 +2559,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         });
 
                     b.Navigation("Onboarding")
+                        .IsRequired();
+
+                    b.Navigation("Plan")
                         .IsRequired();
                 });
 

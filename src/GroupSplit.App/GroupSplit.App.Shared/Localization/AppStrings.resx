@@ -6243,4 +6243,28 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>Could not copy it. Select the address and copy it by hand.</value>
   </data>
+  <data name="Your plan" xml:space="preserve">
+    <value>Your plan</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Free" xml:space="preserve">
+    <value>Free</value>
+  </data>
+  <data name="Bank sync and receipt reading are included, free of charge." xml:space="preserve">
+    <value>Bank sync and receipt reading are included, free of charge.</value>
+  </data>
+  <data name="Bank sync and receipt reading are included." xml:space="preserve">
+    <value>Bank sync and receipt reading are included.</value>
+  </data>
+  <data name="Included until {0}." xml:space="preserve">
+    <value>Included until {0}.</value>
+  </data>
+  <data name="Groups, expenses and settling up are free. Linking a bank and reading receipts come with the Connected plan." xml:space="preserve">
+    <value>Groups, expenses and settling up are free. Linking a bank and reading receipts come with the Connected plan.</value>
+  </data>
+  <data name="Linking a bank and reading receipts come with the Connected plan. You can still add expenses by hand." xml:space="preserve">
+    <value>Linking a bank and reading receipts come with the Connected plan. You can still add expenses by hand.</value>
+  </data>
 </root>

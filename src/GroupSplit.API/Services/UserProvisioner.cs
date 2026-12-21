@@ -1,10 +1,13 @@
 using System.Security.Claims;
 using GroupSplit.API.Errors;
+using GroupSplit.API.Services.Plans;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Data.Extensions;
+using GroupSplit.Shared;
 using GroupSplit.Shared.Errors;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace GroupSplit.API.Services;
@@ -28,7 +31,8 @@ public interface IUserProvisioner
 /// collides is not refused: the person is known by their subject, so they carry on under
 /// the address already stored, and the collision is logged under the same code.
 /// </remarks>
-internal sealed class UserProvisioner(AppDbContext context, ILogger<UserProvisioner> logger) : IUserProvisioner
+internal sealed class UserProvisioner(AppDbContext context, IOptions<PlanOptions> plans, ILogger<UserProvisioner> logger)
+    : IUserProvisioner
 {
     public async Task<User> GetOrCreate(
         ClaimsPrincipal principal,
@@ -81,6 +85,11 @@ internal sealed class UserProvisioner(AppDbContext context, ILogger<UserProvisio
         {
             Identity = new UserIdentity { IdentityId = identityId }
         };
+
+        if (plans.Value.NewAccountsConnected)
+        {
+            user.Plan = new AccountPlan { Kind = PlanKind.Connected, Reason = "New accounts are Connected here" };
+        }
 
         ApplyProfile(user, principal, email);
 

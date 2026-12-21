@@ -20,6 +20,8 @@ public class UserSeeder(AppDbContext db, ILogger<UserSeeder> logger, ISeedDataSo
             LastName = dto.LastName,
             Email = dto.Email,
             Identity = new UserIdentity { IdentityId = dto.ExternalUserId },
+            // So the demo accounts can link a bank and read receipts from the start.
+            Plan = new AccountPlan { Kind = GroupSplit.Shared.PlanKind.Connected, Reason = "Demo account" },
         };
 
         foreach (var groupId in dto.GroupIds)
