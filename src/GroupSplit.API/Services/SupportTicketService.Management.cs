@@ -71,19 +71,9 @@ public sealed partial class SupportTicketService
             _ => throw InvalidFields()
         };
         var rows = await ordered.Skip(filter.Page * PageSize).Take(PageSize + 1)
-            .Select(t => new
-            {
-                t.Id,
-                t.ReporterUserId,
-                t.AssignedUserId,
-                t.Type,
-                t.Status,
-                t.Priority,
-                t.ClassificationNeedsReview,
-                t.Title,
-                t.CreatedAt,
-                t.UpdatedAt
-            }).ToListAsync(ct);
+            .Select(t => new TicketRow(t.Id, t.ReporterUserId, t.AssignedUserId, t.Type, t.Status, t.Priority,
+                t.ClassificationNeedsReview, t.Title, t.CreatedAt, t.UpdatedAt))
+            .ToListAsync(ct);
         var names = await Names(rows.SelectMany(t => new[] { t.ReporterUserId, t.AssignedUserId ?? Guid.Empty }), ct);
         return new(rows.Take(PageSize).Select(t => new SupportTicketSummary(t.Id, t.ReporterUserId, t.AssignedUserId,
             t.Type.ToString(), t.Status.ToString(), t.Priority.ToString(), t.ClassificationNeedsReview,
@@ -93,6 +83,14 @@ public sealed partial class SupportTicketService
             ReporterName = names.GetValueOrDefault(t.ReporterUserId, "Deleted account")
         }).ToList(), rows.Count > PageSize);
     }
+
+    /// <summary>
+    /// One listed ticket as read. A named type: with a ten-field anonymous type here, the
+    /// coverage-instrumented integration run threw InvalidProgramException on Linux.
+    /// </summary>
+    private sealed record TicketRow(Guid Id, Guid ReporterUserId, Guid? AssignedUserId, SupportTicketType Type,
+        SupportTicketStatus Status, SupportTicketPriority Priority, bool ClassificationNeedsReview, string Title,
+        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
     public async Task BulkUpdateAsync(BulkTicketUpdateRequest request, Guid actorUserId, CancellationToken ct)
     {
