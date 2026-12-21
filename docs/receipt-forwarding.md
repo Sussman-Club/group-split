@@ -1,8 +1,9 @@
 # Receipt forwarding
 
 Each user can forward a receipt or order confirmation email to a personal address. The PDFs
-and photos attached to it are read into that user's receipt inbox, the same way an upload
-is. Nothing is filed as an expense until the user does it.
+and photos attached to it, or the email itself when nothing is attached, are read into that
+user's receipt inbox, the same way an upload is. Nothing is filed as an expense until the
+user does it.
 
 Mail arrives through [Resend's inbound email](https://resend.com/docs/dashboard/receiving/introduction).
 Forwarding is off until the domain, the webhook secret and the API key are all set. While it
@@ -38,13 +39,17 @@ dropped from then on. Deleting an account deletes its address.
    most), checks that its first bytes match its type, and imports it through
    `ReceiptImportService`. That is the upload path: duplicate checks, the reading, then an
    inbox receipt.
+6. An email with no such attachment becomes one `import-forwarded-email-body` job instead.
+   Online shops and marketplaces often send the order only as HTML. The job fetches the
+   email (`GET /emails/receiving/{id}`), takes its text part, or the text of its HTML part
+   when there is none, and prints it with the sender, subject and date into a plain text
+   PDF of at most 600 lines. That PDF is imported like an attached file. The layout and
+   images of the email are not kept; the reading works from the words.
 
 Retries are safe. Each file is imported with a fingerprint made from the email and
-attachment ids, so a repeated webhook or a job run twice finds the first receipt and adds
-nothing. A file that is not what its name says is logged and skipped without a retry. A
-failed download or Resend call is retried by the job queue.
-
-An email whose receipt is only in the body, with no attachment, adds nothing yet.
+attachment ids, or the email id for a body, so a repeated webhook or a job run twice finds
+the first receipt and adds nothing. A file that is not what its name says is logged and
+skipped without a retry. A failed download or Resend call is retried by the job queue.
 
 ## Setting it up
 
@@ -66,5 +71,6 @@ An email whose receipt is only in the body, with no attachment, adds nothing yet
 ## Retention
 
 Resend keeps received emails on its side; check its plan for how long. GroupSplit stores
-only the attachments it imports, as receipt files, and they are deleted with the receipt or
-the account like any other upload. The webhook body is not stored.
+only the attachments it imports and the PDFs it prints from email bodies, as receipt files,
+and they are deleted with the receipt or the account like any other upload. The webhook
+body is not stored.

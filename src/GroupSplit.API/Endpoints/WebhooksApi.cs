@@ -123,7 +123,7 @@ public static class WebhooksApi
                         return Results.Ok();
                     }
 
-                    // Inline parts are logos and tracking pixels; a receipt comes attached.
+                    // Inline parts are logos and tracking pixels, not receipts.
                     var files = (email.Attachments ?? [])
                         .Where(file => !string.Equals(file.ContentDisposition, "inline", StringComparison.OrdinalIgnoreCase))
                         .Where(file => ReceiptFileTypes.Resolve(file.FileName ?? "", file.ContentType) is not null)
@@ -135,6 +135,13 @@ public static class WebhooksApi
                     foreach (var file in files)
                     {
                         jobs.Enqueue(new ImportForwardedReceipt(owner.Id, emailId, file));
+                    }
+
+                    // No file to read: the receipt is the email itself, as an online order
+                    // confirmation usually is.
+                    if (files.Count == 0)
+                    {
+                        jobs.Enqueue(new ImportForwardedEmailBody(owner.Id, emailId));
                     }
 
                     await db.SaveChangesAsync(ct);

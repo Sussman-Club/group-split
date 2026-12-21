@@ -48,7 +48,8 @@ public static class DomainServiceExtensions
                 .Add<DeleteReceiptFile>(DeleteReceiptFile.Name)
                 .Add<SendExpensePush>(SendExpensePush.Name)
                 .Add<SendPushNotification>(SendPushNotification.Name)
-                .Add<ImportForwardedReceipt>(ImportForwardedReceipt.Name));
+                .Add<ImportForwardedReceipt>(ImportForwardedReceipt.Name)
+                .Add<ImportForwardedEmailBody>(ImportForwardedEmailBody.Name));
             services.TryAddSingleton<IPushSender, FirebasePushSender>();
             services.AddScoped<PushNotificationQueue>();
             services.AddScoped<NotificationRetention>();
@@ -62,6 +63,7 @@ public static class DomainServiceExtensions
                     .AddJobHandler<SendExpensePush, SendExpensePushHandler>()
                     .AddJobHandler<SendPushNotification, SendPushNotificationHandler>()
                     .AddJobHandler<ImportForwardedReceipt, ImportForwardedReceiptHandler>()
+                    .AddJobHandler<ImportForwardedEmailBody, ImportForwardedEmailBodyHandler>()
                     .AddJobHandler<SweepPendingLoginDeletions, SweepPendingLoginDeletionsHandler>()
                     .AddJobHandler<SweepStaffActivity, SweepStaffActivityHandler>()
                     .AddJobHandler<SweepNotifications, SweepNotificationsHandler>()

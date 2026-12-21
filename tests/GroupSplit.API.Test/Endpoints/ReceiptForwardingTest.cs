@@ -83,13 +83,22 @@ public sealed class ReceiptForwardingTest
         return request;
     }
 
-    private static async Task<List<ImportForwardedReceipt>> Queued(ApiEndpointHost host)
+    private static Task<List<ImportForwardedReceipt>> Queued(ApiEndpointHost host) =>
+        Queued<ImportForwardedReceipt>(host, ImportForwardedReceipt.Name);
+
+    private static async Task<List<T>> Queued<T>(ApiEndpointHost host, string name)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<BackgroundJobRegistry>();
         var rows = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<BackgroundJob>()
-            .Where(job => job.Type == ImportForwardedReceipt.Name).ToListAsync(Ct);
-        return rows.Select(row => (ImportForwardedReceipt)registry.Deserialize(row.Type, row.Version, row.Payload)).ToList();
+            .Where(job => job.Type == name).ToListAsync(Ct);
+        return rows.Select(row => (T)registry.Deserialize(row.Type, row.Version, row.Payload)).ToList();
+    }
+
+    private static async Task Run(ApiEndpointHost host, ImportForwardedEmailBody job)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ImportForwardedEmailBodyHandler>().HandleAsync(job, Ct);
     }
 
     private static async Task Run(ApiEndpointHost host, ImportForwardedReceipt job)
@@ -226,9 +235,70 @@ public sealed class ReceiptForwardingTest
         Assert.Empty((await host.Client.GetFromJsonAsync<IReadOnlyList<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
     }
 
+    [Fact]
+    public async Task An_email_with_no_receipt_file_queues_its_body_instead()
+    {
+        await using var host = await Start();
+        var address = await Address(host.Client);
+        var anonymous = host.AnonymousClient();
+
+        await anonymous.SendAsync(Signed(Received(address!, File(Guid.NewGuid(), "receipt.pdf", "application/pdf"))), Ct);
+        Assert.Empty(await Queued<ImportForwardedEmailBody>(host, ImportForwardedEmailBody.Name));
+
+        await anonymous.SendAsync(Signed(Received(address!, File(Guid.NewGuid(), "logo.png", "image/png", disposition: "inline"))), Ct);
+        var job = Assert.Single(await Queued<ImportForwardedEmailBody>(host, ImportForwardedEmailBody.Name));
+        Assert.Equal(EmailId, job.EmailId);
+    }
+
+    [Fact]
+    public async Task An_html_order_email_lands_in_the_inbox_once_as_a_text_pdf()
+    {
+        IFormFile? read = null;
+        byte[]? content = null;
+        _transcription.Setup(service => service.Transcribe(It.IsAny<IFormFile>(), It.IsAny<CancellationToken>()))
+            .Callback<IFormFile, CancellationToken>((file, _) =>
+            {
+                read = file;
+                using var buffer = new MemoryStream();
+                file.CopyTo(buffer);
+                content = buffer.ToArray();
+            })
+            .ReturnsAsync(new ReceiptDraftResponse("stub", new SaveReceiptRequest
+            {
+                MerchantName = "Marketplace",
+                Subtotal = 29.95m,
+                Total = 29.95m,
+                Items = [new ReceiptItemInput { Name = "Denim jacket", UnitPrice = 29.95m, TotalPrice = 29.95m }]
+            }));
+        await using var host = await Start();
+        var address = await Address(host.Client);
+        _resend.Emails[EmailId] = new ReceivedEmail("orders@shop.example", "Your order: denim jacket", DateTimeOffset.UtcNow,
+            "<html><head><style>td { color: red }</style></head><body><table><tr><td>Denim jacket</td><td>29,95&nbsp;€</td></tr></table></body></html>",
+            null);
+        await host.AnonymousClient().SendAsync(Signed(Received(address!)), Ct);
+        var job = Assert.Single(await Queued<ImportForwardedEmailBody>(host, ImportForwardedEmailBody.Name));
+
+        await Run(host, job);
+        await Run(host, job);
+
+        Assert.Equal("Your order denim jacket.pdf", read!.FileName);
+        var text = Encoding.Latin1.GetString(content!);
+        Assert.StartsWith("%PDF-", text);
+        // The euro sign is 0x80 in WinAnsi, the encoding of the PDF's font.
+        Assert.Contains("(Denim jacket   29,95 \u0080) Tj", text);
+        Assert.DoesNotContain("color: red", text);
+        var row = Assert.Single((await host.Client.GetFromJsonAsync<IReadOnlyList<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
+        Assert.Equal("Marketplace", row.Receipt.MerchantName);
+        _transcription.Verify(service => service.Transcribe(It.IsAny<IFormFile>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private sealed class FakeResendInbound : IResendInbound
     {
         public Dictionary<Guid, (string Name, string Type, byte[] Content)> Files { get; } = [];
+        public Dictionary<Guid, ReceivedEmail> Emails { get; } = [];
+
+        public Task<ReceivedEmail?> Email(Guid emailId, CancellationToken ct) =>
+            Task.FromResult(Emails.GetValueOrDefault(emailId));
 
         public Task<InboundAttachment?> Attachment(Guid emailId, Guid attachmentId, CancellationToken ct) =>
             Task.FromResult(Files.TryGetValue(attachmentId, out var file)

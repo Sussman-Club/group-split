@@ -65,25 +65,38 @@ internal sealed class ImportForwardedReceiptHandler(IServiceScopeFactory scopes,
             return;
         }
 
+        await ForwardedReceipt.Import(services, owner, content, fileName, attachment.ContentType ?? "application/octet-stream",
+            job.Fingerprint, logger, $"forwarded attachment {job.AttachmentId}", cancellationToken);
+    }
+}
+
+/// <summary>The part of a forwarded import that is the same for an attached file and an email body.</summary>
+internal static class ForwardedReceipt
+{
+    /// <summary>
+    /// Reads <paramref name="content"/> into <paramref name="owner"/>'s inbox the way an upload
+    /// would. A file the inbox refuses is logged and dropped: trying again would refuse it again.
+    /// </summary>
+    public static async Task Import(IServiceProvider services, User owner, byte[] content, string fileName,
+        string contentType, string fingerprint, ILogger logger, string source, CancellationToken ct)
+    {
         services.GetRequiredService<ICurrentUserInitializer>().Initialize(owner);
         using var stream = new MemoryStream(content);
         var file = new FormFile(stream, 0, content.Length, "file", fileName)
         {
             Headers = new HeaderDictionary(),
-            ContentType = attachment.ContentType ?? "application/octet-stream"
+            ContentType = contentType
         };
         try
         {
             // Before the model sees it: a file that is not what its name says costs nothing.
             ReceiptAttachmentService.Validate(file);
-            var result = await services.GetRequiredService<ReceiptImportService>()
-                .Import(file, job.Fingerprint, null, cancellationToken);
-            logger.LogInformation("Forwarded attachment {AttachmentId}: {Outcome}.", job.AttachmentId, result.Outcome);
+            var result = await services.GetRequiredService<ReceiptImportService>().Import(file, fingerprint, null, ct);
+            logger.LogInformation("Imported {Source}: {Outcome}.", source, result.Outcome);
         }
         catch (ValidationException error)
         {
-            // Not what its name says, or empty: trying again would refuse it again.
-            logger.LogInformation("Skipped forwarded attachment {AttachmentId}: {Code}.", job.AttachmentId, error.Code);
+            logger.LogInformation("Skipped {Source}: {Code}.", source, error.Code);
         }
     }
 }
