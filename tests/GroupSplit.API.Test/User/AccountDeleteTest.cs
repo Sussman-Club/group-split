@@ -387,7 +387,7 @@ public class AccountDeleteTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         var ct = TestContext.Current.CancellationToken;
         var user = GetService<ICurrentUser>().User;
 
-        // What a CLI or a background job gets: a scope where nobody is signed in, so
+        // What a background job gets: a scope where nobody is signed in, so
         // ICurrentUser.User would throw. Nothing in the deletion may reach for one.
         using var scope = ServiceProvider.CreateScope();
 

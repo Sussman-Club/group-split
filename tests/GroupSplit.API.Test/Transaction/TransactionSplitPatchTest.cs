@@ -569,8 +569,8 @@ public class TransactionSplitPatchTest(SharedApiEndpointHost shared) : IClassFix
     /// the other half of this: the stored shares no longer sum to the new total, and the
     /// endpoint will not adjust them behind anybody's back. So there are exactly two
     /// answers to "the amount changed on an expense somebody split by hand" -- state the
-    /// shares, or ask for them again -- and this is the second, which is what the CLI's
-    /// <c>--redivide</c> and the edit dialog's "Automatically" both send.
+    /// shares, or ask for them again -- and this is the second, which is what MCP's
+    /// <c>redivide</c> and the edit dialog's "Automatically" both send.
     /// <para>
     /// Checked against the amount the same patch set, not the one it replaced: the
     /// division is worked out after the new total is applied, or 250 would be divided as
@@ -668,7 +668,7 @@ public class TransactionSplitPatchTest(SharedApiEndpointHost shared) : IClassFix
     /// not by the rule as it reads today.
     /// </summary>
     /// <remarks>
-    /// The half of this operation the CLI documentation had backwards. "Divide it again" is
+    /// The half of this operation that is easy to get backwards. "Divide it again" is
     /// a question about one expense, and the rule it was filed under at the time is the only
     /// honest answer: nobody correcting an expense is asking to be re-billed under a ratio
     /// the group agreed afterwards. What does reach a different rule is filing it under a
