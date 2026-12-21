@@ -24,10 +24,10 @@ public sealed partial class SupportTicketService(AppDbContext db, TimeProvider c
     {
         var tickets = await db.Set<SupportTicket>().AsNoTracking()
             .Where(t => t.ReporterUserId == reporterUserId)
-            .OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
+            .OrderByDescending(t => t.UpdatedAt).ThenByDescending(t => t.Id)
             .Take(100).ToListAsync(ct);
         return tickets.Select(t => new SupportReportResponse(t.Id, t.Type.ToString(), t.Status.ToString(),
-            t.Title, t.Description, t.ReproductionSteps, t.CreatedAt)).ToList();
+            t.Title, t.Description, t.ReproductionSteps, t.CreatedAt, t.UpdatedAt)).ToList();
     }
 
     public async Task<SupportReportResponse> CreateAsync(CreateSupportReportRequest request, Guid reporterUserId, CancellationToken ct)
@@ -73,7 +73,7 @@ public sealed partial class SupportTicketService(AppDbContext db, TimeProvider c
         await push.ForStaff(PushNotificationKind.StaffTicketCreated, ticket.Id, reporterUserId, ct);
         await db.SaveChangesAsync(ct);
         return new SupportReportResponse(ticket.Id, ticket.Type.ToString(), ticket.Status.ToString(),
-            ticket.Title, ticket.Description, ticket.ReproductionSteps, ticket.CreatedAt);
+            ticket.Title, ticket.Description, ticket.ReproductionSteps, ticket.CreatedAt, ticket.UpdatedAt);
     }
 
 

@@ -44,6 +44,26 @@ public class SupportReportsEndpointTest : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Reports_are_listed_by_their_latest_activity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var first = await CreateAsync("First question", ct);
+        var second = await CreateAsync("Second question", ct);
+        (await _host.Client.PostAsJsonAsync($"/support-reports/{first.Id}/messages", new CreateSupportMessageRequest { Body = "Any news?" }, ct)).EnsureSuccessStatusCode();
+        var mine = (await _host.Client.GetFromJsonAsync<List<SupportReportResponse>>("/support-reports", ct))!;
+        Assert.Equal([first.Id, second.Id], mine.Select(r => r.Id));
+        Assert.True(mine[0].UpdatedAt > first.UpdatedAt);
+        Assert.Equal(second.CreatedAt, second.UpdatedAt);
+    }
+
+    private async Task<SupportReportResponse> CreateAsync(string description, CancellationToken ct)
+    {
+        var response = await _host.Client.PostAsJsonAsync("/support-reports", new CreateSupportReportRequest { Description = description }, ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<SupportReportResponse>(ct))!;
+    }
+
+    [Fact]
     public async Task Description_supplies_a_summary_when_no_title_is_given()
     {
         var response = await _host.Client.PostAsJsonAsync("/support-reports", new CreateSupportReportRequest
