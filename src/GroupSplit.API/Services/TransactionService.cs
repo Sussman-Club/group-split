@@ -1186,6 +1186,11 @@ public class TransactionService(
     /// for wherever it is. Both parties to a transfer are members of its group, so each of
     /// them finds it here. <see cref="RefuseIfLeft"/> still has the final word.
     /// </para>
+    /// <para>
+    /// A <see cref="ContributionAdjustment"/> is left out. Its agreement rewrites it from the
+    /// month's expenses after every save, so an edit would be undone by the next one; the
+    /// agreement and the expenses are what get changed.
+    /// </para>
     /// </remarks>
     private IQueryable<Transaction> ScopedTransaction(Guid id)
     {
@@ -1194,7 +1199,7 @@ public class TransactionService(
         var groups = dbContext.Entry(currentUser).Collection(u => u.Groups).Query();
 
         return from transaction in dbContext.Set<Transaction>()
-               where transaction.Id == id &&
+               where transaction.Id == id && !(transaction is ContributionAdjustment) &&
                      (groups.Any(@group => @group.Id == transaction.GroupId) ||
                       transaction.UserId == currentUser.Id)
                select transaction;

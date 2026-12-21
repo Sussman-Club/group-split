@@ -12,11 +12,110 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
   </resheader>
+  <data name="A fixed amount toward shared spending" xml:space="preserve">
+    <value>Una cantidad fija para los gastos compartidos</value>
+  </data>
+  <data name="Another monthly contribution already covers one of these categories in those months." xml:space="preserve">
+    <value>Otra aportación mensual ya cubre alguna de estas categorías en esos meses.</value>
+  </data>
+  <data name="Change a monthly contribution" xml:space="preserve">
+    <value>Cambiar una aportación mensual</value>
+  </data>
+  <data name="Change this contribution" xml:space="preserve">
+    <value>Cambiar esta aportación</value>
+  </data>
+  <data name="Choose at least one category." xml:space="preserve">
+    <value>Elige al menos una categoría.</value>
+  </data>
+  <data name="Choose at least one person to share with." xml:space="preserve">
+    <value>Elige al menos una persona con quien compartir.</value>
+  </data>
+  <data name="Choose the first month, at least one category and at least one person to share with." xml:space="preserve">
+    <value>Elige el primer mes, al menos una categoría y al menos una persona con quien compartir.</value>
+  </data>
+  <data name="Choose the first month." xml:space="preserve">
+    <value>Elige el primer mes.</value>
+  </data>
+  <data name="Contribution" xml:space="preserve">
+    <value>Aportación</value>
+  </data>
+  <data name="Contribution saved. Balances are updated." xml:space="preserve">
+    <value>Aportación guardada. Los saldos están actualizados.</value>
+  </data>
+  <data name="Could not delete the monthly contribution." xml:space="preserve">
+    <value>No se pudo eliminar la aportación mensual.</value>
+  </data>
+  <data name="Could not load the monthly contributions." xml:space="preserve">
+    <value>No se pudieron cargar las aportaciones mensuales.</value>
+  </data>
+  <data name="Could not save the monthly contribution." xml:space="preserve">
+    <value>No se pudo guardar la aportación mensual.</value>
+  </data>
+  <data name="Delete it? Every month it covered goes back to being shared as usual." xml:space="preserve">
+    <value>¿Eliminarla? Cada mes que cubría vuelve a repartirse como siempre.</value>
+  </data>
+  <data name="Delete this contribution" xml:space="preserve">
+    <value>Eliminar esta aportación</value>
+  </data>
+  <data name="Each month, their contribution pays for these expenses first. Whatever is left is shared as usual; in a month that costs less, they only put in what was spent." xml:space="preserve">
+    <value>Cada mes, su aportación paga primero estos gastos. Lo que sobre se reparte como siempre; en un mes que cueste menos, solo pone lo que se gastó.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>Terminada</value>
+  </data>
+  <data name="From {0} to {1}" xml:space="preserve">
+    <value>De {0} a {1}</value>
+  </data>
+  <data name="How much a month?" xml:space="preserve">
+    <value>¿Cuánto al mes?</value>
+  </data>
+  <data name="Monthly contribution" xml:space="preserve">
+    <value>Aportación mensual</value>
+  </data>
+  <data name="Monthly contributions" xml:space="preserve">
+    <value>Aportaciones mensuales</value>
+  </data>
+  <data name="New contribution" xml:space="preserve">
+    <value>Nueva aportación</value>
+  </data>
+  <data name="New monthly contribution" xml:space="preserve">
+    <value>Nueva aportación mensual</value>
+  </data>
+  <data name="No contributions yet" xml:space="preserve">
+    <value>Aún no hay aportaciones</value>
+  </data>
   <data name="Settings" xml:space="preserve">
     <value>Configuración</value>
   </data>
   <data name="Settings - Group Split" xml:space="preserve">
     <value>Configuración - Group Split</value>
+  </data>
+  <data name="Shared with" xml:space="preserve">
+    <value>Compartido con</value>
+  </data>
+  <data name="Shared with {0}" xml:space="preserve">
+    <value>Compartido con {0}</value>
+  </data>
+  <data name="That monthly contribution no longer exists." xml:space="preserve">
+    <value>Esa aportación mensual ya no existe.</value>
+  </data>
+  <data name="This month: {0} of {1} used · {2} spent" xml:space="preserve">
+    <value>Este mes: {0} de {1} usados · {2} gastados</value>
+  </data>
+  <data name="Toward" xml:space="preserve">
+    <value>Para</value>
+  </data>
+  <data name="Toward {0}" xml:space="preserve">
+    <value>Para {0}</value>
+  </data>
+  <data name="Until (optional)" xml:space="preserve">
+    <value>Hasta (opcional)</value>
+  </data>
+  <data name="When one person puts a fixed amount toward the shopping or the home each month, and the rest is shared as usual." xml:space="preserve">
+    <value>Cuando una persona pone cada mes una cantidad fija para la compra o la casa, y el resto se reparte como siempre.</value>
+  </data>
+  <data name="Who contributes?" xml:space="preserve">
+    <value>¿Quién aporta?</value>
   </data>
   <data name="You are not signed in" xml:space="preserve">
     <value>No has iniciado sesión</value>
@@ -233,6 +332,9 @@
   </data>
   <data name="{0} accounts" xml:space="preserve">
     <value>{0} cuentas</value>
+  </data>
+  <data name="{0} puts in {1} a month" xml:space="preserve">
+    <value>{0} pone {1} al mes</value>
   </data>
   <data name="{0} · access withdrawn" xml:space="preserve">
     <value>{0} · acceso revocado</value>
@@ -4043,6 +4145,9 @@
   </data>
   <data name="{0} → none" xml:space="preserve">
     <value>{0} → nada</value>
+  </data>
+  <data name="{0}&#x27;s contribution toward {1}&#x27;s share" xml:space="preserve">
+    <value>Aportación de {0} a la parte de {1}</value>
   </data>
   <data name="{0}'s link no longer works. {1} is still a guest." xml:space="preserve">
     <value>El enlace de {0} ya no funciona. {1} sigue como invitado.</value>

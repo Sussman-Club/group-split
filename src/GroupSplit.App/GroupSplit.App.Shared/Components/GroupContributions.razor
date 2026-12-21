@@ -1,0 +1,202 @@
+@using GroupSplit.Shared
+@using GroupSplit.App.Shared.Services.Errors
+@namespace GroupSplit.App.Shared.Components
+@inject IContribution_agreementsClient AgreementsClient
+@inject IGroupsClient GroupsClient
+@inject ICategoriesClient CategoriesClient
+@inject ApiErrorPresenter Errors
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject LocalClock Clock
+@using GroupSplit.App.Shared.Services.Users
+@inject IUserLogin UserLogin
+
+@* A group's monthly contributions (#524): one member putting a fixed amount toward some of
+   the group's spending each month. What it does to the balances shows in the activity list
+   as a "Monthly contribution" row per person and month, written by the server. *@
+<section id="group-contributions" class="gs-card gs-card-pad gs-settings-section" aria-labelledby="group-contributions-title">
+    <div class="gs-card-title">
+        <h3 id="group-contributions-title">@Loc["Monthly contributions"]</h3>
+        <MudButton Variant="Variant.Text" Class="gs-btn-quiet" Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.Add"
+                   OnClick="@AddAsync" data-testid="contribution-add">
+            @Loc["New contribution"]
+        </MudButton>
+    </div>
+
+    <p class="gs-settings-description">@Loc["When one person puts a fixed amount toward the shopping or the home each month, and the rest is shared as usual."]</p>
+
+    @if (_items is null)
+    {
+        <Waiting Rows="2"/>
+    }
+    else if (_items.Count == 0)
+    {
+        <div class="gs-empty">
+            <MudIcon Icon="@Icons.Material.Outlined.Savings"/>
+            <h3>@Loc["No contributions yet"]</h3>
+        </div>
+    }
+    else
+    {
+        <div class="gs-list">
+            @foreach (var item in _items)
+            {
+                var currency = item.Details.Currency ?? Group.Currency;
+                <div class="gs-rule" @key="item.Id" data-testid="contribution">
+                    <div class="gs-rule-head">
+                        <span class="title">
+                            <span>@Loc["{0} puts in {1} a month", item.ContributorName, item.Details.Amount.ToMoney(currency)]</span>
+                            @if (item.Details.EndMonth is { } ended && ended < ThisMonth)
+                            {
+                                <span class="gs-tag neutral">@Loc["Ended"]</span>
+                            }
+                        </span>
+                        <span class="gs-inline" style="gap: 2px">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small"
+                                           aria-label="@Loc["Change this contribution"]"
+                                           OnClick="@(() => EditAsync(item))"/>
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
+                                           aria-label="@Loc["Delete this contribution"]"
+                                           OnClick="@(() => DeleteAsync(item))"/>
+                        </span>
+                    </div>
+                    <span class="meta">
+                        @Loc["Toward {0}", string.Join(", ", item.Categories.Select(category => category.Name))] ·
+                        @Loc["Shared with {0}", string.Join(", ", item.Participants.Where(person => person.Id != item.Details.ContributorId).Select(person => person.Name))]
+                    </span>
+                    <span class="meta">@Period(item)</span>
+                    @if (CoversThisMonth(item))
+                    {
+                        <span class="meta" data-testid="contribution-progress">
+                            @Loc["This month: {0} of {1} used · {2} spent", item.CoveredThisMonth.ToMoney(currency), item.Details.Amount.ToMoney(currency), item.SpentThisMonth.ToMoney(currency)]
+                        </span>
+                        <MudProgressLinear Color="Color.Primary" Rounded="true" Size="Size.Small"
+                                           Value="@(Math.Min(100, (double)(item.CoveredThisMonth / item.Details.Amount * 100)))"/>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GroupResponse Group { get; set; } = null!;
+
+    private List<ContributionAgreementResponse>? _items;
+
+    private DateOnly ThisMonth => new(Clock.Today.Year, Clock.Today.Month, 1);
+
+    protected override async Task OnParametersSetAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        List<ContributionAgreementResponse> loaded = [];
+        await Errors.TryAsync(async () => loaded = [.. await AgreementsClient.GetContributionAgreementsAsync(Group.Id)],
+            Loc["Could not load the monthly contributions."].Value);
+        _items = loaded;
+    }
+
+    private bool CoversThisMonth(ContributionAgreementResponse item) =>
+        item.Details.StartMonth <= ThisMonth && (item.Details.EndMonth is null || item.Details.EndMonth >= ThisMonth);
+
+    private string Period(ContributionAgreementResponse item) => item.Details.EndMonth is { } end
+        ? Loc["From {0} to {1}", Month(item.Details.StartMonth), Month(end)].Value
+        : Loc["Since {0}", Month(item.Details.StartMonth)].Value;
+
+    private static string Month(DateOnly month) => month.ToString("MMMM yyyy");
+
+    private async Task<(IReadOnlyList<UserInfo> Members, IReadOnlyList<CategoryResponse> Categories)> ChoicesAsync()
+    {
+        IReadOnlyList<UserInfo> members = [];
+        IReadOnlyList<CategoryResponse> categories = [];
+        await Errors.TryAsync(async () => members = [.. await GroupsClient.GetGroupMembersAsync(Group.Id)]);
+        await Errors.TryAsync(async () =>
+            categories = [.. (await CategoriesClient.GetCategoriesAsync(Group.Id)).Where(category => !category.IsArchive)]);
+        return (members, categories);
+    }
+
+    private async Task AddAsync()
+    {
+        var (members, categories) = await ChoicesAsync();
+        // The reader by default: whoever sets one up is most often the one putting money in.
+        var contributor = members.FirstOrDefault(member => member.Id == UserLogin.User?.Id)?.Id
+                          ?? members.FirstOrDefault()?.Id ?? Guid.Empty;
+        await OpenAsync(Loc["New monthly contribution"].Value, null, new ContributionAgreementRequest
+        {
+            GroupId = Group.Id,
+            ContributorId = contributor,
+            StartMonth = ThisMonth,
+            ParticipantIds = [.. members.Select(member => member.Id).Where(id => id != contributor)]
+        }, members, categories);
+    }
+
+    private async Task EditAsync(ContributionAgreementResponse item)
+    {
+        var (members, categories) = await ChoicesAsync();
+        await OpenAsync(Loc["Change a monthly contribution"].Value, item.Id, item.Details, members, categories);
+    }
+
+    private async Task OpenAsync(string title, Guid? id, ContributionAgreementRequest details,
+        IReadOnlyList<UserInfo> members, IReadOnlyList<CategoryResponse> categories)
+    {
+        var dialog = await DialogService.ShowAsync<ContributionAgreementDialog>(title,
+            new DialogParameters<ContributionAgreementDialog>
+            {
+                { x => x.Details, details },
+                { x => x.Members, members },
+                { x => x.Categories, categories },
+                { x => x.Currency, details.Currency ?? Group.Currency },
+                { x => x.Adding, id is null }
+            },
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseButton = true });
+
+        // Carried on when it closes rather than awaited here, so the click that opened it is done.
+        _ = SaveWhenClosedAsync(dialog, id);
+    }
+
+    private async Task SaveWhenClosedAsync(IDialogReference dialog, Guid? id)
+    {
+        if (await dialog.GetReturnValueAsync<ContributionAgreementRequest>() is not { } request)
+            return;
+
+        var saved = await Errors.TryAsync(async () =>
+        {
+            if (id is { } existing)
+                await AgreementsClient.UpdateContributionAgreementAsync(existing, request);
+            else
+                await AgreementsClient.CreateContributionAgreementAsync(request);
+            Snackbar.Add(Loc["Contribution saved. Balances are updated."].Value, Severity.Success);
+        }, Loc["Could not save the monthly contribution."].Value);
+
+        if (saved)
+        {
+            await ReloadAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task DeleteAsync(ContributionAgreementResponse item)
+    {
+        var dialog = await DialogService.ShowAsync<ConfirmationDialog>(Loc["Delete this contribution"].Value,
+            new DialogParameters<ConfirmationDialog>
+            {
+                { x => x.ContentText, Loc["Delete it? Every month it covered goes back to being shared as usual."].Value },
+                { x => x.ButtonText, Loc["Delete"].Value },
+                { x => x.Color, Color.Error }
+            });
+
+        _ = DeleteWhenConfirmedAsync(dialog, item);
+    }
+
+    private async Task DeleteWhenConfirmedAsync(IDialogReference dialog, ContributionAgreementResponse item)
+    {
+        if (await dialog.ConfirmedAsync() &&
+            await Errors.TryAsync(() => AgreementsClient.DeleteContributionAgreementAsync(item.Id),
+                Loc["Could not delete the monthly contribution."].Value))
+        {
+            _items?.RemoveAll(candidate => candidate.Id == item.Id);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+}

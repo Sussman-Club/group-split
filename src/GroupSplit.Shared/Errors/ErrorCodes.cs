@@ -41,6 +41,7 @@ public static class ErrorCodes
     public const string CategoryNotFound = "CATEGORY_NOT_FOUND";
     public const string SplitRuleNotFound = "SPLIT_RULE_NOT_FOUND";
     public const string RecurringExpenseNotFound = "RECURRING_EXPENSE_NOT_FOUND";
+    public const string ContributionAgreementNotFound = "CONTRIBUTION_AGREEMENT_NOT_FOUND";
     public const string GroupInvitationNotFound = "GROUP_INVITATION_NOT_FOUND";
 
     /// <summary>
@@ -260,6 +261,13 @@ public static class ErrorCodes
     /// </summary>
     public const string IdentityEmailInUse = "IDENTITY_EMAIL_IN_USE";
 
+    /// <summary>
+    /// A contribution agreement would cover the same expenses as another one in the group:
+    /// a category, a currency and a month in common. An expense counted toward two
+    /// commitments would be paid for twice.
+    /// </summary>
+    public const string ContributionAgreementOverlaps = "CONTRIBUTION_AGREEMENT_OVERLAPS";
+
     // ---- Validation (400): the request itself is wrong ----------------------------------
 
     public const string SplitRuleInvalid = "SPLIT_RULE_INVALID";
@@ -324,6 +332,13 @@ public static class ErrorCodes
     /// that goes backwards leaves one that ended before it began.
     /// </summary>
     public const string SplitRuleHistoryInvalid = "SPLIT_RULE_HISTORY_INVALID";
+
+    /// <summary>
+    /// A contribution agreement that cannot describe one: a month that is not the first of
+    /// one, an end before the start, no category or one from another group, or nobody to
+    /// share with besides the contributor.
+    /// </summary>
+    public const string ContributionAgreementInvalid = "CONTRIBUTION_AGREEMENT_INVALID";
 
     // ---- Unprocessable (422): the request is understood and coherent, and still cannot --
     // ---- be carried out, because acting on it would break an invariant ------------------

@@ -44,12 +44,16 @@
                 }
                 else
                 {
-                    <span class="gs-row-icon transfer"><MudIcon Icon="@Icons.Material.Rounded.Handshake" /></span>
+                    <span class="gs-row-icon transfer"><MudIcon Icon="@(item.Kind is ActivityKind.Contribution ? Icons.Material.Rounded.Savings : Icons.Material.Rounded.Handshake)" /></span>
                 }
                 <div style="min-width: 0">
                     <div class="title">
                         <span>@Headline(item)</span>
-                        @if (!expense)
+                        @if (item.Kind is ActivityKind.Contribution)
+                        {
+                            <span class="gs-tag neutral">@Loc["Contribution"]</span>
+                        }
+                        else if (!expense)
                         {
                             <span class="gs-tag clay">@Loc["Settlement"]</span>
                         }
@@ -72,10 +76,12 @@
 @code {
     [Parameter] public IReadOnlyList<GroupLedgerEntryResponse> Entries { get; set; } = [];
 
-    private string Headline(GroupLedgerEntryResponse entry) =>
-        entry.Kind is ActivityKind.Transfer
-            ? Loc["{0} paid {1}", entry.PaidByUserName, entry.PaidToUserName].Value
-            : entry.Name;
+    private string Headline(GroupLedgerEntryResponse entry) => entry.Kind switch
+    {
+        ActivityKind.Transfer => Loc["{0} paid {1}", entry.PaidByUserName, entry.PaidToUserName].Value,
+        ActivityKind.Contribution => Loc["Monthly contribution"].Value,
+        _ => entry.Name
+    };
 
     /// <summary>
     /// Who paid and what it cost the reader, on an expense; the note on a settlement. The
@@ -83,6 +89,9 @@
     /// </summary>
     private string Detail(GroupLedgerEntryResponse entry)
     {
+        if (entry.Kind is ActivityKind.Contribution)
+            return Loc["{0}'s contribution toward {1}'s share", entry.PaidToUserName, entry.PaidByUserName].Value;
+
         if (entry.Kind is ActivityKind.Transfer)
             return (entry.Description is { Length: > 0 } note ? note : Loc["Settling up"].Value) + entry.CoversThrough.ThroughSuffix()
                 + entry.EnteredBySuffix();

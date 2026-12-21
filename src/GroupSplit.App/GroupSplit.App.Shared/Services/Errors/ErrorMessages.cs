@@ -85,6 +85,7 @@ public static class ErrorMessages
         [ErrorCodes.InvalidSupportReport] = "Check your support report and try again.",
         [ErrorCodes.SplitRuleNotFound] = "That split rule no longer exists.",
         [ErrorCodes.RecurringExpenseNotFound] = "That repeating expense no longer exists.",
+        [ErrorCodes.ContributionAgreementNotFound] = "That monthly contribution no longer exists.",
 
         // A bill is the exception rather than the rule, so this reads as a statement about
         // the expense rather than as something having gone missing.
@@ -214,6 +215,10 @@ public static class ErrorMessages
         [ErrorCodes.RuleUsersNotInGroup] = "The rule names someone who is not in the group.",
         [ErrorCodes.SplitRuleHistoryInvalid] =
             "The entries do not describe a history: each one has to start after the one before it.",
+        [ErrorCodes.ContributionAgreementInvalid] =
+            "Choose the first month, at least one category and at least one person to share with.",
+        [ErrorCodes.ContributionAgreementOverlaps] =
+            "Another monthly contribution already covers one of these categories in those months.",
 
         [ErrorCodes.RateLimited] = RateLimitedPrefix + " Please wait a few minutes and try again.",
         [ErrorCodes.CrossSiteRequestRefused] =

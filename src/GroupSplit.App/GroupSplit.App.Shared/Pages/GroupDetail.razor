@@ -118,6 +118,10 @@
                             <a href="@Href("rules")"><MudIcon Icon="@Icons.Material.Rounded.PieChart" /><span><strong>@Loc["Split rules"]</strong><small>@Loc["Choose how expenses are shared"]</small></span><MudIcon Icon="@Icons.Material.Rounded.ChevronRight" /></a>
                         }
                         <a href="@Href("repeating")"><MudIcon Icon="@Icons.Material.Rounded.EventRepeat" /><span><strong>@Loc["Repeating expenses"]</strong><small>@Loc["Rent, bills and subscriptions"]</small></span><MudIcon Icon="@Icons.Material.Rounded.ChevronRight" /></a>
+                        @if (!group.IsPersonal)
+                        {
+                            <a href="@Href("contributions")"><MudIcon Icon="@Icons.Material.Rounded.Savings" /><span><strong>@Loc["Monthly contributions"]</strong><small>@Loc["A fixed amount toward shared spending"]</small></span><MudIcon Icon="@Icons.Material.Rounded.ChevronRight" /></a>
+                        }
                     </nav>
                 </section>
             }
@@ -134,6 +138,10 @@
                 else if (SettingsSection == "repeating")
                 {
                     <GroupRecurringExpenses Group="@group" />
+                }
+                else if (SettingsSection == "contributions")
+                {
+                    <GroupContributions Group="@group" />
                 }
                 else
                 {
@@ -260,7 +268,7 @@ else if (NotFound)
         // The older URLs remain useful links. Rules and categories are part of the group's
         // Settings now, under the group's own name and default, rather than a peer of its
         // day-to-day views.
-        "rules" or "splits" or "categories" or "details" or "settings" or "repeating" => "settings",
+        "rules" or "splits" or "categories" or "details" or "settings" or "repeating" or "contributions" => "settings",
         _ => "balances"
     };
 
@@ -293,6 +301,7 @@ else if (NotFound)
         "rules" or "splits" when Group is not { IsPersonal: true } => "rules",
         "details" => "details",
         "repeating" => "repeating",
+        "contributions" when Group is not { IsPersonal: true } => "contributions",
         _ => "overview"
     };
 

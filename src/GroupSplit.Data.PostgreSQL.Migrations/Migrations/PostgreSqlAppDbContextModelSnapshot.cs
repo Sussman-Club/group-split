@@ -22,6 +22,36 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ContributionAgreementCategory", b =>
+                {
+                    b.Property<Guid>("AgreementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AgreementId", "CategoryId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("ContributionAgreementCategory");
+                });
+
+            modelBuilder.Entity("ContributionAgreementParticipant", b =>
+                {
+                    b.Property<Guid>("AgreementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AgreementId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ContributionAgreementParticipant");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.BackgroundJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -297,6 +327,51 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.HasIndex("GroupId");
 
                     b.ToTable("Category");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.ContributionAgreement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("ContributorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly?>("EndMonth")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("StartMonth")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContributorId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("GroupId");
+
+                    b.ToTable("ContributionAgreement");
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.Group", b =>
@@ -1659,8 +1734,8 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.Property<string>("Discriminator")
                         .IsRequired()
-                        .HasMaxLength(13)
-                        .HasColumnType("character varying(13)");
+                        .HasMaxLength(34)
+                        .HasColumnType("character varying(34)");
 
                     b.Property<DateTimeOffset>("EnteredAt")
                         .HasColumnType("timestamp with time zone");
@@ -1862,6 +1937,21 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.ToTable("WeightedSplitRuleVersion");
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.ContributionAdjustment", b =>
+                {
+                    b.HasBaseType("GroupSplit.Data.Entities.Transaction");
+
+                    b.Property<Guid>("AgreementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.HasIndex("AgreementId", "Month");
+
+                    b.HasDiscriminator().HasValue("ContributionAdjustment");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.Expense", b =>
                 {
                     b.HasBaseType("GroupSplit.Data.Entities.Transaction");
@@ -1915,6 +2005,36 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.HasBaseType("GroupSplit.Data.Entities.WeightedSplitRuleVersion");
 
                     b.ToTable("SharesSplitRuleVersion");
+                });
+
+            modelBuilder.Entity("ContributionAgreementCategory", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.ContributionAgreement", null)
+                        .WithMany()
+                        .HasForeignKey("AgreementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GroupSplit.Data.Entities.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ContributionAgreementParticipant", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.ContributionAgreement", null)
+                        .WithMany()
+                        .HasForeignKey("AgreementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GroupSplit.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.BankConnection", b =>
@@ -1986,6 +2106,33 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .IsRequired();
 
                     b.Navigation("DefaultSplitRule");
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.ContributionAgreement", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.User", "Contributor")
+                        .WithMany()
+                        .HasForeignKey("ContributorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GroupSplit.Data.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GroupSplit.Data.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Contributor");
+
+                    b.Navigation("CreatedBy");
 
                     b.Navigation("Group");
                 });
@@ -2578,6 +2725,17 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .HasForeignKey("GroupSplit.Data.Entities.WeightedSplitRuleVersion", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.ContributionAdjustment", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.ContributionAgreement", "Agreement")
+                        .WithMany()
+                        .HasForeignKey("AgreementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Agreement");
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.Expense", b =>

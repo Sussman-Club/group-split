@@ -91,6 +91,7 @@ public static class ServiceExtensions
             services.AddApiClient<ISplitRulesClient, SplitRulesClient>();
             services.AddApiClient<IMerchantsClient, MerchantsClient>();
             services.AddApiClient<IRecurring_expensesClient, Recurring_expensesClient>();
+            services.AddApiClient<IContribution_agreementsClient, Contribution_agreementsClient>();
             // OCR has a two-minute provider budget. Leave time for upload and the
             // response too, on native, browser, and server-side clients alike.
             services.AddApiClient<IReceiptsClient, ReceiptsClient>()

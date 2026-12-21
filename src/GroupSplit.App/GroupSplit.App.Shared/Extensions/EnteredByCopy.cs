@@ -13,8 +13,12 @@ namespace GroupSplit.App.Shared.Extensions;
 /// </remarks>
 public static class EnteredByCopy
 {
-    /// <summary>True when neither the payer nor, on a repayment, whoever was paid recorded it.</summary>
+    /// <summary>
+    /// True when neither the payer nor, on a repayment, whoever was paid recorded it. Never on
+    /// a contribution, which nobody records: its agreement writes it.
+    /// </summary>
     public static bool ByAThirdParty(Guid enteredBy, Guid paidBy, ActivityKind kind, Guid? paidTo) =>
+        kind is not ActivityKind.Contribution &&
         enteredBy != Guid.Empty && enteredBy != paidBy && (kind is not ActivityKind.Transfer || enteredBy != paidTo);
 
     extension(GroupActivityResponse entry)

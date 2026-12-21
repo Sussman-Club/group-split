@@ -717,6 +717,61 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
 
         modelBuilder.Entity<Transfer>();
 
+        modelBuilder.Entity<ContributionAdjustment>(entity =>
+        {
+            // Cascade: the rows are the agreement's arithmetic, not anybody's record. Deleting
+            // the agreement takes its effect on the balances with it.
+            entity.HasOne(adjustment => adjustment.Agreement)
+                .WithMany()
+                .HasForeignKey(adjustment => adjustment.AgreementId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(adjustment => new { adjustment.AgreementId, adjustment.Month });
+        });
+
+        modelBuilder.Entity<ContributionAgreement>(entity =>
+        {
+            entity.Property(agreement => agreement.Amount).HasPrecision(18, 2);
+            entity.Property(agreement => agreement.Currency)
+                .HasMaxLength(Currencies.CodeLength)
+                .IsFixedLength()
+                .IsRequired();
+
+            entity.HasOne(agreement => agreement.Group)
+                .WithMany()
+                .HasForeignKey(agreement => agreement.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Restrict, like a transaction's payer: an account is anonymised, not deleted.
+            entity.HasOne(agreement => agreement.Contributor)
+                .WithMany()
+                .HasForeignKey(agreement => agreement.ContributorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(agreement => agreement.CreatedBy)
+                .WithMany()
+                .HasForeignKey(agreement => agreement.CreatedById)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Restrict on the category: deleting one an agreement counts must be a decision,
+            // not something that quietly changes what the agreement covered.
+            entity.HasMany(agreement => agreement.Categories)
+                .WithMany()
+                .UsingEntity(
+                    "ContributionAgreementCategory",
+                    right => right.HasOne(typeof(Category)).WithMany().HasForeignKey("CategoryId").OnDelete(DeleteBehavior.Restrict),
+                    left => left.HasOne(typeof(ContributionAgreement)).WithMany().HasForeignKey("AgreementId").OnDelete(DeleteBehavior.Cascade));
+
+            entity.HasMany(agreement => agreement.Participants)
+                .WithMany()
+                .UsingEntity(
+                    "ContributionAgreementParticipant",
+                    right => right.HasOne(typeof(User)).WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.Restrict),
+                    left => left.HasOne(typeof(ContributionAgreement)).WithMany().HasForeignKey("AgreementId").OnDelete(DeleteBehavior.Cascade));
+
+            entity.HasIndex(agreement => agreement.GroupId);
+        });
+
         // EF does not index the discriminator on its own, and Set<Expense>() filters on
         // nothing else.
         //
@@ -1019,10 +1074,12 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
     {
         var names = RecordMerchantNames();
         var recorded = RecordMembershipEvents();
+        var contributions = ContributionChanges();
 
+        int saved;
         try
         {
-            return base.SaveChanges(acceptAllChangesOnSuccess);
+            saved = base.SaveChanges(acceptAllChangesOnSuccess);
         }
         catch
         {
@@ -1034,6 +1091,10 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
 
             throw;
         }
+
+        // Nothing in the app saves synchronously; the seeder's few calls never touch an
+        // agreement's months, and blocking here keeps one code path for the arithmetic.
+        return saved + RecomputeContributions(contributions, CancellationToken.None).GetAwaiter().GetResult();
     }
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess,
@@ -1041,10 +1102,12 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
     {
         var names = await RecordMerchantNamesAsync(cancellationToken);
         var recorded = RecordMembershipEvents();
+        var contributions = ContributionChanges();
 
+        int saved;
         try
         {
-            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
         catch
         {
@@ -1056,6 +1119,130 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
 
             throw;
         }
+
+        // Outside the try: the save above is done, and a failure here leaves nothing of it
+        // to forget. The next save in the month puts the adjustments right.
+        return saved + await RecomputeContributions(contributions, cancellationToken);
+    }
+
+    /// <summary>What a save touches that a monthly contribution may depend on (#524).</summary>
+    private sealed record ContributionTouch(HashSet<(Guid GroupId, DateOnly Month)> Months, HashSet<Guid> Transactions,
+        HashSet<Guid> Agreements)
+    {
+        public bool Any => Months.Count > 0 || Transactions.Count > 0 || Agreements.Count > 0;
+    }
+
+    /// <summary>
+    /// The months of every expense this save adds, changes or deletes -- before and after the
+    /// change -- and the agreements it adds or changes, for <see cref="RecomputeContributions"/>.
+    /// </summary>
+    /// <remarks>
+    /// A split edited on its own leaves its expense unchanged, so its expense is looked up
+    /// after the save when it is not tracked here.
+    /// </remarks>
+    private ContributionTouch ContributionChanges()
+    {
+        ChangeTracker.DetectChanges();
+        var touched = new ContributionTouch([], [], []);
+        foreach (var entry in ChangeTracker.Entries<Expense>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            {
+                continue;
+            }
+
+            touched.Months.Add((entry.Entity.GroupId, ContributionAdjustments.MonthOf(entry.Entity.DateTime)));
+            if (entry.State is not EntityState.Added)
+            {
+                touched.Months.Add((entry.OriginalValues.GetValue<Guid>(nameof(Expense.GroupId)),
+                    ContributionAdjustments.MonthOf(entry.OriginalValues.GetValue<DateTimeOffset>(nameof(Expense.DateTime)))));
+            }
+        }
+
+        var tracked = ChangeTracker.Entries<Transaction>().ToDictionary(entry => entry.Entity.Id, entry => entry.Entity);
+        foreach (var entry in ChangeTracker.Entries<TransactionSplit>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            {
+                continue;
+            }
+
+            // Only an expense's splits count. A tracked one says its month itself; any other
+            // is looked up after the save.
+            if (!tracked.TryGetValue(entry.Entity.TransactionId, out var transaction))
+            {
+                touched.Transactions.Add(entry.Entity.TransactionId);
+            }
+            else if (transaction is Expense expense)
+            {
+                touched.Months.Add((expense.GroupId, ContributionAdjustments.MonthOf(expense.DateTime)));
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ContributionAgreement>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                touched.Agreements.Add(entry.Entity.Id);
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.Metadata.Name is "ContributionAgreementCategory" or "ContributionAgreementParticipant" &&
+                entry.State is EntityState.Added or EntityState.Deleted)
+            {
+                touched.Agreements.Add((Guid)entry.Property("AgreementId").CurrentValue!);
+            }
+        }
+
+        return touched;
+    }
+
+    /// <summary>
+    /// Rewrites the contribution adjustments a save made stale, and saves them. After the
+    /// save rather than before, so the arithmetic reads the expenses as they now are; the
+    /// rewrite is idempotent, so a failure here is put right by the next save in the month.
+    /// </summary>
+    private async Task<int> RecomputeContributions(ContributionTouch touched, CancellationToken ct)
+    {
+        if (!touched.Any)
+        {
+            return 0;
+        }
+
+        if (touched.Transactions.Count > 0)
+        {
+            var ids = touched.Transactions.ToList();
+            var expenses = await Set<Expense>()
+                .Where(expense => ids.Contains(expense.Id))
+                .Select(expense => new { expense.GroupId, expense.DateTime })
+                .ToListAsync(ct);
+            foreach (var expense in expenses)
+            {
+                touched.Months.Add((expense.GroupId, ContributionAdjustments.MonthOf(expense.DateTime)));
+            }
+        }
+
+        var groupIds = touched.Months.Select(month => month.GroupId).Distinct().ToList();
+        if (touched.Agreements.Count == 0 &&
+            !await Set<ContributionAgreement>().AnyAsync(agreement => groupIds.Contains(agreement.GroupId), ct))
+        {
+            return 0;
+        }
+
+        await ContributionAdjustments.Recompute(this, touched.Months, ct);
+        var agreementIds = touched.Agreements.ToList();
+        foreach (var agreement in await Set<ContributionAgreement>()
+                     .Include(agreement => agreement.Categories)
+                     .Include(agreement => agreement.Participants)
+                     .Where(agreement => agreementIds.Contains(agreement.Id))
+                     .ToListAsync(ct))
+        {
+            await ContributionAdjustments.Recompute(this, agreement, ct);
+        }
+
+        return await base.SaveChangesAsync(true, ct);
     }
 
     /// <summary>

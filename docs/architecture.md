@@ -358,7 +358,7 @@ what deleting an account keeps in [Deleting an account](keycloak.md#deleting-an-
 
 ### Transactions and splits
 
-`Transaction` is an abstract base with two leaves, mapped as one table (TPH):
+`Transaction` is an abstract base with three leaves, mapped as one table (TPH):
 
 - `Expense`: something the group spent. It may be filed under a `Category`, and may have a
   `Receipt` and receipt attachments.
@@ -367,6 +367,8 @@ what deleting an account keeps in [Deleting an account](keycloak.md#deleting-an-
   through `Group.SettlementBetween` in
   [`TransferExtensions`](../src/GroupSplit.Data/Extensions/TransferExtensions.cs), so the
   split cannot be forgotten.
+- `ContributionAdjustment`: what a monthly contribution changed for one participant in one
+  month. See [Monthly contributions](#monthly-contributions).
 
 Both carry the payer (`UserId`), the group (always one), an amount to two decimal places, a
 currency that must match the group's unless the group is personal, a UTC `DateTime`, a name,
@@ -386,6 +388,24 @@ Settling up writes transfers (`SettlementService`), and a transfer is edited and
 through the same transaction routes as an expense. Anything that means expenses, such as a
 listing or a total, reads `Set<Expense>()`, and EF's discriminator predicate keeps transfers
 out of it.
+
+### Monthly contributions
+
+A `ContributionAgreement` says one member puts a fixed amount a month toward a group's
+spending in some categories, shared among some participants. For a month, let P be the
+eligible spending (in those categories and the agreement's currency, paid by and split only
+among participants) and N each participant's share of it. The contributor covers
+K = min(amount, P) first, and the rest is shared as the expenses say, so every other
+participant is credited N × K / P against the contributor.
+
+The credit is stored as `ContributionAdjustment` rows, one per other participant and month:
+paid by the participant, with one split on the contributor. Balances, settlements and feeds
+read them like any other transaction. Nobody edits them: after every save that touches an
+expense or an agreement, `AppDbContext` calls
+[`ContributionAdjustments.Recompute`](../src/GroupSplit.Data/ContributionAdjustments.cs) for
+the months involved, which rewrites the rows from scratch, so running it twice changes nothing.
+The transaction routes refuse them with `TRANSACTION_NOT_FOUND`, and the agreement routes are
+under `/contribution-agreements`.
 
 ### Categories, split rules and versions
 

@@ -360,7 +360,7 @@ public class McpHttpTests
         var activity = tools.EnumerateArray().Single(t => t.GetProperty("name").GetString() == "group_activity")
             .GetProperty("inputSchema").GetProperty("properties");
         Assert.Equal("string", activity.GetProperty("from").GetProperty("type").GetString());
-        Assert.Equal(["Manual", "Bank", "Receipt", "Mcp", "Schedule"], activity.GetProperty("source").GetProperty("enum").EnumerateArray().Select(v => v.GetString()));
+        Assert.Equal(["Manual", "Bank", "Receipt", "Mcp", "Schedule", "Agreement"], activity.GetProperty("source").GetProperty("enum").EnumerateArray().Select(v => v.GetString()));
         Assert.Equal(1, activity.GetProperty("page").GetProperty("default").GetInt32());
     }
 
