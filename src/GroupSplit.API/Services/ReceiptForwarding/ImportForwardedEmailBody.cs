@@ -3,6 +3,7 @@ using System.Text;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Jobs;
+using GroupSplit.Shared;
 using Microsoft.EntityFrameworkCore;
 
 namespace GroupSplit.API.Services.ReceiptForwarding;
@@ -48,7 +49,7 @@ internal sealed class ImportForwardedEmailBodyHandler(IServiceScopeFactory scope
             return;
         }
 
-        await ForwardedReceipt.Import(services, owner, EmailBodyDocument.Pdf(lines), EmailBodyDocument.FileName(email),
+        await ForwardedReceipt.Import(services, owner, TextReceiptDocument.Pdf(lines), EmailBodyDocument.FileName(email),
             "application/pdf", job.Fingerprint, logger, $"forwarded email {job.EmailId}", cancellationToken);
     }
 }

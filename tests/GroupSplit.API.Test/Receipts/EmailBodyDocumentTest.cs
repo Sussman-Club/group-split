@@ -1,5 +1,6 @@
 using System.Text;
 using GroupSplit.API.Services.ReceiptForwarding;
+using GroupSplit.Shared;
 
 namespace GroupSplit.API.Test.Receipts;
 
@@ -59,8 +60,8 @@ public sealed class EmailBodyDocumentTest
         Assert.All(EmailBodyDocument.Lines(Email(null, words)), line => Assert.True(line.Length <= 90));
 
         var lines = EmailBodyDocument.Lines(Email(null, string.Join('\n', Enumerable.Range(1, 1000))));
-        Assert.Equal(EmailBodyDocument.MaxLines, lines.Count);
-        Assert.Equal("[The rest of this email was left out.]", lines[^1]);
+        Assert.Equal(TextReceiptDocument.MaxLines, lines.Count);
+        Assert.Equal("[The rest of this text was left out.]", lines[^1]);
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public sealed class EmailBodyDocumentTest
     {
         var lines = Enumerable.Range(1, 60).Select(line => $"Line (#{line}) \\ café ✓").ToList();
 
-        var pdf = Encoding.Latin1.GetString(EmailBodyDocument.Pdf(lines));
+        var pdf = Encoding.Latin1.GetString(TextReceiptDocument.Pdf(lines));
 
         Assert.StartsWith("%PDF-1.4\n", pdf);
         Assert.Contains("/Count 2", pdf);

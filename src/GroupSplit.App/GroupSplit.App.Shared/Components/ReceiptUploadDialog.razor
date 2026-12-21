@@ -1,18 +1,54 @@
 @using Microsoft.AspNetCore.Components.Forms
+@using GroupSplit.Shared
 @namespace GroupSplit.App.Shared.Components
 
 <MudDialog Class="gs-receipt-upload-dialog">
     <DialogContent>
-        <ReceiptFilePicker FileChanged="OnFileChanged" IsBusy="_working" ReserveStatusSpace="true" AllowMultiple="true"
-                           Title="@Loc["Add a receipt"]" Description="@Loc["Upload photos or PDFs. Review the details when you are ready."]" />
+        @if (_pasting)
+        {
+            <div class="gs-receipt-text">
+                <MudText Typo="Typo.subtitle1">@Loc["Paste the receipt as text"]</MudText>
+                <MudText Typo="Typo.body2" Class="gs-receipt-text-hint">@Loc["Copy the order or receipt from an email or a web page and paste it here. It is read like a photo or PDF."]</MudText>
+                <MudTextField T="string" @bind-Value="_text" Label="@Loc["Receipt text"]" Variant="Variant.Outlined" Lines="10" AutoGrow MaxLines="16"
+                              MaxLength="TextReceiptDocument.MaxPastedLength" Immediate="true" Disabled="_working" AutoFocus="true" Class="gs-receipt-text-field" />
+            </div>
+        }
+        else
+        {
+            <ReceiptFilePicker FileChanged="OnFileChanged" IsBusy="_working" ReserveStatusSpace="true" AllowMultiple="true"
+                               Title="@Loc["Add a receipt"]" Description="@Loc["Upload photos or PDFs. Review the details when you are ready."]" />
+            @if (TextSubmitted is not null)
+            {
+                <MudButton Class="gs-receipt-text-action" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.ContentPaste"
+                           Disabled="_working" OnClick="() => _pasting = true">@Loc["Paste the receipt as text"]</MudButton>
+            }
+        }
     </DialogContent>
-    <DialogActions><MudButton OnClick="Cancel" Disabled="_working">@Loc["Cancel"]</MudButton></DialogActions>
+    <DialogActions>
+        @if (_pasting)
+        {
+            <MudButton OnClick="() => _pasting = false" Disabled="_working">@Loc["Back"]</MudButton>
+            <MudButton Class="gs-receipt-text-submit" Variant="Variant.Filled" Color="Color.Primary" OnClick="OnTextSubmitted"
+                       Disabled="@(_working || string.IsNullOrWhiteSpace(_text))">@Loc["Add receipt"]</MudButton>
+        }
+        else
+        {
+            <MudButton OnClick="Cancel" Disabled="_working">@Loc["Cancel"]</MudButton>
+        }
+    </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public EventCallback<InputFileChangeEventArgs> FileChanged { get; set; }
+    /// <summary>
+    /// Offers pasting the receipt as text when set. False keeps the dialog open with the text,
+    /// so a failed import does not lose what was pasted.
+    /// </summary>
+    [Parameter] public Func<string, Task<bool>>? TextSubmitted { get; set; }
     private bool _working;
+    private bool _pasting;
+    private string? _text;
 
     private async Task OnFileChanged(InputFileChangeEventArgs args)
     {
@@ -21,5 +57,14 @@
         try { await FileChanged.InvokeAsync(args); MudDialog.Close(); }
         finally { _working = false; }
     }
+
+    private async Task OnTextSubmitted()
+    {
+        if (_working || TextSubmitted is null || string.IsNullOrWhiteSpace(_text)) return;
+        _working = true;
+        try { if (await TextSubmitted(_text)) MudDialog.Close(); }
+        finally { _working = false; }
+    }
+
     private void Cancel() => MudDialog.Cancel();
 }

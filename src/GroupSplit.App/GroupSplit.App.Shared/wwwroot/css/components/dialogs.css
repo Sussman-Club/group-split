@@ -743,3 +743,6 @@
 .gs-guide-tip { background: var(--gs-teal-soft); padding: 16px; border-radius: 12px; }
 .gs-guide-head { color: var(--gs-teal); font-size: .8rem; margin-bottom: 8px; }
 @media (max-width: 480px) { .gs-start { padding: 16px; } .gs-start-row { flex-wrap: wrap; } .gs-start-row .mud-button-root { margin-left: 40px; } }
+.gs-receipt-upload-dialog .gs-receipt-text-action { margin-top: 8px; }
+.gs-receipt-text { display: grid; gap: 8px; }
+.gs-receipt-text-hint { color: var(--mud-palette-text-secondary); }

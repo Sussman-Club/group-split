@@ -606,7 +606,11 @@ else if (_rows is not null)
     {
         if (_busy) return;
         await Dialogs.ShowAsync<ReceiptUploadDialog>(Loc["Add receipt"].Value,
-            new DialogParameters<ReceiptUploadDialog> { { dialog => dialog.FileChanged, EventCallback.Factory.Create<InputFileChangeEventArgs>(this, Upload) } },
+            new DialogParameters<ReceiptUploadDialog>
+            {
+                { dialog => dialog.FileChanged, EventCallback.Factory.Create<InputFileChangeEventArgs>(this, Upload) },
+                { dialog => dialog.TextSubmitted, AddText }
+            },
             new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Small, CloseOnEscapeKey = false, BackdropClick = false });
     }
     private async Task ReviewExpenseDuplicate(ReceiptInboxResponse row, ReceiptExpenseCandidate match)
@@ -688,6 +692,53 @@ else if (_rows is not null)
         }
         finally { _busy = false; }
     }
+    /// <summary>
+    /// Prints pasted receipt text into a text PDF and imports it like an upload, then opens it.
+    /// False when it failed, so the dialog keeps the text.
+    /// </summary>
+    private async Task<bool> AddText(string text)
+    {
+        _busy = true;
+        _uploading = true;
+        _uploadProgress = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var lines = TextReceiptDocument.Lines([], text);
+            if (lines.Count == 0)
+            {
+                return false;
+            }
+
+            ReceiptImportResponse? result = null;
+            var fileName = TextReceiptDocument.FileName(lines[0], "Pasted receipt");
+            if (!await Errors.TryAsync(async () =>
+                {
+                    using var stream = new MemoryStream(TextReceiptDocument.Pdf(lines));
+                    result = await Client.ImportInboxReceiptAsync(new FileParameter(stream, fileName, "application/pdf"));
+                }, Loc["Could not add the pasted receipt."].Value))
+            {
+                return false;
+            }
+
+            if (result is { Outcome: ReceiptImportOutcome.AddedUnread })
+            {
+                await Errors.ShowAsync(ReadFailure(result), Loc["Could not read the receipt. You can review it and enter the details manually."].Value);
+            }
+
+            if (result?.ReceiptId is { } receiptId)
+            {
+                Nav.NavigateTo($"/inbox/receipts/{receiptId}");
+                return true;
+            }
+
+            _uploadProgress = Loc["Finished: {0} uploaded, {1} already in your inbox, {2} failed.", 0, 1, 0].Value;
+            await Load();
+            return true;
+        }
+        finally { _busy = false; _uploading = false; await InvokeAsync(StateHasChanged); }
+    }
+
     private async Task Upload(InputFileChangeEventArgs args)
     {
         const int maximumFiles = 100;

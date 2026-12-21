@@ -6279,4 +6279,16 @@
   <data name="You have a new forwarding address." xml:space="preserve">
     <value>Tem um novo endereço de reencaminhamento.</value>
   </data>
+  <data name="Paste the receipt as text" xml:space="preserve">
+    <value>Colar o recibo como texto</value>
+  </data>
+  <data name="Copy the order or receipt from an email or a web page and paste it here. It is read like a photo or PDF." xml:space="preserve">
+    <value>Copie a encomenda ou o recibo de um email ou de uma página web e cole-o aqui. É lido tal como uma fotografia ou um PDF.</value>
+  </data>
+  <data name="Receipt text" xml:space="preserve">
+    <value>Texto do recibo</value>
+  </data>
+  <data name="Could not add the pasted receipt." xml:space="preserve">
+    <value>Não foi possível adicionar o recibo colado.</value>
+  </data>
 </root>
