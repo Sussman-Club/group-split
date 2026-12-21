@@ -25,6 +25,11 @@
         </a>
     }
 
+    @if (UserInfo is not null)
+    {
+        <NotificationBell />
+    }
+
     <ThemeModeMenu />
 
     @if (UserInfo is { } user)

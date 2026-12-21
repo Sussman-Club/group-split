@@ -12,15 +12,13 @@ namespace GroupSplit.API.Test.Endpoints;
 /// row every account can end up pointing at, so these are the tests that say one account
 /// cannot change what another sees there, nor learn which places the other has been.
 /// </summary>
-public class MerchantEndpointTest : IAsyncLifetime
+public class MerchantEndpointTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ApiEndpointHost _host = null!;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 

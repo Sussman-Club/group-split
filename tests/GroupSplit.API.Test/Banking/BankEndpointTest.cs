@@ -106,6 +106,97 @@ public class BankEndpointTest : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, filed.StatusCode);
     }
 
+    /// <summary>
+    /// Every refusal test here used somebody sharing no group with the owner, and the rule a
+    /// bank row lives under is about the people who do: a fellow member sees the expense a
+    /// row was filed as, and nothing of the bank behind it (#456).
+    /// </summary>
+    [Fact]
+    public async Task A_fellow_member_sees_none_of_the_owners_bank_data()
+    {
+        var connection = await LinkAsync();
+        var filedRow = await RowAsync(connection, providerId: "filed");
+        var waitingRow = await RowAsync(connection, providerId: "waiting");
+
+        var created = await _host.Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Flat" }, Json, Ct);
+        created.EnsureSuccessStatusCode();
+        var group = (await created.Content.ReadFromJsonAsync<JsonElement>(Json, Ct)).GetProperty("id").GetGuid();
+        using var member = _host.ClientForAnotherUser();
+        var memberId = (await member.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+        using (var scope = _host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Add(new GroupMembership { GroupId = group, UserId = memberId, JoinedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var filing = await _host.Client.PostAsJsonAsync($"/inbox/{filedRow.Id}/file",
+            new FileBankTransactionRequest { GroupId = group }, Json, Ct);
+        filing.EnsureSuccessStatusCode();
+        var expense = (await filing.Content.ReadFromJsonAsync<TransactionResponse>(Json, Ct))!.Id;
+
+        foreach (var row in new[] { filedRow.Id, waitingRow.Id })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync($"/inbox/{row}", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync($"/inbox/{row}/matches", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsync($"/inbox/{row}/ignore", null, Ct)).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsJsonAsync($"/inbox/{waitingRow.Id}/file",
+            new FileBankTransactionRequest { GroupId = group }, Json, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsJsonAsync($"/inbox/{waitingRow.Id}/link",
+            new LinkBankTransactionRequest { TransactionId = expense }, Json, Ct)).StatusCode);
+
+        var inbox = await member.GetFromJsonAsync<JsonElement>("/inbox", Json, Ct);
+        Assert.Empty(inbox.GetProperty("items").EnumerateArray());
+        var summary = await member.GetFromJsonAsync<JsonElement>("/inbox/summary", Json, Ct);
+        Assert.Equal(0, summary.GetProperty("newCount").GetInt32());
+        var matches = await member.GetFromJsonAsync<JsonElement>($"/transactions/{expense}/bank-matches", Json, Ct);
+        Assert.Empty(matches.EnumerateArray());
+
+        // The expense is theirs to read; the bank behind it is not.
+        foreach (var route in new[] { "/bank-connections", $"/transactions/{expense}" })
+        {
+            var response = await member.GetAsync(route, Ct);
+            response.EnsureSuccessStatusCode();
+            var body = await response.Content.ReadAsStringAsync(Ct);
+            Assert.DoesNotContain("Fake Bank", body);
+            Assert.DoesNotContain("Everyday", body);
+            Assert.DoesNotContain("acc-1", body);
+        }
+    }
+
+    /// <summary>
+    /// A bank row is one person's card charge. Filing used to accept another member as the
+    /// payer, which wrote the owner's charge down as somebody else's payment (#607).
+    /// </summary>
+    [Fact]
+    public async Task A_filed_row_is_always_paid_by_its_owner()
+    {
+        var connection = await LinkAsync();
+        var row = await RowAsync(connection, providerId: "owner-pays");
+
+        var created = await _host.Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Flat" }, Json, Ct);
+        created.EnsureSuccessStatusCode();
+        var group = (await created.Content.ReadFromJsonAsync<JsonElement>(Json, Ct)).GetProperty("id").GetGuid();
+        using var member = _host.ClientForAnotherUser();
+        var memberId = (await member.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+        var ownerId = (await _host.Client.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+        using (var scope = _host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Add(new GroupMembership { GroupId = group, UserId = memberId, JoinedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        // What an older client, or an assistant, still sends.
+        var filing = await _host.Client.PostAsJsonAsync($"/inbox/{row.Id}/file",
+            new { groupId = group, paidByUserId = memberId }, Json, Ct);
+        filing.EnsureSuccessStatusCode();
+
+        Assert.Equal(ownerId, (await filing.Content.ReadFromJsonAsync<TransactionResponse>(Json, Ct))!.PaidByUserId);
+    }
+
     [Fact]
     public async Task The_webhook_route_is_reachable_without_a_token_and_refuses_an_unknown_provider()
     {

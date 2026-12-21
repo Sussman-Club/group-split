@@ -22,6 +22,12 @@ public interface IMerchantDirectory
     /// scope returns the same instance both times, saved or not.
     /// </remarks>
     Task<Merchant?> ResolveAsync(string? name, string? logoUrl, CancellationToken ct = default);
+
+    /// <summary>
+    /// Looks up every one of <paramref name="names"/> at once, so that resolving them one at
+    /// a time afterwards needs no query each.
+    /// </summary>
+    Task PreloadAsync(IEnumerable<string?> names, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
@@ -45,6 +51,59 @@ public sealed class MerchantDirectory(AppDbContext dbContext, TimeProvider clock
     /// </summary>
     private readonly Dictionary<string, Merchant> _seen = [];
 
+    /// <summary>
+    /// Normalized names already looked up and not found, so resolving one creates the row
+    /// without asking again. Whatever is created goes into <see cref="_seen"/>, which is
+    /// checked first.
+    /// </summary>
+    private readonly HashSet<string> _absent = [];
+
+    /// <remarks>
+    /// Two reads for a whole page, one over the aliases and one over the names, in place of
+    /// up to two per place the page names. An alias wins over a merchant of the same name,
+    /// as it does in <see cref="ResolveAsync"/>.
+    /// </remarks>
+    public async Task PreloadAsync(IEnumerable<string?> names, CancellationToken ct = default)
+    {
+        var wanted = names
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => Normalize(name!))
+            .Where(normalized => !_seen.ContainsKey(normalized) && !_absent.Contains(normalized))
+            .Distinct()
+            .ToList();
+
+        if (wanted.Count == 0)
+        {
+            return;
+        }
+
+        var aliased = await dbContext.Set<MerchantAlias>()
+            .Where(alias => wanted.Contains(alias.NormalizedName))
+            .Select(alias => new { alias.NormalizedName, alias.MerchantId })
+            .ToListAsync(ct);
+        var aliasedIds = aliased.Select(alias => alias.MerchantId).ToList();
+        var found = await dbContext.Set<Merchant>()
+            .Where(merchant => wanted.Contains(merchant.NormalizedName) || aliasedIds.Contains(merchant.Id))
+            .ToListAsync(ct);
+
+        foreach (var normalized in wanted)
+        {
+            var alias = aliased.FirstOrDefault(alias => alias.NormalizedName == normalized);
+            var stored = alias is not null
+                ? found.FirstOrDefault(merchant => merchant.Id == alias.MerchantId)
+                : found.FirstOrDefault(merchant => merchant.NormalizedName == normalized);
+
+            if (stored is null)
+            {
+                _absent.Add(normalized);
+            }
+            else
+            {
+                _seen[normalized] = stored;
+            }
+        }
+    }
+
     public async Task<Merchant?> ResolveAsync(string? name, string? logoUrl, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -52,7 +111,7 @@ public sealed class MerchantDirectory(AppDbContext dbContext, TimeProvider clock
             return null;
         }
 
-        var display = Clip(name.Trim(), 128);
+        var display = Display(name);
         var normalized = display.ToLowerInvariant();
 
         // A logo from anywhere but the provider's own image hosts is dropped rather than
@@ -65,9 +124,11 @@ public sealed class MerchantDirectory(AppDbContext dbContext, TimeProvider clock
             return Freshen(cached, logoUrl);
         }
 
-        var stored = await dbContext.Set<MerchantAlias>().Where(a => a.NormalizedName == normalized)
-            .Select(a => a.Merchant).FirstOrDefaultAsync(ct)
-            ?? await dbContext.Set<Merchant>().FirstOrDefaultAsync(merchant => merchant.NormalizedName == normalized, ct);
+        var stored = _absent.Contains(normalized)
+            ? null
+            : await dbContext.Set<MerchantAlias>().Where(a => a.NormalizedName == normalized)
+                  .Select(a => a.Merchant).FirstOrDefaultAsync(ct)
+              ?? await dbContext.Set<Merchant>().FirstOrDefaultAsync(merchant => merchant.NormalizedName == normalized, ct);
 
         if (stored is not null)
         {
@@ -109,6 +170,10 @@ public sealed class MerchantDirectory(AppDbContext dbContext, TimeProvider clock
 
         return merchant;
     }
+
+    private static string Display(string name) => Clip(name.Trim(), 128);
+
+    private static string Normalize(string name) => Display(name).ToLowerInvariant();
 
     /// <summary>
     /// The columns have lengths and the provider's strings do not, the same way the imported

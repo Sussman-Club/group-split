@@ -24,14 +24,12 @@ namespace GroupSplit.API.Test.Endpoints;
 /// for one release, so a client built before the rename still reads it.
 /// </para>
 /// </remarks>
-public class GuestEndpointTest : IAsyncLifetime
+public class GuestEndpointTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 

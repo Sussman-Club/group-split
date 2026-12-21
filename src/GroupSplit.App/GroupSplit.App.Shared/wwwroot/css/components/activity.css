@@ -79,3 +79,126 @@
 
 /* Every virtual item stays the same height for stable scroll offsets. */
 .gs-ledger-listing .gs-virtual-row { height: 96px; box-sizing: border-box; }
+
+/* -------------------------------------------------------- notifications ---- */
+
+/* Each day's notifications under a small heading, the newest day first. */
+.gs-notifications-day + .gs-notifications-day { margin-top: 22px; }
+.gs-notifications-day h2 {
+    margin: 0 0 8px 4px;
+    color: var(--gs-muted);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.gs-notifications {
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+}
+
+.gs-notification {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px;
+    border: 0;
+    border-radius: var(--gs-radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--gs-fast);
+}
+.gs-notification.unread { background: color-mix(in srgb, var(--gs-teal) 6%, transparent); }
+.gs-notification:hover { background: var(--gs-teal-soft); }
+.gs-notification:focus-visible { outline: 2px solid var(--gs-teal); outline-offset: -2px; }
+.gs-notifications li + li .gs-notification { border-top: 1px solid var(--gs-line); border-radius: 0; }
+
+.gs-notification-body {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+}
+.gs-notification-text { overflow-wrap: anywhere; }
+.gs-notification.unread .gs-notification-text { font-weight: 700; }
+.gs-notification .meta { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+
+/* The mark says what a row is about: an expense, money settled, money asked for, a problem. */
+.gs-notification .gs-row-icon { position: relative; --gs-tone: var(--gs-ink-2); }
+.gs-notification .gs-row-icon.tone-expense { --gs-tone: var(--gs-teal); }
+.gs-notification .gs-row-icon.tone-settled { --gs-tone: var(--gs-success); }
+.gs-notification .gs-row-icon.tone-request { --gs-tone: var(--gs-clay); }
+.gs-notification .gs-row-icon.tone-attention { --gs-tone: var(--gs-danger); }
+.gs-notification .gs-row-icon[class*="tone-"] {
+    background: color-mix(in srgb, var(--gs-tone) 14%, transparent);
+    color: var(--gs-tone);
+}
+.gs-notification:not(.unread) .gs-row-icon { filter: saturate(.55); opacity: .75; }
+
+/* How many a grouped row stands for, on the corner of its mark. */
+.gs-notification-count {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 2px solid var(--gs-surface);
+    border-radius: 999px;
+    background: var(--gs-tone);
+    color: var(--gs-surface);
+    font-size: .6875rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.gs-notification-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--gs-teal);
+    box-shadow: 0 0 0 4px var(--gs-teal-glow);
+}
+
+.gs-notification-chevron,
+.gs-notification-go { flex: none; color: var(--gs-muted); }
+.gs-notification-go { opacity: .5; transition: opacity var(--gs-fast), transform var(--gs-fast); }
+.gs-notification:hover .gs-notification-go,
+.gs-notification:focus-visible .gs-notification-go { opacity: 1; transform: translateX(2px); }
+
+/* The ones a grouped row stands for, hung from its mark on a thin line. */
+.gs-notification-children {
+    margin: 0 0 8px 31px;
+    padding: 0 0 0 14px;
+    border-left: 2px solid var(--gs-line);
+    list-style: none;
+}
+.gs-notification-children .gs-notification { padding: 8px 12px; }
+.gs-notification-children .gs-row-icon { display: none; }
+
+.gs-notifications-empty {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 40px 20px;
+    text-align: center;
+}
+.gs-notifications-empty .gs-row-icon { width: 56px; height: 56px; border-radius: 18px; background: var(--gs-teal-soft); color: var(--gs-teal); }
+.gs-notifications-empty h2 { margin: 6px 0 0; font-size: 1.125rem; }
+.gs-notifications-empty p { max-width: 40ch; margin: 0; color: var(--gs-muted); }
+
+.gs-notifications-more {
+    display: flex;
+    justify-content: center;
+    padding-top: 12px;
+}

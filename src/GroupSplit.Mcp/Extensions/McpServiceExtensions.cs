@@ -1,6 +1,7 @@
 using GroupSplit.Shared;
 using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Extensions.Skills;
+using ModelContextProtocol.Server;
 
 public static class McpServiceExtensions
 {
@@ -14,6 +15,7 @@ public static class McpServiceExtensions
         services.AddHttpClient(ReceiptFiles.ClientName, client => client.Timeout = TimeSpan.FromSeconds(60))
             .RemoveAllResilienceHandlers()
             .ConfigurePrimaryHttpMessageHandler(ReceiptFiles.Handler);
+        services.AddMemoryCache();
         services.AddTransient<ApiTokenExchangeHandler>();
         var apiClient = services.AddHttpClient("api", client =>
             {
@@ -36,6 +38,7 @@ public static class McpServiceExtensions
         apiClient.AddTypedClient<MerchantsClient>();
         apiClient.AddTypedClient<Support_reportsClient>();
         apiClient.AddTypedClient<Settlement_requestsClient>();
+        apiClient.AddTypedClient<Recurring_expensesClient>();
 #pragma warning restore EXTEXP0001
         return services;
     }
@@ -50,6 +53,7 @@ public static class McpServiceExtensions
             .WithTools<CategoryTools>()
             .WithTools<InvitationTools>()
             .WithTools<TransactionTools>()
+            .WithTools<RecurringExpenseTools>()
             .WithTools<SplitRuleTools>()
             .WithTools<BankConnectionTools>()
             .WithTools<BankTransactionTools>()
@@ -63,6 +67,13 @@ public static class McpServiceExtensions
 #pragma warning disable MCPEXP005 // Skills over MCP is experimental in the SDK.
         mcp.WithSkillsFromSubdirectories(Path.Combine(AppContext.BaseDirectory, "Skills"));
 #pragma warning restore MCPEXP005
+        services.PostConfigure<McpServerOptions>(options =>
+        {
+            foreach (var tool in options.ToolCollection ?? [])
+            {
+                tool.ProtocolTool.InputSchema = ToolSchemas.WithoutNullDefaults(tool.ProtocolTool.InputSchema);
+            }
+        });
         return services;
     }
 }

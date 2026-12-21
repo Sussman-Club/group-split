@@ -17,7 +17,7 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -177,6 +177,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Property<DateOnly?>("AuthorizedDate")
                         .HasColumnType("date");
 
+                    b.Property<DateTimeOffset?>("AutoFiledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("CategoryIconUrl")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
@@ -330,8 +333,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DefaultSplitRuleId");
-
-                    b.HasIndex("Name");
 
                     b.ToTable("Group");
                 });
@@ -684,6 +685,61 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.ToTable("MerchantRedirect");
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("Notification");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.PaidUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Operation")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Day", "Operation");
+
+                    b.ToTable("PaidUsage");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.PendingBankLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -963,8 +1019,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("NormalizedName");
-
                     b.HasIndex("ReceiptId");
 
                     b.HasIndex("SplitRuleVersionId");
@@ -992,6 +1046,83 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .IsUnique();
 
                     b.ToTable("ReceiptMatchDismissal");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.RecurringExpense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AmountVaries")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EnteredById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("FromBank")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("MissedOn")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("NameDrifts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateOnly>("NextOn")
+                        .IsConcurrencyToken()
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("PausedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("PausedForNoCharge")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<decimal?>("PreviousAmount")
+                        .HasPrecision(19, 3)
+                        .HasColumnType("numeric(19,3)");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("StoppedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Template")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnteredById");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("StoppedAt", "PausedAt", "NextOn");
+
+                    b.ToTable("RecurringExpense");
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.SettlementRequest", b =>
@@ -1531,6 +1662,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .HasMaxLength(13)
                         .HasColumnType("character varying(13)");
 
+                    b.Property<DateTimeOffset>("EnteredAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("EnteredById")
                         .HasColumnType("uuid");
 
@@ -1569,13 +1703,15 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.HasIndex("MerchantId");
 
-                    b.HasIndex("Name");
-
                     b.HasIndex("SplitRuleVersionId");
 
-                    b.HasIndex("UserId");
-
                     b.HasIndex("GroupId", "DateTime");
+
+                    b.HasIndex("GroupId", "UserId");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("GroupId", "UserId"), new[] { "Amount", "DateTime", "Discriminator", "Id" });
+
+                    b.HasIndex("UserId", "DateTime");
 
                     b.ToTable("Transaction");
 
@@ -1604,6 +1740,8 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.HasIndex("UserId");
 
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId"), new[] { "TransactionId", "Amount" });
+
                     b.HasIndex("TransactionId", "UserId")
                         .IsUnique();
 
@@ -1615,6 +1753,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Email")
                         .HasMaxLength(128)
@@ -1725,10 +1866,22 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                 {
                     b.HasBaseType("GroupSplit.Data.Entities.Transaction");
 
+                    b.Property<string>("BankCheck")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("None");
+
                     b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RecurringExpenseId")
+                        .HasColumnType("uuid");
+
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("RecurringExpenseId");
 
                     b.HasDiscriminator().HasValue("Expense");
                 });
@@ -1989,6 +2142,15 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.Notification", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.PendingBankLink", b =>
                 {
                     b.HasOne("GroupSplit.Data.Entities.User", "User")
@@ -2083,6 +2245,25 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Navigation("Expense");
 
                     b.Navigation("Receipt");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.RecurringExpense", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.User", "EnteredBy")
+                        .WithMany()
+                        .HasForeignKey("EnteredById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GroupSplit.Data.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EnteredBy");
+
+                    b.Navigation("Group");
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.SettlementRequest", b =>
@@ -2406,7 +2587,14 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("GroupSplit.Data.Entities.RecurringExpense", "RecurringExpense")
+                        .WithMany()
+                        .HasForeignKey("RecurringExpenseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Category");
+
+                    b.Navigation("RecurringExpense");
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.EvenSplitRuleVersion", b =>

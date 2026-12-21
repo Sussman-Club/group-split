@@ -213,7 +213,7 @@ public class TransactionMoveTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     private Task<Expense> APersonalExpenseIn(string currency, decimal amount = 20m) =>
         Transactions.Create(new CreateTransactionRequest
         {
-            Name = "Dinner in Lisbon",
+            Name = "Dinner in Miami",
             Amount = amount,
             Currency = currency,
             DateTime = DateTimeOffset.UtcNow

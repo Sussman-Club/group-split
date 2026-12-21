@@ -110,8 +110,7 @@ public static class WebAppExtensions
         }
 
         /// <summary>
-        /// The door for clients that hold a token rather than a session: the CLI, and the
-        /// MAUI app once it can be pointed at a deployment.
+        /// The door for clients that hold a token rather than a session: the MAUI app.
         /// <para>
         /// <c>MapApiForwarder</c> above cannot serve them. It authenticates with this app's
         /// cookie and then <em>replaces</em> the Authorization header with the token from

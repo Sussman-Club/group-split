@@ -2,6 +2,7 @@ using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -66,6 +67,7 @@ public sealed class FilingSuggester(
 
     /// <summary>One more than this is the most options a question may have.</summary>
     private const int MaxDestinations = 254;
+
 
     private static readonly HybridCacheEntryOptions CacheOptions = new()
     {
@@ -192,14 +194,14 @@ public sealed class FilingSuggester(
         FilingInput row,
         FilingReceipt? receipt,
         IReadOnlyList<Destination> destinations,
-        IReadOnlyList<Destination> earlier,
+        IReadOnlyList<Filed> earlier,
         FilingSuggestionOptions settings,
         CancellationToken ct)
     {
         var fitting = destinations
             // What this merchant went to before is likeliest, so it is never what gets cut
             // when somebody has more categories than one question can carry.
-            .OrderByDescending(destination => earlier.Count(filed => filed == destination))
+            .OrderByDescending(destination => earlier.Count(filed => filed.Destination == destination))
             .Take(MaxDestinations)
             .ToList();
 
@@ -247,7 +249,7 @@ public sealed class FilingSuggester(
     private async Task<FilingDestinationSuggestion?> AskAsync(
         FilingInput row,
         FilingReceipt? receipt,
-        IReadOnlyList<Destination> earlier,
+        IReadOnlyList<Filed> earlier,
         IReadOnlyDictionary<string, Destination> labelled,
         IReadOnlyDictionary<string, string> choices,
         FilingSuggestionOptions settings,
@@ -297,7 +299,7 @@ public sealed class FilingSuggester(
         FilingReceipt? receipt,
         IReadOnlyList<Destination> allDestinations,
         IReadOnlyList<Destination> destinations,
-        IReadOnlyList<Destination> earlier,
+        IReadOnlyList<Filed> earlier,
         FilingSuggestionOptions settings)
     {
         var inputs = JsonSerializer.SerializeToUtf8Bytes(new
@@ -337,7 +339,7 @@ public sealed class FilingSuggester(
                 destination.SplitRuleId,
                 destination.SplitRuleName
             }),
-            earlier = earlier.Select(destination => new { destination.GroupId, destination.CategoryId, destination.SplitRuleId }),
+            earlier = earlier.Select(filed => new { filed.Destination.GroupId, filed.Destination.CategoryId, filed.Destination.SplitRuleId, filed.Amount }),
             receipt = receipt is null ? null : new
             {
                 receipt.MerchantName,
@@ -354,7 +356,7 @@ public sealed class FilingSuggester(
     /// What the model judges. Only facts about the money and where it could go; nobody's
     /// name but the merchant's.
     /// </summary>
-    internal static object State(FilingInput row, FilingReceipt? receipt, IReadOnlyList<Destination> earlier) => new
+    internal static object State(FilingInput row, FilingReceipt? receipt, IReadOnlyList<Filed> earlier) => new
     {
         merchant = Merchant(row),
         bankDescription = row.Description,
@@ -370,9 +372,13 @@ public sealed class FilingSuggester(
         earlierFilingsOfThisMerchant = earlier.Count == 0
             ? null
             : earlier
-                .GroupBy(filed => filed.Label)
+                .GroupBy(filed => filed.Destination.Label)
                 .OrderByDescending(same => same.Count())
-                .Select(same => $"{same.Key}: {same.Count()} of the last {earlier.Count}")
+                // The amounts let a merchant that sells two kinds of thing -- fuel and groceries
+                // at one warehouse club -- be told apart by what each kind usually costs.
+                .Select(same => $"{same.Key}: {same.Count()} of the last {earlier.Count} (amounts "
+                                + string.Join(", ", same.Select(filed => filed.Amount.ToString("0.00", CultureInfo.InvariantCulture)))
+                                + ")")
                 .ToList(),
         receipt = receipt is null
             ? null
@@ -482,10 +488,16 @@ public sealed class FilingSuggester(
     }
 
     /// <summary>
-    /// What the caller's earlier charges from each of these merchants became, newest first,
-    /// counting only the ones that landed somewhere still on offer.
+    /// What earlier expenses at each of these merchants became, newest first, counting only
+    /// the ones that landed somewhere still on offer.
     /// </summary>
-    private async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Destination>>> HistoryAsync(
+    /// <remarks>
+    /// Whoever paid them: in a shared group the other members' filings say just as much
+    /// about where a merchant goes, and the caller can read every one of them. Only expenses
+    /// in the caller's own groups count, and what reaches the model is destination names and
+    /// counts, not who paid.
+    /// </remarks>
+    private async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Filed>>> HistoryAsync(
         IEnumerable<FilingInput> rows,
         IReadOnlyList<Destination> destinations,
         int limit,
@@ -495,13 +507,13 @@ public sealed class FilingSuggester(
 
         if (merchants.Count == 0 || limit <= 0)
         {
-            return new Dictionary<Guid, IReadOnlyList<Destination>>();
+            return new Dictionary<Guid, IReadOnlyList<Filed>>();
         }
 
-        var me = userContext.User.Id;
+        var mine = destinations.Select(destination => destination.GroupId).Distinct().ToList();
 
         var filed = await dbContext.Set<Expense>()
-            .Where(expense => expense.UserId == me
+            .Where(expense => mine.Contains(expense.GroupId)
                               && expense.MerchantId != null
                               && merchants.Contains(expense.MerchantId.Value)
                               && (expense.CategoryId != null || expense.SplitRuleVersionId != null))
@@ -509,6 +521,7 @@ public sealed class FilingSuggester(
             .Select(expense => new
             {
                 MerchantId = expense.MerchantId!.Value,
+                expense.Amount,
                 expense.CategoryId,
                 RuleId = (Guid?)expense.SplitRuleVersion!.SplitRuleId
             })
@@ -527,15 +540,18 @@ public sealed class FilingSuggester(
             : null;
 
         return filed
-            .Select(expense => (expense.MerchantId, Destination: Landed(expense.CategoryId, expense.RuleId)))
+            .Select(expense => (expense.MerchantId, expense.Amount, Destination: Landed(expense.CategoryId, expense.RuleId)))
             .Where(expense => expense.Destination is not null)
             .GroupBy(expense => expense.MerchantId)
             .ToDictionary(
                 merchant => merchant.Key,
-                IReadOnlyList<Destination> (merchant) => [.. merchant
+                IReadOnlyList<Filed> (merchant) => [.. merchant
                     .Take(limit)
-                    .Select(expense => expense.Destination!)]);
+                    .Select(expense => new Filed(expense.Destination!, expense.Amount))]);
     }
+
+    /// <summary>One earlier expense at the merchant: where it went, and what it cost.</summary>
+    internal sealed record Filed(Destination Destination, decimal Amount);
 
     /// <summary>
     /// One group-and-category pair a row could be filed under, or a group and one of its

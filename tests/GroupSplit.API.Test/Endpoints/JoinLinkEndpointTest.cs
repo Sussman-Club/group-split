@@ -18,20 +18,18 @@ namespace GroupSplit.API.Test.Endpoints;
 /// holding it is told anything useful. Two clients, because the whole point is that the
 /// second person is somebody the group had no way to reach.
 /// </remarks>
-public class JoinLinkEndpointTest : IAsyncLifetime
+public class JoinLinkEndpointTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task<Guid> CreateGroup(string name = "Lisbon")
+    private async Task<Guid> CreateGroup(string name = "Miami")
     {
         var response = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = name }, Json, Ct);
 
@@ -78,7 +76,7 @@ public class JoinLinkEndpointTest : IAsyncLifetime
         var made = await CreateLink(group);
 
         Assert.NotEmpty(made.Token);
-        Assert.Equal("Lisbon", made.GroupName);
+        Assert.Equal("Miami", made.GroupName);
 
         var response = await Client.GetAsync($"/groups/{group}/join-links", Ct);
         var links = await response.Content.ReadFromJsonAsync<GroupJoinLinkResponse[]>(Json, Ct);
@@ -98,7 +96,7 @@ public class JoinLinkEndpointTest : IAsyncLifetime
         var described = await them.GetFromJsonAsync<JoinLinkResponse>($"/invitations/links/{link.Token}", Json, Ct);
 
         Assert.Equal(group, described!.GroupId);
-        Assert.Equal("Lisbon", described.GroupName);
+        Assert.Equal("Miami", described.GroupName);
         Assert.False(described.AlreadyAMember);
 
         var accepted = await them.PostAsync($"/invitations/links/{link.Token}/accept", null, Ct);

@@ -36,6 +36,9 @@ public class EssentialMetricsTest
         requests.Record(0.1, new("http.route", "/groups/{id}"), new("http.response.status_code", 200), new("url.path", "/groups/one"));
         requests.Record(0.2, new("http.route", "/groups/{id}"), new("http.response.status_code", 200), new("url.path", "/groups/two"));
         requests.Record(0.3, new("http.route", "/groups/{id}"), new("http.response.status_code", 500), new("url.path", "/groups/three"));
+        var tokens = meter.CreateHistogram<int>("gen_ai.client.token.usage", "{token}");
+        tokens.Record(1200, new("gen_ai.token.type", "input"), new("gen_ai.request.model", "gpt-4o"), new("gen_ai.response.id", "one"));
+        tokens.Record(300, new("gen_ai.token.type", "output"), new("gen_ai.request.model", "gpt-4o"), new("gen_ai.response.id", "two"));
         foreach (var name in new[] { "http.client.request.duration", "dotnet.process.cpu.time", "dotnet.process.memory.working_set", "dotnet.gc.collections", "dotnet.gc.last_collection.heap.size", "detailed.test.metric" })
         {
             meter.CreateCounter<long>(name).Add(1);
@@ -43,8 +46,10 @@ public class EssentialMetricsTest
 
         Assert.True(provider.ForceFlush());
 
-        Assert.Equal(enabled ? 6 : 7, exporter.PointCounts.Count);
+        Assert.Equal(enabled ? 7 : 8, exporter.PointCounts.Count);
         Assert.Equal(enabled ? 2 : 3, exporter.PointCounts["http.server.request.duration"]);
+        // Token usage is kept, by type and model, without a series per response.
+        Assert.Equal(2, exporter.PointCounts["gen_ai.client.token.usage"]);
         Assert.Equal(!enabled, exporter.PointCounts.ContainsKey("detailed.test.metric"));
         Assert.Equal(!enabled, exporter.HasRawPath);
         Assert.True(exporter.HasErrorStatus);

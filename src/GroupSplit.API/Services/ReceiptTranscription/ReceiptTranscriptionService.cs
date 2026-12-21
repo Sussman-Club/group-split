@@ -61,8 +61,6 @@ public sealed class ReceiptTranscriptionService(
     IReceiptAttachmentService attachments,
     IReceiptTranscriptionProvider provider) : IReceiptTranscriptionService
 {
-    private const long MaximumLength = 10 * 1024 * 1024;
-
     public async Task<ReceiptTranscriptionResponse> Transcribe(
         Guid expenseId, Guid attachmentId, CancellationToken ct = default)
     {
@@ -83,14 +81,9 @@ public sealed class ReceiptTranscriptionService(
     {
         ArgumentNullException.ThrowIfNull(file);
 
-        var expectedType = ReceiptFileTypes.Resolve(file.FileName, file.ContentType);
-        if (file.Length is <= 0 or > MaximumLength
-            || file.FileName.Length > 256
-            || expectedType is null)
-        {
-            throw new ValidationException(ErrorCodes.ReceiptAttachmentInvalid,
-                "Choose a JPG, PNG, WebP, or PDF file no larger than 10 MB.");
-        }
+        // The same check an upload gets, so a file is not sent to the model on terms the
+        // inbox would have refused.
+        var expectedType = ReceiptAttachmentService.Validate(file);
 
         await using var input = file.OpenReadStream();
         await using var buffer = new MemoryStream(checked((int)file.Length));

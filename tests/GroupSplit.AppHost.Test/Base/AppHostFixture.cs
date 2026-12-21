@@ -72,9 +72,6 @@ public class AppHostFixture : IAsyncLifetime
     public static IReadOnlyDictionary<string, string> Parameters { get; } =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["mcp-issuer"] = "https://identity.example/realms/group-split",
-            ["mcp-resource"] = "https://mcp.example/mcp",
-            ["mcp-exchange-client-id"] = "test-mcp-exchange",
             ["mcp-exchange-client-secret"] = "test-mcp-secret",
             ["azure-openai-enabled"] = "false",
             ["azure-openai-endpoint"] = "https://azure-openai.test/openai/v1/",
@@ -331,8 +328,8 @@ public class AppHostFixture : IAsyncLifetime
             $"{worker} exited with {finished.Snapshot.ExitCode}:" + Environment.NewLine
             + await ReadLogAsync(worker));
 
-        // The worker puts the realm's token lifespan back to the file's, and the tests that
-        // wait out an expiry rely on the short one set at start-up.
+        // The worker puts the realm's token lifespan back to the file's, and the session
+        // tests rely on the short one set at start-up to make every call refresh.
         await Keycloak.ShortenAccessTokenLifespanAsync(TestContext.Current.CancellationToken);
 
         static bool IsDone(CustomResourceSnapshot snapshot) =>

@@ -72,11 +72,17 @@ public static class ReceiptInboxApi
         group.MapGet("/inbox", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.List(ct)))
             .WithName("ListReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();
 
-        group.MapGet("/inbox/added", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.ListAdded(ct)))
-            .WithName("ListAddedReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();
+        group.MapGet("/inbox/count", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.CountWaiting(ct)))
+            .WithName("CountReceiptInbox").Produces<int>();
 
-        group.MapGet("/inbox/ignored", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.ListIgnored(ct)))
-            .WithName("ListIgnoredReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();
+        group.MapPost("/inbox/matches", async (ReceiptInboxMatchesRequest request, ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.Matches(request, ct)))
+            .WithName("MatchReceiptInboxRows").Produces<IReadOnlyList<ReceiptInboxMatches>>().ProducesValidationProblem();
+
+        // One page, searched and dated here (#593). It replaced the whole added and ignored lists.
+        group.MapGet("/inbox/pages", async (ReceiptInboxListStatus status, string? search, DateOnly? from, DateOnly? to,
+                [AsParameters] PageRequest page, ReceiptInboxService service, CancellationToken ct) =>
+                Results.Ok(await service.Page(status, search, from, to, page, ct)))
+            .WithName("PageReceiptInbox").Produces<PagedResponse<ReceiptInboxResponse>>().ProducesValidationProblem();
 
         group.MapPost("/inbox/suggestions", async (ReceiptInboxSuggestionsRequest request, ReceiptInboxService service, IFilingSuggester suggester, CancellationToken ct) => Results.Ok(await service.Suggest(request, suggester, ct)))
             .WithName("SuggestReceiptInboxFilings").Produces<IReadOnlyList<ReceiptInboxSuggestion>>().ProducesValidationProblem()
@@ -111,7 +117,8 @@ public static class ReceiptInboxApi
 
         group.MapPost("/inbox/{receiptId:guid}/files", async (Guid receiptId, IFormFile file, HttpRequest request, IReceiptAttachmentService service, CancellationToken ct) => Results.Ok(await service.UploadDraft(receiptId, file, ct, request.Form["importFingerprint"].FirstOrDefault())))
             .WithName("UploadInboxReceiptFile").Produces<ReceiptAttachmentResponse>().Accepts<IFormFile>("multipart/form-data").DisableAntiforgery()
-            .WithMetadata(new RequestSizeLimitAttribute(ReceiptAttachmentsApi.MaximumRequestLength));
+            .WithMetadata(new RequestSizeLimitAttribute(ReceiptAttachmentsApi.MaximumRequestLength))
+            .RateLimitedAs(ApiRateLimitPolicies.ReceiptUploads);
 
         group.MapGet("/inbox/{receiptId:guid}/files/{attachmentId:guid}", async (Guid receiptId, Guid attachmentId, IReceiptAttachmentService service, CancellationToken ct) =>
         {

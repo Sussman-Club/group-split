@@ -27,25 +27,28 @@ public class TransactionSeeder(
     : AppDbContextSeeder<Expense, TransactionSeedDto>(db, source, logger)
 {
     /// <summary>
-    /// The day an expense is recorded against: a fixed one for the history, or a relative
-    /// one for the few that have to sit beside a seeded bank row.
+    /// The day an expense is recorded against: a history date moved up to this month, or a
+    /// relative one for the few that have to sit beside a seeded bank row. Null for a history
+    /// date that, once moved, has not happened yet.
     /// </summary>
     /// <remarks>
     /// Given a time of day rather than midnight either way, because a person records an
     /// expense at a moment and the ledger sorts on it.
     /// </remarks>
-    protected DateTimeOffset When(TransactionSeedDto dto) =>
+    protected DateTimeOffset? When(TransactionSeedDto dto) =>
         dto.DaysAgo is { } days
             ? new DateTimeOffset(
                 clock.GetUtcNow().UtcDateTime.Date.AddDays(-days).Add(new TimeSpan(20, 30, 0)), TimeSpan.Zero)
-            : dto.DateTime ?? throw new InvalidOperationException(
-                $"Seeded expense {dto.Id} gives neither a date nor a number of days ago.");
+            : dto.DateTime is { } seeded
+                ? SeededHistory.Move(seeded, clock.GetUtcNow())
+                : throw new InvalidOperationException(
+                    $"Seeded expense {dto.Id} gives neither a date nor a number of days ago.");
 
     protected override async Task<Expense?> MapAsync(TransactionSeedDto dto, CancellationToken ct = default)
     {
         var payer = await DbContext.Set<User>().FindAsync([dto.PayerId], ct);
 
-        if (payer is null)
+        if (payer is null || When(dto) is not { } when)
         {
             return null;
         }
@@ -71,7 +74,7 @@ public class TransactionSeeder(
             Currency = dto.Currency?.Trim().ToUpperInvariant() ?? category?.Group.Currency ?? Currencies.Default,
             Name = dto.Name,
             Description = dto.Description,
-            DateTime = When(dto),
+            DateTime = when,
             User = payer,
             // Seeded history reads as its payer typed it in, as migrated rows do.
             EnteredById = payer.Id,

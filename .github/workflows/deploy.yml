@@ -109,6 +109,7 @@ jobs:
           SMTP_USER: ${{ vars.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           GOOGLE_SIGN_IN_ENABLED: ${{ vars.GOOGLE_SIGN_IN_ENABLED }}
+          SELF_REGISTRATION_ENABLED: ${{ vars.SELF_REGISTRATION_ENABLED }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           PLAID_ENABLED: ${{ vars.PLAID_ENABLED }}
@@ -152,7 +153,7 @@ jobs:
           echo "Using Aspire CLI $version from the AppHost package."
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
 
@@ -180,7 +181,7 @@ jobs:
       # GITHUB_TOKEN can write packages under this repo's owner (the org) and
       # nowhere else, which is the scope wanted here: no stored secret to rotate.
       - name: Log in to GHCR
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -215,7 +216,7 @@ jobs:
       # read access to the repository.
       - name: Keep the generated Compose file
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: docker-compose
           path: |

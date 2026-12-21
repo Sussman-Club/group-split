@@ -25,9 +25,9 @@ public sealed class NativeLinkRouter(NativeOptions options)
         Changed?.Invoke(route);
     }
 
-    public bool OpenNotification(PushNotificationKind kind, Guid groupId, string? requestToken)
+    public bool OpenNotification(PushNotificationKind kind, Guid groupId, string? requestToken, Guid? expenseId = null)
     {
-        var route = PushNotificationKinds.Route(kind, groupId, requestToken);
+        var route = PushNotificationKinds.Route(kind, groupId, requestToken, expenseId);
         if (route is null)
         {
             return false;

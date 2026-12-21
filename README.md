@@ -71,9 +71,6 @@ these:
 | `anabel@test.com` | `GroupSplit123!` |
 | `loraine@test.com` | `GroupSplit123!` |
 | `omar@test.com` | `GroupSplit123!` |
-| `sofia@test.com` | `GroupSplit123!` |
-| `mateo@test.com` | `GroupSplit123!` |
-| `priya@test.com` | `GroupSplit123!` |
 
 Bank sync and receipt reading stay off until their credentials are in the AppHost's user
 secrets. [docs/getting-started.md](docs/getting-started.md) covers those, the dashboard,
@@ -111,8 +108,8 @@ How it works:
 - [participants.md](docs/participants.md): members, guests and leavers, and what each may do
 - [bank-sync.md](docs/bank-sync.md): the connector seam, the inbox, catching a bank row that
   is an expense somebody already recorded, webhooks
-- [keycloak.md](docs/keycloak.md): sign-in, how a sign-in is linked to an account, deleting
-  an account, the realm and its worker, the clients, Google, email
+- [keycloak.md](docs/keycloak.md): sign-in, the sign-up switch, how a sign-in is linked to an
+  account, deleting an account, the realm and its worker, the clients, Google, email
 
 Reference:
 

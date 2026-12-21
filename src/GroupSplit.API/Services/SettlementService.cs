@@ -164,6 +164,13 @@ public class SettlementService(
         // Everybody in the group is locked, not only the caller: the other end of each
         // repayment settling up at the same moment would otherwise read the same balance
         // and pay the same debt from their side.
+        // Somebody outside the group is turned away before any of its members' accounts is
+        // locked, or anybody could hold up a stranger's writes by naming their group.
+        if (!await (await groups.GetGroupById(groupId, cancellationToken)).AnyAsync(cancellationToken))
+        {
+            throw new NotFoundException(ErrorCodes.GroupNotFound, "Group was not found.");
+        }
+
         var everybody = await participants.IdsOf(groupId, cancellationToken);
         await using var lease = await accountData.Acquire(userContext.User.Id, everybody, cancellationToken);
 
@@ -273,10 +280,20 @@ public class SettlementService(
         decimal amount, DateTimeOffset? date, string? description, DateOnly? coversThrough, string? currency,
         CancellationToken cancellationToken)
     {
+        // Somebody outside the group is turned away before anybody's account is locked, as in
+        // SettleUp, and only people the group records money against are locked: naming a
+        // stranger's id held up their writes until the refusal came back (#456).
+        if (!await (await groups.GetGroupById(groupId, cancellationToken)).AnyAsync(cancellationToken))
+        {
+            throw new NotFoundException(ErrorCodes.GroupNotFound, "Group was not found.");
+        }
+
+        var people = await participants.IdsOf(groupId, cancellationToken);
+
         // Both ends of the payment, so a second press waits for the first and then meets
-        // RefuseRepeat below.
-        await using var lease = await accountData.Acquire(userContext.User.Id, [fromUserId, toUserId],
-            cancellationToken);
+        // RefuseRepeat below. An end that is not in the group is refused below, unlocked.
+        await using var lease = await accountData.Acquire(userContext.User.Id,
+            new[] { fromUserId, toUserId }.Where(people.Contains), cancellationToken);
 
         // Scoped to the caller's own groups, as everywhere else: a group they are not in is
         // not found, rather than one they can write repayments into.
@@ -422,10 +439,27 @@ public class SettlementService(
         { Currencies = currencies };
     }
 
+    private static ConflictException NothingToSettle(Cutoff? cutoff) =>
+        new(ErrorCodes.SettlementNothingToSettle, cutoff is null
+            ? "There is nothing outstanding between the two of you in that direction."
+            : $"There is nothing outstanding between the two of you in that direction for everything through {cutoff.Through:d MMM yyyy}.");
+
     public async Task<SettleWithPersonResponse> SettleWithPerson(SettleWithPersonRequest request,
         CancellationToken cancellationToken = default)
     {
         var caller = userContext.User;
+
+        // Somebody the caller has nothing outstanding with -- a stranger among them -- is
+        // refused before their account is locked: naming any id held up that person's writes
+        // until the refusal came back (#456). The plan is read again under the lock below.
+        if (request.UserId != caller.Id)
+        {
+            var (paying, owed) = await PlanSides(Cutoff.Of(request.Through, request.UtcOffset), cancellationToken);
+            if (paying.Concat(owed).All(entry => entry.UserId != request.UserId))
+            {
+                throw NothingToSettle(Cutoff.Of(request.Through, request.UtcOffset));
+            }
+        }
 
         // Both ends, as in SettleUp. A second press waits for the first, then finds nothing
         // outstanding when the first paid it all, or meets RefuseRepeat when it paid part.
@@ -459,9 +493,7 @@ public class SettlementService(
             : request.Currency.Trim();
         var person = matches.FirstOrDefault(entry =>
             string.Equals(entry.Currency, requestedCurrency, StringComparison.OrdinalIgnoreCase))
-                     ?? throw new ConflictException(ErrorCodes.SettlementNothingToSettle, cutoff is null
-                         ? "There is nothing outstanding between the two of you in that direction."
-                         : $"There is nothing outstanding between the two of you in that direction for everything through {cutoff.Through:d MMM yyyy}.");
+                     ?? throw NothingToSettle(cutoff);
 
         var date = (request.Date ?? clock.GetUtcNow()).ToUniversalTime();
         var description = request.Description?.Trim() is { Length: > 0 } note ? note : null;
@@ -473,11 +505,12 @@ public class SettlementService(
         await RefuseRepeat(fromUserId, toUserId, request.Amount, person.Currency, date, description, cutoff?.Through, null,
             cancellationToken);
 
-        var allocations = person.Allocate(request.Amount);
         if (!CurrencyPrecision.IsValidAmount(request.Amount, person.Currency))
         {
             throw new ValidationException(ErrorCodes.ValidationFailed, "Amount must use the currency's decimal precision.");
         }
+
+        var allocations = Allocate(person, request.Amount);
 
         var groups = await context.Set<Group>()
             .Include(@group => @group.Users)
@@ -790,7 +823,7 @@ public class SettlementService(
 
     /// <summary>
     /// Largest person first, and within a person largest group first -- which is both how
-    /// somebody reads the list and the order <see cref="PersonSettlement.Allocate"/> spends a
+    /// somebody reads the list and the order <see cref="Allocate"/> spends a
     /// payment in.
     /// </summary>
     private static IReadOnlyList<PersonSettlement> Finish(Dictionary<(Guid UserId, string Currency), PersonBuilder> side) =>
@@ -817,6 +850,53 @@ public class SettlementService(
         public bool IsGuest { get; } = isGuest;
 
         public List<GroupDebt> Groups { get; } = [];
+    }
+
+    /// <summary>
+    /// Spends one payment over the groups the debt spans, largest group first.
+    /// </summary>
+    /// <remarks>
+    /// The caller does not choose, and that is the point of the screen: which group a
+    /// payment lands in is bookkeeping, and the person handing over the money should not
+    /// have to do it. Largest first clears whole groups soonest, so a partial payment
+    /// leaves the fewest groups half-settled.
+    /// <para>
+    /// Anything beyond what is outstanding -- somebody rounding up -- goes onto the largest
+    /// group. It has to land somewhere, and that is where an overpayment is least
+    /// surprising to find.
+    /// </para>
+    /// </remarks>
+    private static List<GroupDebt> Allocate(PersonSettlement person, decimal amount)
+    {
+        var allocations = new List<GroupDebt>(person.Groups.Count);
+        var remaining = amount;
+
+        // The plan already lists them largest first; sorted again so the rule does not
+        // depend on the order a list arrived in.
+        foreach (var @group in person.Groups.OrderByDescending(@group => @group.Amount))
+        {
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            var part = Math.Min(remaining, @group.Amount);
+            allocations.Add(@group with
+            {
+                Amount = part
+            });
+            remaining -= part;
+        }
+
+        if (remaining > 0 && allocations.Count > 0)
+        {
+            allocations[0] = allocations[0] with
+            {
+                Amount = allocations[0].Amount + remaining
+            };
+        }
+
+        return allocations;
     }
 
     private async Task<Dictionary<Guid, User>> MembersIn(IReadOnlyList<SettlementPayment> payments,

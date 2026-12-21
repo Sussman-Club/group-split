@@ -109,7 +109,7 @@ else if (_row is { } row)
             @foreach (var match in _matches)
             {
                 <div class="gs-receipt-suggestion">
-                    <strong>@match.Name</strong><span>@match.Amount.ToString("N2") @match.Currency · @Clock.Day(match.DateTime).ToString("d")</span>
+                    <strong>@match.Name</strong><span>@match.Amount.ToString("N2") @match.Currency · @Clock.Day(match.DateTime).ToString("d MMM yyyy")</span>
                     @if (match.HasReceipt)
                     {
                         <span>@Loc["Possible duplicate receipt"]</span><MudButton OnClick="@(() => ReviewExpenseDuplicate(match))" Disabled="_busy">@Loc["Review"]</MudButton>

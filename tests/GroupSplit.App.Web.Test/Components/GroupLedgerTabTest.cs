@@ -159,7 +159,6 @@ public class GroupLedgerTabTest : ComponentTest
         Services.AddSingleton(_transactions.Object);
         Services.AddSingleton(_commands.Object);
         Services.AddSingleton(_dialogs.Object);
-        Services.AddSingleton(Mock.Of<ITransactionsPageStateService>());
     }
 
     private IRenderedComponent<GroupLedgerTab> Render() =>
@@ -1065,6 +1064,17 @@ public class GroupLedgerTabTest : ComponentTest
         Assert.Empty(tab.FindAll("img.gs-mark-place"));
         Assert.Empty(tab.FindAll(".gs-mark-who"));
         Assert.Equal("O", tab.Find(".gs-avatar").TextContent.Trim());
+    }
+
+    [Fact]
+    public void An_expense_with_a_category_and_no_shop_leads_with_the_category()
+    {
+        _entries = [Expense(Guid.NewGuid()) with { Category = "Groceries" }];
+
+        var tab = Render();
+
+        Assert.Equal("Gr", tab.Find(".gs-mark .gs-avatar").TextContent.Trim());
+        Assert.Equal("O", tab.Find(".gs-mark-who").TextContent.Trim());
     }
 
     /// <summary>A settlement is one member paying another, so there is no shop to lead with.</summary>

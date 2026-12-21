@@ -33,7 +33,7 @@
                         <Avatar Name="@row.Title" />
                         <div style="min-width: 0">
                             <div class="title"><span>@row.Title</span></div>
-                            <div class="meta">@row.AccountName · @row.SpentOn.ToShortDateString()</div>
+                            <div class="meta">@row.AccountName · @row.SpentOn.ToString("d MMM yyyy")</div>
                         </div>
 
                         <div class="gs-inline" style="gap: 12px; flex-wrap: nowrap">

@@ -6,8 +6,9 @@ namespace GroupSplit.RealmWorker;
 /// <summary>
 /// Brings the allowlisted realm, client and identity provider settings, and the first broker
 /// login flow, back to the checked-in realm export; makes the confidential clients the
-/// application signs in as exist with the secret it was given; and, when an admin console
-/// address is configured, points the admin realm at it.
+/// application signs in as exist with the secret it was given; makes the client scopes and
+/// the client registration policy MCP needs exist; deletes the clients the app no longer has;
+/// and, when an admin console address is configured, points the admin realm at it.
 /// </summary>
 /// <param name="environment">
 /// Resolves the <c>${...}</c> placeholders the export carries, from the same variables the
@@ -30,7 +31,24 @@ public sealed class RealmSettingsReconciler(
     {
         var desired = Desired();
 
+        // Sign-up and the Google link have to change in the order that never pairs them
+        // unsafely (#358). Opening sign-up, Google is moved to the flow that asks for the
+        // password first; closing it, sign-up is closed before Google goes back to linking on
+        // the address alone.
+        var openingSignUp = desired["registrationAllowed"]?.GetValue<bool>() == true;
+
+        if (openingSignUp)
+        {
+            await ReconcileBrokeringAsync(desired, ct);
+        }
+
         await ReconcileRealmAsync(desired, ct);
+
+        if (!openingSignUp)
+        {
+            await ReconcileBrokeringAsync(desired, ct);
+        }
+
         await keycloak.EnsureRealmRoleAsync("groupsplit-staff", ct);
 
         foreach (var managed in KeycloakRealmDefinition.ManagedClients)
@@ -43,9 +61,26 @@ public sealed class RealmSettingsReconciler(
             await ReconcileServiceClientAsync(desired, service, ct);
         }
 
-        foreach (var managed in KeycloakRealmDefinition.ManagedIdentityProviders)
+        var owned = (JsonObject)KeycloakPlaceholders.Expand(KeycloakRealmDefinition.LoadManaged(), environment)!;
+
+        foreach (var scope in owned["clientScopes"]?.AsArray().OfType<JsonObject>() ?? [])
         {
-            await ReconcileIdentityProviderAsync(desired, managed, ct);
+            await ReconcileClientScopeAsync(scope, ct);
+        }
+
+        foreach (var policy in owned["anonymousClientRegistrationPolicies"]?.AsArray().OfType<JsonObject>() ?? [])
+        {
+            await ReconcileAnonymousRegistrationPolicyAsync(policy, ct);
+        }
+
+        foreach (var clientId in owned["retiredClients"]?.AsArray().Select(node => node!.GetValue<string>()) ?? [])
+        {
+            await DeleteRetiredClientAsync(clientId, ct);
+        }
+
+        if (owned["secondFactors"] is JsonObject secondFactors)
+        {
+            await ReconcileSecondFactorsAsync(secondFactors, ct);
         }
 
         if (environment(AdminConsoleUrlKey) is { Length: > 0 } adminConsoleUrl)
@@ -53,6 +88,123 @@ public sealed class RealmSettingsReconciler(
             await ReconcileAdminFrontendAsync(adminConsoleUrl, ct);
         }
     }
+
+    /// <summary>
+    /// The first broker login flows, then the providers that name them. Every flow a provider
+    /// can name is kept in shape, not only the one it names now, so the provider is only ever
+    /// pointed at a flow that already says what the file says.
+    /// </summary>
+    private async Task ReconcileBrokeringAsync(JsonObject desired, CancellationToken ct)
+    {
+        foreach (var flow in desired["authenticationFlows"]!.AsArray().OfType<JsonObject>())
+        {
+            await ReconcileFlowAsync(flow, ct);
+        }
+
+        foreach (var managed in KeycloakRealmDefinition.ManagedIdentityProviders)
+        {
+            await ReconcileIdentityProviderAsync(desired, managed, ct);
+        }
+    }
+
+    /// <summary>
+    /// Offers a password account every second factor <c>realm-managed.json</c> lists: a code
+    /// from an authenticator app, a security key or passkey, and recovery codes for when the
+    /// other two are lost (#362).
+    /// </summary>
+    /// <remarks>
+    /// Keycloak's built-in browser flow asks for a second factor in a conditional subflow, and
+    /// only of someone who has set one up in the account console, so nobody is made to. Only
+    /// the requirements of that subflow's steps are touched; the flow stays Keycloak's, as the
+    /// note on <see cref="KeycloakRealmDefinition.ManagedSettings"/> says.
+    /// <para>
+    /// The subflow is found by the first authenticator listed, the one-time code form, rather
+    /// than by its name. A realm created on Keycloak 26.3 or later calls it "Browser -
+    /// Conditional 2FA" and holds the security key and recovery codes switched off. An older
+    /// one calls it "Browser - Conditional OTP" and holds the code form alone, and Keycloak
+    /// refuses a step added to a built-in flow, so the worker says what is missing and goes on:
+    /// the code still works, and failing would stop every deployment over it.
+    /// </para>
+    /// </remarks>
+    private async Task ReconcileSecondFactorsAsync(JsonObject secondFactors, CancellationToken ct)
+    {
+        var flow = secondFactors["flow"]!.GetValue<string>();
+        var authenticators = secondFactors["authenticators"]!.AsArray()
+            .Select(node => node!.GetValue<string>())
+            .ToList();
+        var (subflow, steps) = SecondFactorSteps(await keycloak.GetFlowExecutionsAsync(flow, ct), flow, authenticators[0]);
+        var switchedOn = new List<string>();
+
+        foreach (var execution in steps)
+        {
+            if (!authenticators.Contains(execution["providerId"]?.GetValue<string>() ?? "")
+                || execution["requirement"]?.GetValue<string>() == "ALTERNATIVE")
+            {
+                continue;
+            }
+
+            execution["requirement"] = "ALTERNATIVE";
+            await keycloak.UpdateExecutionAsync(subflow, execution, ct);
+            switchedOn.Add(execution["providerId"]!.GetValue<string>());
+        }
+
+        var missing = authenticators
+            .Where(authenticator => steps.All(execution => execution["providerId"]?.GetValue<string>() != authenticator))
+            .ToList();
+
+        if (missing.Count > 0)
+        {
+            logger.LogWarning(
+                "Flow {Flow} on Keycloak realm {Realm} has no step for [{Missing}], and Keycloak does not let a step "
+                + "be added to a built-in flow, so those second factors are not offered. The realm predates "
+                + "Keycloak 26.3, which created the subflow with every one of them.",
+                subflow, keycloak.Realm, string.Join(", ", missing));
+        }
+
+        if (switchedOn.Count > 0)
+        {
+            logger.LogInformation("Switched on the second factors [{Authenticators}] in flow {Flow} on Keycloak realm {Realm}.",
+                string.Join(", ", switchedOn), subflow, keycloak.Realm);
+        }
+        else if (missing.Count == 0)
+        {
+            logger.LogInformation(
+                "Flow {Flow} on Keycloak realm {Realm} already offers every second factor.", subflow, keycloak.Realm);
+        }
+    }
+
+    /// <summary>
+    /// The alias of the subflow that holds <paramref name="anchor"/>, and its steps.
+    /// </summary>
+    /// <remarks>
+    /// Keycloak lists a flow depth first, each subflow as one row named by its alias and
+    /// followed by its own steps one level deeper, so the subflow is the last row above the
+    /// anchor that sits one level up, and its steps are the rows after it at the anchor's level.
+    /// </remarks>
+    private (string Subflow, List<JsonObject> Steps) SecondFactorSteps(IReadOnlyList<JsonObject> executions,
+        string flow, string anchor)
+    {
+        var index = executions.ToList().FindIndex(execution => execution["providerId"]?.GetValue<string>() == anchor);
+
+        if (index < 0 || Level(executions[index]) == 0)
+        {
+            throw new InvalidOperationException(
+                $"Flow '{flow}' on Keycloak realm {keycloak.Realm} has no subflow holding {anchor}, "
+                + "so there is nowhere to offer the other second factors.");
+        }
+
+        var level = Level(executions[index]);
+        var parent = executions.ToList().FindLastIndex(index, execution => Level(execution) == level - 1);
+        var steps = executions
+            .Skip(parent + 1)
+            .TakeWhile(execution => Level(execution) >= level)
+            .Where(execution => Level(execution) == level)
+            .ToList();
+
+        return (executions[parent]["displayName"]!.GetValue<string>(), steps);
+    }
+
+    private static int Level(JsonObject execution) => execution["level"]?.GetValue<int>() ?? 0;
 
     /// <summary>
     /// Gives the admin realm its own frontend URL: the admin console's address.
@@ -137,9 +289,14 @@ public sealed class RealmSettingsReconciler(
         {
             var source = KeycloakRealmDefinition.Client(definition, service.ClientId)!;
             var picked = Pick(source,
-                [.. KeycloakRealmDefinition.ServiceClientProperties, "name", "description", "protocol", "secret"]);
+                [.. KeycloakRealmDefinition.ServiceClientProperties, "name", "description", "protocol", "secret",
+                    "defaultClientScopes"]);
 
             picked["clientId"] = service.ClientId;
+            picked["attributes"] = Pick(source["attributes"] as JsonObject ?? [], service.Attributes);
+            picked["protocolMappers"] = new JsonArray(service.ProtocolMappers
+                .Select(name => KeycloakRealmDefinition.ProtocolMapper(source, name)!.DeepClone())
+                .ToArray());
             picked["roles"] = new JsonArray(KeycloakRealmDefinition.ServiceAccountRoles(definition, service.ClientId)
                 .Select(role => (JsonNode?)JsonValue.Create(role)).ToArray());
             serviceClients.Add(picked);
@@ -159,8 +316,10 @@ public sealed class RealmSettingsReconciler(
             picked["config"] = Pick((JsonObject)source["config"]!, provider.Config);
             providers.Add(picked);
 
-            var flowAlias = source["firstBrokerLoginFlowAlias"]!.GetValue<string>();
-            flows.Add(KeycloakRealmDefinition.Flow(definition, flowAlias)!.DeepClone());
+            foreach (var flowAlias in KeycloakRealmDefinition.FirstBrokerLoginFlows(source))
+            {
+                flows.Add(KeycloakRealmDefinition.Flow(definition, flowAlias)!.DeepClone());
+            }
         }
 
         managed["identityProviders"] = providers;
@@ -258,7 +417,7 @@ public sealed class RealmSettingsReconciler(
                 changed.Count, managed.ClientId, keycloak.Realm, string.Join(", ", changed));
         }
 
-        var mappers = await ReconcileProtocolMappersAsync(current, wanted, managed, ct);
+        var mappers = await ReconcileProtocolMappersAsync(current, wanted, managed.ProtocolMappers, managed.ClientId, ct);
 
         if (changed.Count == 0 && mappers == 0)
         {
@@ -279,12 +438,12 @@ public sealed class RealmSettingsReconciler(
     /// </remarks>
     /// <returns>How many mappers were written.</returns>
     private async Task<int> ReconcileProtocolMappersAsync(
-        JsonObject current, JsonObject wanted, ManagedClient managed, CancellationToken ct)
+        JsonObject current, JsonObject wanted, IEnumerable<string> names, string clientName, CancellationToken ct)
     {
         var clientId = current["id"]!.GetValue<string>();
         var written = 0;
 
-        foreach (var name in managed.ProtocolMappers)
+        foreach (var name in names)
         {
             var desired = KeycloakRealmDefinition.ProtocolMapper(wanted, name)!;
             var existing = KeycloakRealmDefinition.ProtocolMapper(current, name);
@@ -294,7 +453,7 @@ public sealed class RealmSettingsReconciler(
                 await keycloak.CreateProtocolMapperAsync(clientId, (JsonObject)desired.DeepClone(), ct);
                 logger.LogInformation(
                     "Added protocol mapper {Mapper} to client {ClientId} of Keycloak realm {Realm}.",
-                    name, managed.ClientId, keycloak.Realm);
+                    name, clientName, keycloak.Realm);
                 written++;
                 continue;
             }
@@ -319,7 +478,7 @@ public sealed class RealmSettingsReconciler(
             await keycloak.UpdateProtocolMapperAsync(clientId, existing, ct);
             logger.LogInformation(
                 "Updated protocol mapper {Mapper} of client {ClientId} on Keycloak realm {Realm}: {Settings}.",
-                name, managed.ClientId, keycloak.Realm, string.Join(", ", changed));
+                name, clientName, keycloak.Realm, string.Join(", ", changed));
             written++;
         }
 
@@ -328,7 +487,8 @@ public sealed class RealmSettingsReconciler(
 
     /// <summary>
     /// Makes a client the application signs in as exist, and hold exactly what the file says:
-    /// its flows, the secret the deployment gives it, and its service account's roles.
+    /// its flows, the secret the deployment gives it, and its service account's roles -- and at
+    /// least the default client scopes the file gives it.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -369,6 +529,17 @@ public sealed class RealmSettingsReconciler(
         {
             var changed = Apply(current, wanted, KeycloakRealmDefinition.ServiceClientProperties);
 
+            if (service.Attributes.Length > 0)
+            {
+                if (current["attributes"] is not JsonObject attributes)
+                {
+                    current["attributes"] = attributes = new JsonObject();
+                }
+
+                changed.AddRange(Apply(attributes, (JsonObject)wanted["attributes"]!, service.Attributes, multiValued: true)
+                    .Select(name => $"attributes.{name}"));
+            }
+
             if (await keycloak.GetClientSecretAsync(Id(current), ct) != secret)
             {
                 current["secret"] = secret;
@@ -388,6 +559,29 @@ public sealed class RealmSettingsReconciler(
                     "Client {ClientId} on Keycloak realm {Realm} already matches the repository settings.",
                     service.ClientId, keycloak.Realm);
             }
+        }
+
+        // At least the file's scopes rather than exactly: Keycloak links default scopes of its
+        // own to a client, service_account among them, and those are left alone. The file's are
+        // the ones the client cannot work without -- since Keycloak 26.8.2 the Admin API answers
+        // 401 to a token without kc-admin-api, and a realm imported earlier has no client with it.
+        var scopes = wanted["defaultClientScopes"]?.AsArray().Select(scope => scope!.GetValue<string>()).ToList() ?? [];
+        var linked = await keycloak.GetDefaultClientScopesAsync(Id(current), ct);
+
+        foreach (var scope in scopes.Except(linked, StringComparer.Ordinal))
+        {
+            await keycloak.AddDefaultClientScopeAsync(Id(current), scope, ct);
+            logger.LogInformation(
+                "Made {Scope} a default client scope of client {ClientId} on Keycloak realm {Realm}.",
+                scope, service.ClientId, keycloak.Realm);
+        }
+
+        await ReconcileProtocolMappersAsync(current, wanted, service.ProtocolMappers, service.ClientId, ct);
+
+        // A client that signs in as nobody has no service account to hold roles.
+        if (wanted["serviceAccountsEnabled"]?.GetValue<bool>() != true)
+        {
+            return;
         }
 
         var held = await keycloak.GetServiceAccountRolesAsync(
@@ -417,15 +611,229 @@ public sealed class RealmSettingsReconciler(
         static string Id(JsonObject client) => client["id"]!.GetValue<string>();
     }
 
+    /// <summary>
+    /// Makes a client scope exist and hold the file's description, attributes, protocol
+    /// mappers and realm roles, and puts it among the realm's default or optional scopes.
+    /// </summary>
+    /// <remarks>
+    /// The realm's default and optional scopes are what a new client is given, including one
+    /// an assistant registers for itself, so that list is what lets ChatGPT and Claude ask
+    /// for <c>mcp:read</c>. A client that already exists keeps the scopes it has. Roles are
+    /// added and never revoked: a scope that maps a role applies only to users holding one,
+    /// so the file's roles are the ones that must be there.
+    /// </remarks>
+    private async Task ReconcileClientScopeAsync(JsonObject wanted, CancellationToken ct)
+    {
+        var name = wanted["name"]!.GetValue<string>();
+        var current = await FindClientScopeAsync(name, ct);
+
+        if (current is null)
+        {
+            var created = (JsonObject)wanted.DeepClone();
+            created.Remove("realmDefault");
+            created.Remove("realmRoles");
+
+            await keycloak.CreateClientScopeAsync(created, ct);
+            logger.LogInformation("Created client scope {Scope} on Keycloak realm {Realm}.", name, keycloak.Realm);
+
+            current = await FindClientScopeAsync(name, ct)
+                ?? throw new InvalidOperationException(
+                    $"Created client scope '{name}' on Keycloak realm {keycloak.Realm}, but it does not read back.");
+        }
+        else
+        {
+            var changed = Apply(current, wanted, ["description", "protocol"]);
+
+            if (current["attributes"] is not JsonObject attributes)
+            {
+                current["attributes"] = attributes = new JsonObject();
+            }
+
+            var desiredAttributes = wanted["attributes"] as JsonObject ?? [];
+
+            changed.AddRange(Apply(attributes, desiredAttributes, desiredAttributes.Select(entry => entry.Key).ToList())
+                .Select(key => $"attributes.{key}"));
+
+            if (changed.Count > 0)
+            {
+                await keycloak.UpdateClientScopeAsync(current, ct);
+                logger.LogInformation(
+                    "Updated {Count} settings on client scope {Scope} of Keycloak realm {Realm}: {Settings}.",
+                    changed.Count, name, keycloak.Realm, string.Join(", ", changed));
+            }
+
+            await ReconcileScopeMappersAsync(current, wanted, ct);
+        }
+
+        var id = current["id"]!.GetValue<string>();
+
+        if (wanted["realmDefault"]?.GetValue<string>() is { } kind)
+        {
+            var other = kind == "default" ? "optional" : "default";
+
+            // A scope is one or the other; Keycloak refuses to add it to both.
+            if ((await keycloak.GetRealmClientScopesAsync(other, ct)).Any(scope => Named(scope, name)))
+            {
+                await keycloak.RemoveRealmClientScopeAsync(other, id, ct);
+            }
+
+            if (!(await keycloak.GetRealmClientScopesAsync(kind, ct)).Any(scope => Named(scope, name)))
+            {
+                await keycloak.AddRealmClientScopeAsync(kind, id, ct);
+                logger.LogInformation("Made {Scope} a realm {Kind} client scope on Keycloak realm {Realm}.",
+                    name, kind, keycloak.Realm);
+            }
+        }
+
+        var roles = wanted["realmRoles"]?.AsArray().Select(role => role!.GetValue<string>()).ToList() ?? [];
+
+        if (roles.Count > 0)
+        {
+            var held = await keycloak.GetClientScopeRealmRolesAsync(id, ct);
+            var missing = roles.Except(held, StringComparer.Ordinal).ToList();
+
+            if (missing.Count > 0)
+            {
+                foreach (var role in missing)
+                {
+                    await keycloak.EnsureRealmRoleAsync(role, ct);
+                }
+
+                await keycloak.AddClientScopeRealmRolesAsync(id, missing, ct);
+                logger.LogInformation("Mapped realm roles [{Roles}] on client scope {Scope} of Keycloak realm {Realm}.",
+                    string.Join(", ", missing), name, keycloak.Realm);
+            }
+        }
+
+        static bool Named(JsonObject scope, string name) => scope["name"]?.GetValue<string>() == name;
+    }
+
+    private async Task<JsonObject?> FindClientScopeAsync(string name, CancellationToken ct) =>
+        (await keycloak.GetClientScopesAsync(ct))
+        .FirstOrDefault(scope => scope["name"]?.GetValue<string>() == name);
+
+    /// <summary>
+    /// The client scope's protocol mappers, held by name as a client's are: created when
+    /// missing, and given the file's type and named config values.
+    /// </summary>
+    private async Task ReconcileScopeMappersAsync(JsonObject current, JsonObject wanted, CancellationToken ct)
+    {
+        var scopeId = current["id"]!.GetValue<string>();
+        var scopeName = wanted["name"]!.GetValue<string>();
+
+        foreach (var desired in wanted["protocolMappers"]?.AsArray().OfType<JsonObject>() ?? [])
+        {
+            var name = desired["name"]!.GetValue<string>();
+            var existing = KeycloakRealmDefinition.ProtocolMapper(current, name);
+
+            if (existing is null)
+            {
+                await keycloak.CreateClientScopeProtocolMapperAsync(scopeId, (JsonObject)desired.DeepClone(), ct);
+                logger.LogInformation("Added protocol mapper {Mapper} to client scope {Scope} of Keycloak realm {Realm}.",
+                    name, scopeName, keycloak.Realm);
+                continue;
+            }
+
+            var changed = Apply(existing, desired, ["protocol", "protocolMapper"]);
+
+            if (existing["config"] is not JsonObject config)
+            {
+                existing["config"] = config = new JsonObject();
+            }
+
+            var desiredConfig = (JsonObject)desired["config"]!;
+
+            changed.AddRange(Apply(config, desiredConfig, desiredConfig.Select(entry => entry.Key).ToList())
+                .Select(key => $"config.{key}"));
+
+            if (changed.Count > 0)
+            {
+                await keycloak.UpdateClientScopeProtocolMapperAsync(scopeId, existing, ct);
+                logger.LogInformation(
+                    "Updated protocol mapper {Mapper} of client scope {Scope} on Keycloak realm {Realm}: {Settings}.",
+                    name, scopeName, keycloak.Realm, string.Join(", ", changed));
+            }
+        }
+    }
+
+    private const string ClientRegistrationPolicyType =
+        "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy";
+
+    /// <summary>
+    /// Holds one of the policies anonymous client registration runs, by provider, to the file's
+    /// config -- Trusted Hosts, which is what lets ChatGPT and Claude register themselves and
+    /// nobody else redirect anywhere.
+    /// </summary>
+    /// <remarks>
+    /// Keycloak gives every realm its default policies as it creates it, so this normally
+    /// updates one. It creates the policy only on a realm somebody stripped of it. Only the
+    /// config entries the file names are compared; the other policies are left as they are.
+    /// </remarks>
+    private async Task ReconcileAnonymousRegistrationPolicyAsync(JsonObject wanted, CancellationToken ct)
+    {
+        var providerId = wanted["providerId"]!.GetValue<string>();
+        var desiredConfig = (JsonObject)wanted["config"]!;
+        var current = (await keycloak.GetComponentsAsync(ClientRegistrationPolicyType, ct))
+            .FirstOrDefault(component => component["subType"]?.GetValue<string>() == "anonymous"
+                                         && component["providerId"]?.GetValue<string>() == providerId);
+
+        if (current is null)
+        {
+            var realm = await keycloak.GetRealmAsync(ct);
+
+            await keycloak.CreateComponentAsync(new JsonObject
+            {
+                ["name"] = providerId,
+                ["providerId"] = providerId,
+                ["providerType"] = ClientRegistrationPolicyType,
+                ["subType"] = "anonymous",
+                ["parentId"] = realm["id"]?.DeepClone(),
+                ["config"] = desiredConfig.DeepClone()
+            }, ct);
+            logger.LogWarning("Keycloak realm {Realm} had no anonymous {Policy} client registration policy; created it.",
+                keycloak.Realm, providerId);
+            return;
+        }
+
+        if (current["config"] is not JsonObject config)
+        {
+            current["config"] = config = new JsonObject();
+        }
+
+        var changed = Apply(config, desiredConfig, desiredConfig.Select(entry => entry.Key).ToList());
+
+        if (changed.Count == 0)
+        {
+            logger.LogInformation("Anonymous client registration policy {Policy} on Keycloak realm {Realm} already matches.",
+                providerId, keycloak.Realm);
+            return;
+        }
+
+        await keycloak.UpdateComponentAsync(current, ct);
+        logger.LogInformation(
+            "Updated the anonymous client registration policy {Policy} on Keycloak realm {Realm}: {Settings}.",
+            providerId, keycloak.Realm, string.Join(", ", changed));
+    }
+
+    /// <summary>
+    /// Deletes a client the application no longer has, so a token or login made through it
+    /// stops working instead of lingering on every realm imported while it existed.
+    /// </summary>
+    private async Task DeleteRetiredClientAsync(string clientId, CancellationToken ct)
+    {
+        if (await keycloak.GetClientAsync(clientId, ct) is not { } retired)
+        {
+            return;
+        }
+
+        await keycloak.DeleteClientAsync(retired["id"]!.GetValue<string>(), ct);
+        logger.LogWarning("Deleted the retired client {ClientId} from Keycloak realm {Realm}.", clientId, keycloak.Realm);
+    }
+
     private async Task ReconcileIdentityProviderAsync(
         JsonObject desired, ManagedIdentityProvider managed, CancellationToken ct)
     {
         var wanted = KeycloakRealmDefinition.IdentityProvider(desired, managed.Alias)!;
-        var flowAlias = wanted["firstBrokerLoginFlowAlias"]!.GetValue<string>();
-
-        // The flow before the provider, so the provider is only ever pointed at a flow that
-        // already says what the file says.
-        await ReconcileFlowAsync(KeycloakRealmDefinition.Flow(desired, flowAlias)!, ct);
 
         // Not created when missing: its client id and secret are the container's, and a realm
         // without the provider has nobody signing in through it, so there is nothing to secure.
@@ -542,8 +950,6 @@ public sealed class RealmSettingsReconciler(
                 && pair.First["authenticationFlow"]?.GetValue<bool>() != true
                 && pair.First["providerId"]?.GetValue<string>() == pair.Second.Authenticator
                 && pair.First["requirement"]?.GetValue<string>() == pair.Second.Requirement);
-
-        static int Level(JsonObject execution) => execution["level"]?.GetValue<int>() ?? 0;
 
         static string Describe(IEnumerable<JsonObject> executions) =>
             string.Join(", ", executions.Select(execution =>

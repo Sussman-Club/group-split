@@ -26,7 +26,7 @@ public class GroupJoinLinkTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     private IGroupService Groups => GetService<IGroupService>();
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private Task<Data.Entities.Group> AGroup(string name = "Lisbon") =>
+    private Task<Data.Entities.Group> AGroup(string name = "Miami") =>
         Groups.CreateGroup(new CreateGroupRequest { Name = name }, Ct).AsTask();
 
     /// <summary>
@@ -68,7 +68,7 @@ public class GroupJoinLinkTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         Assert.NotEmpty(made.Token);
         Assert.Equal(group.Id, made.GroupId);
-        Assert.Equal("Lisbon", made.GroupName);
+        Assert.Equal("Miami", made.GroupName);
         Assert.True(made.ExpiresAt > DateTimeOffset.UtcNow);
 
         // Reading it again is the case the feature exists for: somebody comes back a week
@@ -170,7 +170,7 @@ public class GroupJoinLinkTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
             var described = await theirs.Describe(link.Token, Ct);
 
             Assert.Equal(group.Id, described.GroupId);
-            Assert.Equal("Lisbon", described.GroupName);
+            Assert.Equal("Miami", described.GroupName);
             Assert.False(described.AlreadyAMember);
 
             var joined = await theirs.Accept(link.Token, Ct);
@@ -187,7 +187,7 @@ public class GroupJoinLinkTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     [Fact]
     public async Task A_link_grants_the_one_group_it_names_and_nothing_else()
     {
-        var shared = await AGroup("Lisbon");
+        var shared = await AGroup("Miami");
         var other = await AGroup("Flat");
 
         var link = await Links.Create(shared.Id, Ct);

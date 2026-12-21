@@ -17,15 +17,13 @@ namespace GroupSplit.API.Test.Endpoints;
 /// problem document a client reads the code from, and the monthly series, which is written
 /// inside its endpoint.
 /// </remarks>
-public class CurrencyEndpointTest : IAsyncLifetime
+public class CurrencyEndpointTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 

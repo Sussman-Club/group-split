@@ -29,7 +29,7 @@ namespace GroupSplit.App.Web.Test.Components;
 /// </remarks>
 public class DashboardTest : ComponentTest
 {
-    private static readonly GroupResponse Lisbon = new(Guid.NewGuid(), "Weekend in Lisbon", 3);
+    private static readonly GroupResponse Miami = new(Guid.NewGuid(), "Weekend in Miami", 3);
     private static readonly GroupResponse Flat = new(Guid.NewGuid(), "The flat", 2);
 
     private static readonly UserInfo Ana = new(Guid.NewGuid(), "Ana", "Ruiz", "ana@example.com");
@@ -43,7 +43,7 @@ public class DashboardTest : ComponentTest
     /// <summary>The cross-group feed, as the server holds it.</summary>
     private List<UserActivityResponse> _feed = [Expense("Groceries")];
 
-    private List<GroupResponse> _groupList = [Lisbon, Flat];
+    private List<GroupResponse> _groupList = [Miami, Flat];
 
     private UserPositionResponse? _position = new(0m, 0m, 0m, []);
 
@@ -92,8 +92,8 @@ public class DashboardTest : ComponentTest
         Amount = 12m,
         DateTime = DateTimeOffset.UtcNow,
         PaidByUserName = "Omar Rivero",
-        GroupId = Lisbon.Id,
-        GroupName = Lisbon.Name
+        GroupId = Miami.Id,
+        GroupName = Miami.Name
     };
 
     private IRenderedComponent<Dashboard> Open() =>
@@ -111,6 +111,91 @@ public class DashboardTest : ComponentTest
         _groups.Verify(client => client.GetGroupsAsync(null, null, null, It.IsAny<CancellationToken>()), Times.Never);
         _groups.Verify(client => client.GetGroupsAsAsyncEnumerable(null, null, null, It.IsAny<CancellationToken>()), Times.Never);
         Assert.NotEmpty(page.FindAll("a[href='/groups']"));
+    }
+
+    /// <summary>
+    /// The home page read everything during the prerender and again once live (#593). The
+    /// prerender's reads are carried across: read once, there, and the live page shows them
+    /// at once without asking again.
+    /// </summary>
+    [Fact]
+    public void The_prerender_reads_once_and_the_live_page_shows_it_without_reading()
+    {
+        RenderAsPrerender();
+        var prerendered = Open();
+        prerendered.WaitForAssertion(() => Assert.Contains("Groceries", prerendered.Markup));
+        var carried = Services.GetRequiredService<DashboardTracker>().Snapshot;
+        Assert.NotNull(carried);
+        var reads = _groups.Invocations.Count + _users.Invocations.Count + _client.Invocations.Count;
+        Assert.Equal(5, reads);
+
+        // The live page, over the state the prerender handed across.
+        using var live = new DashboardTest();
+        live.Services.GetRequiredService<DashboardTracker>().Snapshot = carried;
+        var page = live.Open();
+
+        Assert.Contains("Groceries", page.Markup);
+        Assert.Empty(page.FindAll("[role='status'][aria-busy='true']"));
+        Assert.Empty(live._groups.Invocations);
+        Assert.Empty(live._users.Invocations);
+        Assert.Empty(live._client.Invocations);
+        Assert.Null(live.Services.GetRequiredService<DashboardTracker>().Snapshot);
+    }
+
+    /// <summary>
+    /// The snapshot crosses into the live page as JSON written by the framework. A field
+    /// that did not survive the trip would show as missing on the home page, not as an error.
+    /// </summary>
+    [Fact]
+    public void The_carried_snapshot_survives_the_trip_as_json()
+    {
+        RenderAsPrerender();
+        _position = new UserPositionResponse(10m, 4m, 6m, [new GroupPosition(Miami.Id, Miami.Name, 6m, false)]);
+        Open();
+        var carried = Services.GetRequiredService<DashboardTracker>().Snapshot!;
+
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var json = System.Text.Json.JsonSerializer.Serialize(carried, options);
+        var back = System.Text.Json.JsonSerializer.Deserialize<DashboardSnapshot>(json, options)!;
+
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(back, options), json);
+        Assert.Equal("Groceries", Assert.Single(back.Activity.Items).Name);
+        Assert.Equal(Miami.Id, Assert.Single(back.Position.Groups).GroupId);
+        Assert.Equal(2, back.Groups.Count);
+        Assert.Equal(120m, back.ThisMonth.Total);
+    }
+
+    /// <summary>A prerender whose reads did not all come back carries nothing; the live page reads.</summary>
+    [Fact]
+    public void A_prerender_with_a_failed_read_leaves_the_live_page_to_read()
+    {
+        FeedFails();
+        RenderAsPrerender();
+
+        Open();
+
+        Assert.Null(Services.GetRequiredService<DashboardTracker>().Snapshot);
+    }
+
+    /// <summary>
+    /// The five reads went out one after another, so the page waited for the sum of them
+    /// (#593). They go out together now: all five are asked while the first is unanswered.
+    /// </summary>
+    [Fact]
+    public void The_reads_go_out_together()
+    {
+        var position = new TaskCompletionSource<UserPositionResponse>();
+        _users.Setup(client => client.GetCurrentUserPositionAsync(It.IsAny<CancellationToken>())).Returns(position.Task);
+
+        var page = Open();
+
+        _groups.Verify(client => client.GetGroupsAsync(1, 4, false, It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(client => client.GetCurrentUserActivityAsync(It.IsAny<int?>(), It.IsAny<int?>(),
+            It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<int?>(),
+            It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(2, _client.Invocations.Count);
+        position.SetResult(_position!);
+        page.WaitForAssertion(() => Assert.Contains("Groceries", page.Markup));
     }
 
     [Fact]
@@ -158,8 +243,8 @@ public class DashboardTest : ComponentTest
     {
         _position = new UserPositionResponse(0, 0, 0,
         [
-            new GroupPosition(Lisbon.Id, Lisbon.Name, 10, false) { Currency = "USD" },
-            new GroupPosition(Lisbon.Id, Lisbon.Name, -5, false) { Currency = "EUR" }
+            new GroupPosition(Miami.Id, Miami.Name, 10, false) { Currency = "USD" },
+            new GroupPosition(Miami.Id, Miami.Name, -5, false) { Currency = "EUR" }
         ])
         { Currencies = [new("USD", 10, 10, 0), new("EUR", -5, 0, 5)] };
 
@@ -168,7 +253,7 @@ public class DashboardTest : ComponentTest
         Assert.Single(page.FindAll(".gs-dashboard-group-name"));
         Assert.Equal(2, hero.QuerySelectorAll(".gs-currency-total").Length);
         var row = page.Find(".gs-dashboard-group");
-        Assert.Equal($"/groups/{Lisbon.Id}", row.GetAttribute("href"));
+        Assert.Equal($"/groups/{Miami.Id}", row.GetAttribute("href"));
         Assert.Equal(2, row.QuerySelectorAll(".gs-dashboard-position").Length);
         Assert.DoesNotContain("Settle", row.TextContent);
     }
@@ -176,7 +261,7 @@ public class DashboardTest : ComponentTest
     [Fact]
     public void A_single_euro_balance_is_shown_as_the_overall_balance()
     {
-        _position = new UserPositionResponse(0, 0, 0, [new GroupPosition(Lisbon.Id, Lisbon.Name, 12, false) { Currency = "EUR" }])
+        _position = new UserPositionResponse(0, 0, 0, [new GroupPosition(Miami.Id, Miami.Name, 12, false) { Currency = "EUR" }])
         { Currencies = [new("EUR", 12, 12, 0)] };
 
         var hero = Open().Find(".gs-hero");
@@ -195,10 +280,10 @@ public class DashboardTest : ComponentTest
     public void The_position_leads_and_names_each_group_that_is_not_settled()
     {
         var settled = new GroupResponse(Guid.NewGuid(), "Book club", 5);
-        _groupList = [Lisbon, Flat, settled];
+        _groupList = [Miami, Flat, settled];
         _position = new UserPositionResponse(15m, 40m, 25m,
         [
-            new GroupPosition(Lisbon.Id, Lisbon.Name, 40m, false),
+            new GroupPosition(Miami.Id, Miami.Name, 40m, false),
             new GroupPosition(Flat.Id, Flat.Name, -25m, false),
             new GroupPosition(settled.Id, settled.Name, 0m, false)
         ]);
@@ -212,7 +297,7 @@ public class DashboardTest : ComponentTest
             StringComparison.Ordinal);
 
         var groups = page.FindAll(".gs-dashboard-group-name > span:last-child").Select(Text).ToList();
-        Assert.Equal(["Weekend in Lisbon", "The flat"], groups);
+        Assert.Equal(["Weekend in Miami", "The flat"], groups);
     }
 
     [Fact]
@@ -230,7 +315,7 @@ public class DashboardTest : ComponentTest
     [Fact]
     public void Nothing_outstanding_reads_all_settled()
     {
-        _position = new UserPositionResponse(0m, 0m, 0m, [new GroupPosition(Lisbon.Id, Lisbon.Name, 0m, false)]);
+        _position = new UserPositionResponse(0m, 0m, 0m, [new GroupPosition(Miami.Id, Miami.Name, 0m, false)]);
 
         var hero = Open().Find(".gs-hero");
 
@@ -273,14 +358,14 @@ public class DashboardTest : ComponentTest
     public void An_archived_group_leaves_the_list_and_its_balance_stays_in_the_position()
     {
         var archived = new GroupResponse(Guid.NewGuid(), "Ski trip 2024", 4, IsArchive: true);
-        _groupList = [Lisbon, archived];
+        _groupList = [Miami, archived];
         _position = new UserPositionResponse(-30m, 0m, 30m, [new GroupPosition(archived.Id, archived.Name, -30m, true)]);
 
         var page = Open();
 
         Assert.Contains(page.FindAll(".gs-dashboard-group-name > span:last-child"), name => Text(name) == "Ski trip 2024");
         Assert.DoesNotContain(page.FindAll(".gs-list .gs-row .title"), title => Text(title) == "Ski trip 2024");
-        Assert.Contains(page.FindAll(".gs-list .gs-row .title"), title => Text(title) == "Weekend in Lisbon");
+        Assert.Contains(page.FindAll(".gs-list .gs-row .title"), title => Text(title) == "Weekend in Miami");
     }
 
     /// <summary>
@@ -291,8 +376,8 @@ public class DashboardTest : ComponentTest
     public void Your_groups_says_where_you_stand_in_each_and_opens_it()
     {
         var mine = new GroupResponse(Ana.Id, "Personal", 1) { IsPersonal = true };
-        _groupList = [Lisbon, Flat, mine];
-        _position = new UserPositionResponse(40m, 40m, 0m, [new GroupPosition(Lisbon.Id, Lisbon.Name, 40m, false)]);
+        _groupList = [Miami, Flat, mine];
+        _position = new UserPositionResponse(40m, 40m, 0m, [new GroupPosition(Miami.Id, Miami.Name, 40m, false)]);
 
         var page = Open();
 
@@ -300,9 +385,9 @@ public class DashboardTest : ComponentTest
         AngleSharp.Dom.IElement Row(string name) =>
             rows.Single(row => row.QuerySelector(".title")!.TextContent.Trim() == name);
 
-        Assert.Equal("3 members", Text(Row("Weekend in Lisbon").QuerySelector(".meta")!));
-        Assert.Equal("+$40.00", Text(Row("Weekend in Lisbon").QuerySelector(".gs-money")!));
-        Assert.Equal("owed to you", Text(Row("Weekend in Lisbon").QuerySelector(".when")!));
+        Assert.Equal("3 members", Text(Row("Weekend in Miami").QuerySelector(".meta")!));
+        Assert.Equal("+$40.00", Text(Row("Weekend in Miami").QuerySelector(".gs-money")!));
+        Assert.Equal("owed to you", Text(Row("Weekend in Miami").QuerySelector(".when")!));
 
         Assert.Equal("$0.00", Text(Row("The flat").QuerySelector(".gs-money")!));
         Assert.Equal("settled", Text(Row("The flat").QuerySelector(".when")!));

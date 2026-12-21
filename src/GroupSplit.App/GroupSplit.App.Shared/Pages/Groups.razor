@@ -188,6 +188,7 @@
     protected override async Task OnInitializedAsync()
     {
         await GroupsService.IsReadyTask;
+        await GroupsService.CatchUpAsync();
         await base.OnInitializedAsync();
     }
 

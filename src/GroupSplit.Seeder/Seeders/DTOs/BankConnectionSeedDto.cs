@@ -4,8 +4,8 @@ namespace GroupSplit.Seeder.Seeders.DTOs;
 /// A linked bank and everything it has sent, as demo data.
 /// </summary>
 /// <remarks>
-/// One entry describes the whole chain -- the institution, its accounts, and the rows
-/// waiting in the inbox -- because that is how somebody thinks of a linked bank, and
+/// One entry describes the whole chain -- the institution, its accounts, and the rows it
+/// has sent, filed, set aside or waiting in the inbox -- because that is how somebody thinks of a linked bank, and
 /// because the three tables are useless to a demo one at a time.
 /// <para>
 /// The provider is deliberately not <c>plaid</c>. Nothing can sync these: there is no
@@ -47,10 +47,29 @@ public class BankTransactionSeedDto
 {
     public required Guid Id { get; init; }
 
-    /// <summary>Days before the seeding run, so demo data never looks stale.</summary>
-    public required int DaysAgo { get; init; }
+    /// <summary>
+    /// Days before the seeding run, so demo data never looks stale. Not read on a row that
+    /// names <see cref="ExpenseId"/>, which takes its expense's date.
+    /// </summary>
+    public int DaysAgo { get; init; }
 
-    public required decimal Amount { get; init; }
+    /// <summary>Not read on a row that names <see cref="ExpenseId"/>, which takes its expense's amount.</summary>
+    public decimal Amount { get; init; }
+
+    /// <summary>
+    /// The seeded expense this row was filed as, for the history behind this week's inbox.
+    /// </summary>
+    /// <remarks>
+    /// The row takes the expense's date and amount rather than carrying its own. The seeded
+    /// history moves to the month of the run and the inbox rows count days back from it, so
+    /// two dates written down separately would drift apart; one read from the other cannot.
+    /// A row whose expense was not seeded -- one that would have landed after today -- is
+    /// left out with it.
+    /// </remarks>
+    public Guid? ExpenseId { get; init; }
+
+    /// <summary>Set aside by its owner: money moving between their own accounts, say.</summary>
+    public bool IsIgnored { get; init; }
 
     public required string Description { get; init; }
 

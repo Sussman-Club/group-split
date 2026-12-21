@@ -13,14 +13,12 @@ namespace GroupSplit.API.Test.Endpoints;
 /// the validation filter — and two of the defects fixed on this branch lived exactly
 /// there. These go through the wire.
 /// </summary>
-public class EndpointTest : IAsyncLifetime
+public class EndpointTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
@@ -220,7 +218,8 @@ public class EndpointTest : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
 
         var removal = (FakeKeycloakUserRemoval)_host.Services.GetService(typeof(FakeKeycloakUserRemoval))!;
-        Assert.Equal([_host.Subject], removal.Removed);
+        // The class shares one host, so other tests may have removed accounts of their own.
+        Assert.Single(removal.Removed, subject => subject == _host.Subject);
 
         var again = await Client.GetAsync("/users/me", ct);
         Assert.Equal(HttpStatusCode.Forbidden, again.StatusCode);

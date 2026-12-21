@@ -1,0 +1,105 @@
+{
+  "clientScopes": [
+    {
+      "name": "mcp:read",
+      "description": "Read Group Split through MCP.",
+      "protocol": "openid-connect",
+      "realmDefault": "optional",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read your groups, expenses and balances"
+      },
+      "protocolMappers": [
+        {
+          "name": "mcp-resource-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_RESOURCE}",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "mcp-exchange-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "groupsplit-mcp-exchange",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "mcp:write",
+      "description": "Change Group Split through MCP.",
+      "protocol": "openid-connect",
+      "realmDefault": "optional",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Record and change expenses and settlements"
+      },
+      "protocolMappers": [
+        {
+          "name": "mcp-resource-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${MCP_RESOURCE}",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "groupsplit-staff-role",
+      "description": "Carries groupsplit-staff into the token of a client with full scope off.",
+      "protocol": "openid-connect",
+      "realmDefault": "default",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false",
+        "include.in.openid.provider.metadata": "false"
+      },
+      "realmRoles": [
+        "groupsplit-staff"
+      ]
+    }
+  ],
+  "anonymousClientRegistrationPolicies": [
+    {
+      "providerId": "trusted-hosts",
+      "config": {
+        "trusted-hosts": [
+          "chatgpt.com",
+          "claude.ai",
+          "claude.com",
+          "127.0.0.1",
+          "localhost"
+        ],
+        "host-sending-registration-request-must-match": [
+          "false"
+        ],
+        "client-uris-must-match": [
+          "true"
+        ]
+      }
+    }
+  ],
+  "retiredClients": [
+    "cli"
+  ],
+  "secondFactors": {
+    "flow": "browser",
+    "authenticators": [
+      "auth-otp-form",
+      "webauthn-authenticator",
+      "auth-recovery-authn-code-form"
+    ]
+  }
+}

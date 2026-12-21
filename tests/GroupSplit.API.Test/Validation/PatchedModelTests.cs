@@ -119,6 +119,46 @@ public class PatchedModelTests
     }
 
     /// <summary>
+    /// Shares are validated one by one on create; on update they sat in a list the check did
+    /// not look inside, so a share finer than any currency's smallest unit passed as long as
+    /// the shares summed (#594). Three places is the most a currency has; the currency's own
+    /// precision is checked when the expense is divided.
+    /// </summary>
+    [Fact]
+    public void A_share_with_more_than_three_decimal_places_is_rejected_by_name()
+    {
+        Assert.False(PatchedModel.IsValid(Valid() with
+        {
+            Amount = 100m,
+            Splits =
+            [
+                new SplitInput { UserId = Guid.NewGuid(), Amount = 33.33m },
+                new SplitInput { UserId = Guid.NewGuid(), Amount = 33.3333m },
+                new SplitInput { UserId = Guid.NewGuid(), Amount = 33.3367m }
+            ]
+        }, out var problem));
+
+        var validationProblem = Assert.IsType<ProblemHttpResult>(problem);
+        var errors = Assert.IsAssignableFrom<HttpValidationProblemDetails>(validationProblem.ProblemDetails);
+
+        Assert.Equal(["Splits[1].Amount", "Splits[2].Amount"], errors.Errors.Keys.Order());
+    }
+
+    [Fact]
+    public void Shares_to_the_cent_pass()
+    {
+        Assert.True(PatchedModel.IsValid(Valid() with
+        {
+            Amount = 100m,
+            Splits =
+            [
+                new SplitInput { UserId = Guid.NewGuid(), Amount = 33.33m },
+                new SplitInput { UserId = Guid.NewGuid(), Amount = 66.67m }
+            ]
+        }, out _));
+    }
+
+    /// <summary>
     /// Group and rule updates go through the same check, so they are covered here too.
     /// </summary>
     [Fact]

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using GroupSplit.API.Test.Base;
+using GroupSplit.API.Services.Banking;
 using GroupSplit.API.Services.Push;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
@@ -207,6 +208,21 @@ public class StaffOperationsTest : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_staff_read_the_sign_up_funnel()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var range = $"/staff/signup-funnel?from={today.AddDays(-7):yyyy-MM-dd}&to={today:yyyy-MM-dd}";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await _host.Client.GetAsync(range, Ct)).StatusCode);
+
+        using var staff = Staff();
+        var funnel = (await staff.GetFromJsonAsync<SignUpFunnelResponse>(range, Ct))!;
+        Assert.Equal(today, funnel.To);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await staff.GetAsync($"/staff/signup-funnel?from={today:yyyy-MM-dd}&to={today.AddDays(-1):yyyy-MM-dd}", Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Staff_can_page_all_active_accounts_and_filter_the_directory()
     {
         using (var scope = _host.Services.CreateScope())
@@ -284,5 +300,35 @@ public class StaffOperationsTest : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.Null(await db.Set<Merchant>().FindAsync([source.Id], Ct));
         Assert.Equal(target.Id, (await db.Set<MerchantRedirect>().FindAsync([source.Id], Ct))!.MerchantId);
+    }
+
+    /// <summary>
+    /// Merchants first seen before aliases existed have none for their own name. Merging or
+    /// renaming one used to drop that name, so the next sync that sent it made the merchant
+    /// all over again.
+    /// </summary>
+    [Fact]
+    public async Task A_merchant_without_aliases_keeps_its_old_name_through_a_merge_and_a_rename()
+    {
+        using var staff = Staff();
+        var source = await Merchant(staff, "Venterra Realty Management");
+        var target = await Merchant(staff, "Venterra Realty");
+        var renamed = await Merchant(staff, "Almendares Supermarke");
+        using (var scope = _host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.RemoveRange(await db.Set<MerchantAlias>().Where(a => a.MerchantId == source.Id || a.MerchantId == renamed.Id).ToListAsync(Ct));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var preview = (await staff.GetFromJsonAsync<MerchantMergePreview>($"/staff/merchants/{source.Id}/merge-preview?targetId={target.Id}", Ct))!;
+        (await staff.PostAsJsonAsync($"/staff/merchants/{source.Id}/merge", new MergeMerchantsRequest(target.Id, preview.Source.Version, preview.Target.Version, preview.Transactions, preview.BankRows, preview.Aliases), Ct)).EnsureSuccessStatusCode();
+        (await staff.PutAsJsonAsync($"/staff/merchants/{renamed.Id}", new UpdateMerchantRequest { Name = "Almendares Supermarket", ExpectedVersion = renamed.Version }, Ct)).EnsureSuccessStatusCode();
+
+        using var sync = _host.Services.CreateScope();
+        var directory = sync.ServiceProvider.GetRequiredService<IMerchantDirectory>();
+        Assert.Equal(target.Id, (await directory.ResolveAsync("Venterra Realty Management", null, Ct))!.Id);
+        Assert.Equal(renamed.Id, (await directory.ResolveAsync("Almendares Supermarke", null, Ct))!.Id);
+        Assert.Equal(renamed.Id, (await directory.ResolveAsync("Almendares Supermarket", null, Ct))!.Id);
     }
 }

@@ -365,6 +365,85 @@ public class FilingSuggestionTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.Contains("Home · Groceries: 1 of the last 1", asked.State);
     }
 
+    /// <summary>
+    /// A merchant's history goes to the model counted and with each expense's amount, newest
+    /// first, so a merchant that sells two kinds of thing can be told apart by what each
+    /// usually costs. The model decides what to make of it.
+    /// </summary>
+    [Fact]
+    public async Task A_merchants_history_is_given_to_the_model_with_its_amounts()
+    {
+        var (group, groceries) = await Home();
+        var lidl = await Merchant("Lidl");
+        foreach (var (amount, day) in new[] { (18m, 1), (22m, 8), (31m, 15) })
+        {
+            var earlier = await Row(amount, providerId: $"earlier-{day}", date: new DateOnly(2026, 8, day), merchant: lidl);
+            await Inbox.File(earlier.Id, new FileBankTransactionRequest { GroupId = group.Id, CategoryId = groceries }, Ct);
+        }
+
+        var row = await Row(30m, merchant: lidl);
+        _model.Answer("Home · Groceries", 0.9);
+
+        var suggestion = Assert.Single(await Suggest(row));
+
+        Assert.Equal(groceries, suggestion.CategoryId);
+        var asked = Assert.Single(_model.Asked);
+        Assert.Contains("Home · Groceries: 3 of the last 3 (amounts 31.00, 22.00, 18.00)", asked.State);
+    }
+
+    [Fact]
+    public async Task Earlier_filings_that_disagree_are_left_to_the_model_as_evidence()
+    {
+        var (group, groceries) = await Home();
+        var household = await CreateEvenCategory(group.Id, "Household");
+        var lidl = await Merchant("Lidl");
+        foreach (var (category, day) in new[] { (groceries, 1), (groceries, 8), (household, 15) })
+        {
+            var earlier = await Row(18m + day, providerId: $"earlier-{day}", date: new DateOnly(2026, 8, day), merchant: lidl);
+            await Inbox.File(earlier.Id, new FileBankTransactionRequest { GroupId = group.Id, CategoryId = category }, Ct);
+        }
+
+        var row = await Row(30m, merchant: lidl);
+        _model.Answer("Home · Household", 0.9);
+
+        var suggestion = Assert.Single(await Suggest(row));
+
+        Assert.Equal(household, suggestion.CategoryId);
+        Assert.Contains("Home · Groceries: 2 of the last 3", Assert.Single(_model.Asked).State);
+    }
+
+    /// <summary>
+    /// In a shared group the other members' filings say as much about where a merchant goes
+    /// as the caller's own, and the caller can read them all.
+    /// </summary>
+    [Fact]
+    public async Task What_another_member_filed_at_the_merchant_is_given_as_evidence()
+    {
+        var group = await GetService<IGroupService>().CreateGroup(new CreateGroupRequest { Name = "Home" }, Ct);
+        var other = await CreateNewUser();
+        await JoinGroup(group.Id, other);
+        var groceries = await CreateEvenCategory(group.Id, "Groceries");
+        var lidl = await Merchant("Lidl");
+
+        await GetService<ITransactionService>().Create(new CreateTransactionRequest
+        {
+            Name = "Weekly shop",
+            Amount = 41m,
+            DateTime = new DateTimeOffset(2026, 8, 1, 12, 0, 0, TimeSpan.Zero),
+            GroupId = group.Id,
+            PaidByUserId = other.Id,
+            CategoryId = groceries,
+            MerchantId = lidl.Id
+        }, Ct);
+
+        var row = await Row(30m, merchant: lidl);
+        _model.Answer("Home · Groceries", 0.9);
+
+        await Suggest(row);
+
+        Assert.Contains("Home · Groceries: 1 of the last 1", Assert.Single(_model.Asked).State);
+    }
+
     [Fact]
     public async Task The_receipt_read_for_the_row_is_given_as_evidence()
     {

@@ -5,6 +5,7 @@
 @inject ITransactionsClient TransactionsClient
 @inject ApiErrorPresenter Errors
 @inject LocalClock Clock
+@inject GroupSplit.App.Shared.Services.Users.IUserLogin Login
 
 <MudDialog Class="gs-sheet">
     <TitleContent>
@@ -61,7 +62,7 @@
                             <Avatar Name="@expense.Name" />
                             <span class="gs-match-choice-copy">
                                 <span class="title">@expense.Name</span>
-                                <span class="meta">@(expense.GroupName ?? Loc["Personal"].Value) · @Clock.Day(expense.DateTime).ToString("d") · @Loc["{0} paid", expense.PaidByUserName ?? ""]</span>
+                                <span class="meta">@(expense.GroupName ?? Loc["Personal"].Value) · @Clock.Day(expense.DateTime).ToString("d MMM yyyy") · @Loc["{0} paid", expense.PaidByUserName ?? ""]</span>
                                 @if (!attachable)
                                 {
                                     <span class="gs-tag neutral">@WhyNotAttachable(expense)</span>
@@ -118,7 +119,8 @@
                     sortBy: "dateTime",
                     sortDescending: true,
                     page: 1,
-                    pageSize: 20);
+                    pageSize: 20,
+                    anyPayer: true);
                 _expenses = page.Items;
                 _page = 1;
                 _hasMore = _expenses.Count < page.TotalCount;
@@ -139,7 +141,7 @@
             await Errors.TryAsync(async () =>
             {
                 var page = await TransactionsClient.GetTransactionsAsync(search: _searched,
-                    sortBy: "dateTime", sortDescending: true, page: _page + 1, pageSize: 20);
+                    sortBy: "dateTime", sortDescending: true, page: _page + 1, pageSize: 20, anyPayer: true);
                 _expenses = _expenses.Concat(page.Items).DistinctBy(expense => expense.Id).ToArray();
                 _page++;
                 _hasMore = page.Items.Count > 0 && _page * 20 < page.TotalCount;
@@ -160,12 +162,19 @@
             MudDialog.Close(DialogResult.Ok(expense));
     }
 
+    // Every expense the user can read is listed, whoever paid it: a receipt can belong to
+    // any of them. A bank row is one person's card charge, though, so in the bank flows
+    // (RequireUnlinkedBank) only an expense they paid can take it, which the API enforces.
     private bool CanAttach(TransactionResponse expense) =>
-        (!RequireUnlinkedBank || !expense.HasBankTransaction)
+        (!RequireUnlinkedBank || (!expense.HasBankTransaction && PaidByMe(expense)))
         && string.Equals(expense.Currency, Row.Currency, StringComparison.OrdinalIgnoreCase);
 
+    private bool PaidByMe(TransactionResponse expense) => expense.PaidByUserId == Login.User?.Id;
+
     private string WhyNotAttachable(TransactionResponse expense) =>
-        expense.HasBankTransaction ? Loc["Already linked to a bank transaction"].Value : Loc["Different currency"].Value;
+        RequireUnlinkedBank && expense.HasBankTransaction ? Loc["Already linked to a bank transaction"].Value
+        : RequireUnlinkedBank && !PaidByMe(expense) ? Loc["Paid by someone else"].Value
+        : Loc["Different currency"].Value;
 
     private void Close() => MudDialog.Cancel();
 }

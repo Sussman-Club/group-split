@@ -133,7 +133,7 @@
                                 }
                             </div>
                             <div class="meta">
-                                @row.AccountName · @row.SpentOn.ToShortDateString()
+                                @row.AccountName · @row.SpentOn.ToString("d MMM yyyy")
                             </div>
                         </div>
 
@@ -153,7 +153,7 @@
                                     @if (SuggestedMatch(row) is { } match)
                                     {
                                         <div class="gs-inbox-suggestion is-highlighted">
-                                            <div class="gs-inbox-suggestion-copy"><span class="gs-inbox-suggestion-label"><MudIcon Icon="@Icons.Material.Rounded.CompareArrows" Size="Size.Small" />@Loc["Possible match"]</span><strong>@match.Name</strong><small>@match.Amount.ToString("N2") @match.Currency · @Clock.Day(match.DateTime).ToString("d")</small></div>
+                                            <div class="gs-inbox-suggestion-copy"><span class="gs-inbox-suggestion-label"><MudIcon Icon="@Icons.Material.Rounded.CompareArrows" Size="Size.Small" />@Loc["Possible match"]</span><strong>@match.Name</strong><small>@match.Amount.ToString("N2") @match.Currency · @Clock.Day(match.DateTime).ToString("d MMM yyyy")</small></div>
                                             <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true"><MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="@(_busy == row.Id)" aria-label="@Loc["Review possible match: {0}", match.Name]" OnClick="@(() => AddToGroupAsync(row))">@Loc["Review"]</MudButton></span>
                                         </div>
                                     }
@@ -598,6 +598,7 @@
     public async ValueTask DisposeAsync()
     {
         State.OnChanged -= OnChanged;
+        State.ReleaseRows();
         try { if (_selectionBinding is not null) { await _selectionBinding.InvokeVoidAsync("dispose"); await _selectionBinding.DisposeAsync(); } if (_selectionModule is not null) await _selectionModule.DisposeAsync(); }
         catch (JSDisconnectedException) { }
         _selectionReference?.Dispose();

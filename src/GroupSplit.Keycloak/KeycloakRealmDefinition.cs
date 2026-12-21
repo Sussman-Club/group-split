@@ -17,6 +17,8 @@ public static class KeycloakRealmDefinition
 {
     private const string ResourceName = "GroupSplit.Keycloak.Assets.realms.json";
 
+    private const string ManagedResourceName = "GroupSplit.Keycloak.Assets.realm-managed.json";
+
     public static string RealmName => Load()["realm"]!.GetValue<string>();
 
     /// <summary>
@@ -30,7 +32,8 @@ public static class KeycloakRealmDefinition
     /// saying so -- and it is also the part that differs by environment, so it is the part a
     /// first-boot import gets wrong the moment the web app moves.
     /// </para>
-    /// Everything else about a client stays with the import.
+    /// One that depends on nothing in the environment is created from the file when a realm
+    /// lacks it. Everything else about an existing client stays with the import.
     /// </remarks>
     public static readonly ManagedClient[] ManagedClients =
     [
@@ -43,11 +46,27 @@ public static class KeycloakRealmDefinition
             ProtocolMappers = ["audience-mapper"],
             CreateWhenMissing = true
         },
+        new("api",
+            Properties: ["enabled", "publicClient", "standardFlowEnabled", "implicitFlowEnabled",
+                "directAccessGrantsEnabled", "serviceAccountsEnabled"],
+            Attributes: [])
+        {
+            CreateWhenMissing = true
+        },
         new("web-app", Properties: ["name", "baseUrl", "redirectUris", "webOrigins"], Attributes: ["post.logout.redirect.uris"])
+        {
+            ProtocolMappers = ["audience-mapper"]
+        }
     ];
 
     /// <summary>The confidential client the API deletes a deleted account's login through.</summary>
     public const string AccountDeletionClientId = "account-deletion";
+
+    /// <summary>
+    /// The confidential client the MCP server exchanges an assistant's token through for one
+    /// the API accepts.
+    /// </summary>
+    public const string McpExchangeClientId = "groupsplit-mcp-exchange";
 
     /// <summary>
     /// The client role container a service account's admin permissions come from.
@@ -69,7 +88,12 @@ public static class KeycloakRealmDefinition
     /// </remarks>
     public static readonly ServiceClient[] ServiceClients =
     [
-        new(AccountDeletionClientId, SecretVariable: "KEYCLOAK_ACCOUNT_DELETION_SECRET")
+        new(AccountDeletionClientId, SecretVariable: "KEYCLOAK_ACCOUNT_DELETION_SECRET"),
+        new(McpExchangeClientId, SecretVariable: "MCP_EXCHANGE_CLIENT_SECRET")
+        {
+            Attributes = ["standard.token.exchange.enabled"],
+            ProtocolMappers = ["api-audience"]
+        }
     ];
 
     /// <summary>
@@ -144,6 +168,25 @@ public static class KeycloakRealmDefinition
             .FirstOrDefault(flow => flow["alias"]?.GetValue<string>() == alias);
 
     /// <summary>
+    /// Every flow <paramref name="provider"/>'s first broker login can name. A placeholder in
+    /// the alias is a switch, such as <c>SELF_REGISTRATION_ENABLED</c>, so it is resolved both
+    /// ways: the flow for each setting is kept ready, and flipping the switch only repoints
+    /// the provider.
+    /// </summary>
+    public static IReadOnlyList<string> FirstBrokerLoginFlows(JsonObject provider)
+    {
+        var alias = provider["firstBrokerLoginFlowAlias"]!;
+
+        return KeycloakPlaceholders.IsPlaceholder(alias)
+            ?
+            [
+                .. new[] { "false", "true" }.Select(value =>
+                    KeycloakPlaceholders.Expand(alias, _ => value)!.GetValue<string>())
+            ]
+            : [alias.GetValue<string>()];
+    }
+
+    /// <summary>
     /// The authenticators of a flow in the order Keycloak runs them, each with its requirement.
     /// </summary>
     public static IReadOnlyList<FlowStep> Steps(JsonObject flow) =>
@@ -190,6 +233,7 @@ public static class KeycloakRealmDefinition
         "editUsernameAllowed",
         "verifyEmail",
         "passwordPolicy",
+        "webAuthnPolicyRpEntityName",
         "bruteForceProtected",
         "permanentLockout",
         "failureFactor",
@@ -216,6 +260,41 @@ public static class KeycloakRealmDefinition
         "adminEventsEnabled",
         "adminEventsDetailsEnabled"
     ];
+
+    /// <summary>
+    /// What the realm worker owns outright and the import never sees: the client scopes MCP
+    /// needs, the anonymous client registration policies, the clients to delete, and the
+    /// second factors the browser flow offers.
+    /// </summary>
+    /// <remarks>
+    /// Kept out of <c>realms.json</c> on purpose. An import that finds <c>clientScopes</c> in
+    /// the file creates those and none of Keycloak's built-in ones (<c>profile</c>,
+    /// <c>roles</c>, <c>basic</c>...), and one that finds client registration policies under
+    /// <c>components</c> creates those and none of the defaults. The worker adds these to
+    /// whatever the import made instead, on a fresh realm and an old one alike.
+    /// </remarks>
+    public static JsonObject LoadManaged()
+    {
+        using var stream = typeof(KeycloakRealmDefinition).Assembly.GetManifestResourceStream(ManagedResourceName)
+            ?? throw new InvalidOperationException($"Embedded Keycloak definition {ManagedResourceName} was not found.");
+
+        var managed = JsonNode.Parse(stream) as JsonObject
+            ?? throw new InvalidOperationException("The managed Keycloak definition must be a JSON object.");
+
+        foreach (var scope in managed["clientScopes"]?.AsArray().OfType<JsonObject>() ?? [])
+        {
+            var name = scope["name"]?.GetValue<string>()
+                ?? throw new InvalidOperationException("A managed client scope has no name.");
+
+            if (scope["realmDefault"]?.GetValue<string>() is not ("default" or "optional" or null))
+            {
+                throw new InvalidOperationException(
+                    $"Client scope '{name}' must be a realm 'default' or 'optional' scope, or neither.");
+            }
+        }
+
+        return managed;
+    }
 
     public static JsonObject Load()
     {
@@ -286,7 +365,23 @@ public static class KeycloakRealmDefinition
                     + $"${{{service.SecretVariable}}}, the variable the realm worker holds it to.");
             }
 
-            if (ServiceAccountRoles(definition, service.ClientId).Count == 0)
+            var attributes = client["attributes"] as JsonObject;
+
+            foreach (var name in service.Attributes.Where(name => attributes?.ContainsKey(name) != true))
+            {
+                throw new InvalidOperationException(
+                    $"Client '{service.ClientId}' in the Keycloak realm definition is missing managed attribute '{name}'.");
+            }
+
+            foreach (var name in service.ProtocolMappers.Where(name => ProtocolMapper(client, name) is null))
+            {
+                throw new InvalidOperationException(
+                    $"Client '{service.ClientId}' in the Keycloak realm definition is missing managed protocol mapper '{name}'.");
+            }
+
+            // A client with no service account signs in as nobody, so it has no roles to hold.
+            if (client["serviceAccountsEnabled"]?.GetValue<bool>() == true
+                && ServiceAccountRoles(definition, service.ClientId).Count == 0)
             {
                 throw new InvalidOperationException(
                     $"The Keycloak realm definition grants the service account of '{service.ClientId}' no "
@@ -314,7 +409,10 @@ public static class KeycloakRealmDefinition
                     $"Identity provider '{managed.Alias}' in the Keycloak realm definition is missing managed config '{name}'.");
             }
 
-            ValidateManagedFlow(definition, provider["firstBrokerLoginFlowAlias"]!.GetValue<string>());
+            foreach (var alias in FirstBrokerLoginFlows(provider))
+            {
+                ValidateManagedFlow(definition, alias);
+            }
         }
 
         return definition;
@@ -370,7 +468,14 @@ public sealed record ManagedClient(string ClientId, string[] Properties, string[
 /// A confidential client the application signs in as, whose secret the deployment supplies in
 /// <paramref name="SecretVariable"/> -- the same name the file's <c>${...}</c> placeholder uses.
 /// </summary>
-public sealed record ServiceClient(string ClientId, string SecretVariable);
+public sealed record ServiceClient(string ClientId, string SecretVariable)
+{
+    /// <summary>Client attributes it is held to, besides <see cref="KeycloakRealmDefinition.ServiceClientProperties"/>.</summary>
+    public string[] Attributes { get; init; } = [];
+
+    /// <summary>Protocol mappers it is held to, by name, as for a <see cref="ManagedClient"/>.</summary>
+    public string[] ProtocolMappers { get; init; } = [];
+}
 
 /// <summary>
 /// An identity provider whose listed properties and config entries are reconciled onto an

@@ -48,7 +48,8 @@
                 <div class="gs-inline" style="gap: 12px; flex-wrap: nowrap; min-width: 0">
                     <MerchantMark PaidByUserName="@loaded.PaidByUserName"
                                   MerchantName="@loaded.MerchantName"
-                                  MerchantLogoUrl="@loaded.MerchantLogoUrl" />
+                                  MerchantLogoUrl="@loaded.MerchantLogoUrl"
+                                  CategoryName="@loaded.Category" />
                     <div style="min-width: 0">
                         <div class="gs-eyebrow">@(loaded.GroupName ?? Loc["Personal"].Value)</div>
                         <h2 class="gs-dialog-title">@Title(loaded)</h2>
@@ -134,6 +135,16 @@
                         <p class="gs-muted" style="margin: 0; font-size: .875rem">
                             @(details.EnteredByUserId == Me ? Loc["Entered by you"] : Loc["Entered by {0}", details.EnteredByUserName])
                         </p>
+                    }
+                    @if (details.BankCheck == OccurrenceBankCheck.NotSeen)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" data-testid="occurrence-not-seen">
+                            @Loc["Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group's Repeating expenses."]
+                        </MudAlert>
+                    }
+                    else if (details.BankCheck == OccurrenceBankCheck.Confirmed)
+                    {
+                        <p class="gs-muted" style="margin: 0; font-size: .875rem" data-testid="occurrence-matched">@Loc["Matched with the bank"]</p>
                     }
                 }
                 else

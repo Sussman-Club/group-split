@@ -31,8 +31,9 @@ public class MainActivity : MauiAppCompatActivity
         if (kindText is null || (Enum.TryParse(kindText, out kind) && Enum.IsDefined(kind)))
         {
             Guid.TryParse(intent?.GetStringExtra("groupId"), out var groupId);
+            Guid? expenseId = Guid.TryParse(intent?.GetStringExtra("expenseId"), out var expense) ? expense : null;
             IPlatformApplication.Current?.Services.GetRequiredService<Services.NativeLinkRouter>()
-                .OpenNotification(kind, groupId, intent?.GetStringExtra("requestToken"));
+                .OpenNotification(kind, groupId, intent?.GetStringExtra("requestToken"), expenseId);
         }
         if (intent?.Action == Intent.ActionView && Uri.TryCreate(intent.DataString, UriKind.Absolute, out var uri))
         {

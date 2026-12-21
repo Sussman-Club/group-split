@@ -191,6 +191,10 @@
         // The plan is usually already read -- the nav badge asks for it -- and this is the
         // one screen that says the duplicate count out loud, so it is the one that asks.
         await Settling.EnsureLoadedAsync();
+
+        // The settle plan is carried from the prerender into the live page; nothing below
+        // is, so reading it during the prerender only means reading it twice (#593).
+        if (!RendererInfo.IsInteractive) return;
         await Inbox.WantDuplicateCountAsync();
         await Overview.EnsureLoaded();
         await ReloadAsync();

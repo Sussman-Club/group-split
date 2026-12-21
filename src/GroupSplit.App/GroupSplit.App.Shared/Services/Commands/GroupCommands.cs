@@ -12,7 +12,7 @@ namespace GroupSplit.App.Shared.Services.Commands;
 /// <remarks>
 /// The snackbar messages name the thing that changed. "Group created successfully" told
 /// somebody who had just typed a name and pressed a button the one thing they already knew;
-/// "Lisbon created" tells them which of the two attempts landed.
+/// "Miami created" tells them which of the two attempts landed.
 /// </remarks>
 public sealed class GroupCommands(
     IGroupsClient groups,

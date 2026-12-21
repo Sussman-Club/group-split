@@ -42,7 +42,7 @@ public sealed class ReceiptObservedFingerprintEndpointTest
         var uploaded = Guid.NewGuid();
         var fingerprint = new string('b', 64);
         using var form = new MultipartFormDataContent();
-        var file = new ByteArrayContent([1, 2, 3]);
+        var file = new ByteArrayContent(ReceiptFileBytes.Named("receipt.pdf", 1, 2, 3));
         file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
         form.Add(file, "file", "receipt.pdf");
         form.Add(new StringContent(fingerprint), "importFingerprint");
@@ -80,7 +80,7 @@ public sealed class ReceiptObservedFingerprintEndpointTest
         async Task<HttpResponseMessage> Import(Guid id, byte[] bytes)
         {
             using var form = new MultipartFormDataContent();
-            var file = new ByteArrayContent(bytes);
+            var file = new ByteArrayContent(ReceiptFileBytes.Named("receipt.pdf", bytes));
             file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
             form.Add(file, "file", "Amazon-2026-11-02-1.pdf");
             (await host.Client.PostAsync($"/receipts/inbox/{id}/files", form, ct)).EnsureSuccessStatusCode();

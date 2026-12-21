@@ -4,7 +4,7 @@ namespace GroupSplit.API.Services.Banking;
 /// Everything the app asks of a bank data provider, in the app's terms.
 /// </summary>
 /// <remarks>
-/// The seam the Phase 3 plan describes. Above it -- the sync engine, the inbox, the
+/// The seam between the app and its bank providers. Above it -- the sync engine, the inbox, the
 /// endpoints, the client -- nothing knows a provider's vocabulary; below it, one class per
 /// provider knows nothing but its own. Every aggregator, and a CSV or OFX file, yields the
 /// same shape: an account with rows that have an external id, a date, an amount, a merchant

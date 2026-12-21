@@ -10,7 +10,7 @@ public static class SmtpExtensions
     // secret and variable into Parameters__<lower-cased name>, so SMTP_ENABLED, SMTP_HOST and
     // the rest land on the names below with no extra wiring. These names also decide what
     // realms.json can interpolate -- see WithSmtpEnvironment.
-    private const string EnabledParameterName = "smtp-enabled";
+    internal const string EnabledParameterName = "smtp-enabled";
 
     private const string HostParameterName = "smtp-host";
 

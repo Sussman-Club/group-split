@@ -46,15 +46,13 @@ namespace GroupSplit.API.Test.Transaction;
 /// before it happened.
 /// </para>
 /// </remarks>
-public class TransactionSplitPatchTest : IAsyncLifetime
+public class TransactionSplitPatchTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
@@ -403,6 +401,49 @@ public class TransactionSplitPatchTest : IAsyncLifetime
         var details = await Details(transactionId);
         Assert.Equal(100m, details.Amount);
         Assert.Equal(50m, ShareOf(details, me));
+    }
+
+    /// <summary>
+    /// 0.005 and 99.995 sum to 100 exactly, so the sum check passed them, and each share was
+    /// then stored to the cent: 0.01 and 100.00, a division of 100.01 that left the group a
+    /// cent out for good (#594). Create refused them; the patch now does too. A dollar has
+    /// two decimal places, so both refuse it as the currency's precision.
+    /// </summary>
+    [Fact]
+    public async Task Shares_with_fractions_of_a_cent_are_refused()
+    {
+        var (transactionId, me, other) = await AnEvenlySplitExpense();
+
+        var response = await Client.PatchAsync($"/transactions/{transactionId}",
+            PatchBody(("replace", "/splits", new[]
+            {
+                new { userId = me, amount = 0.005m },
+                new { userId = other, amount = 99.995m }
+            })), Ct);
+
+        var patched = await Refused(response, HttpStatusCode.BadRequest);
+
+        // The same refusal create gives for the same shares, field names included.
+        var details = await Details(transactionId);
+        var created = await Client.PostAsJsonAsync("/transactions", new CreateTransactionRequest
+        {
+            Name = "Hotel",
+            Amount = 100m,
+            DateTime = DateTimeOffset.UtcNow,
+            GroupId = details.GroupId,
+            PaidByUserId = me,
+            Splits =
+            [
+                new SplitInput { UserId = me, Amount = 0.005m },
+                new SplitInput { UserId = other, Amount = 99.995m }
+            ]
+        }, Json, Ct);
+        var refusedOnCreate = await Refused(created, HttpStatusCode.BadRequest);
+
+        Assert.Equal(refusedOnCreate.Code, patched.Code);
+
+        Assert.Equal(50m, ShareOf(details, me));
+        Assert.Equal(50m, ShareOf(details, other));
     }
 
     /// <summary>

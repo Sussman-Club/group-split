@@ -11,6 +11,7 @@ using GroupSplit.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -50,10 +51,17 @@ internal sealed class ApiEndpointHost : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly CapturingLoggerProvider _logs;
 
-    private ApiEndpointHost(WebApplication app, CapturingLoggerProvider logs, string subject)
+    /// <summary>
+    /// Whether disposing this stops the app. A view from <see cref="AsNewUser"/> shares the
+    /// app with the host it came from and leaves it running.
+    /// </summary>
+    private readonly bool _ownsApp;
+
+    private ApiEndpointHost(WebApplication app, CapturingLoggerProvider logs, string subject, bool ownsApp = true)
     {
         _app = app;
         _logs = logs;
+        _ownsApp = ownsApp;
 
         Subject = subject;
         Client = app.GetTestServer().CreateClient();
@@ -108,6 +116,14 @@ internal sealed class ApiEndpointHost : IAsyncDisposable
         client.DefaultRequestHeaders.Add(TestAuthenticationHandler.AuthorizedPartyHeader, authorizedParty);
         return client;
     }
+
+    /// <summary>
+    /// The same running app, seen by somebody it has not met yet: a fresh subject with no
+    /// groups, rows or rate-limit history of its own. This is what lets a test class share one
+    /// host (see <see cref="SharedApiEndpointHost"/>) and still give every test an empty
+    /// account. Disposing the view closes its client and leaves the app running.
+    /// </summary>
+    public ApiEndpointHost AsNewUser() => new(_app, _logs, Guid.NewGuid().ToString(), ownsApp: false);
 
     /// <summary>A client with no credentials at all.</summary>
     public HttpClient AnonymousClient() => _app.GetTestServer().CreateClient();
@@ -188,6 +204,16 @@ internal sealed class ApiEndpointHost : IAsyncDisposable
         app.MapGet(ThrowingRoute, () => { throw new InvalidOperationException(ThrowingMessage); })
             .RequireAuthorization();
 
+        // Route groups build their endpoints again each time they are read, and two readers
+        // ask: the authorization policy cache when the host starts and the route matcher on the
+        // first request. Each build compiles every request delegate (about 0.4 s), and most
+        // endpoint tests start a host of their own, so one composite in front of the groups --
+        // which keeps what it built -- halves what each of those tests pays to start.
+        var routes = (IEndpointRouteBuilder)app;
+        var builtOnce = new CompositeEndpointDataSource(routes.DataSources.ToList());
+        routes.DataSources.Clear();
+        routes.DataSources.Add(builtOnce);
+
         await using (var scope = app.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<AppDbContext>()
@@ -202,6 +228,11 @@ internal sealed class ApiEndpointHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();
+
+        if (!_ownsApp)
+        {
+            return;
+        }
 
         await _app.StopAsync();
         await _app.DisposeAsync();

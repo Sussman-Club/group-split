@@ -18,15 +18,13 @@ namespace GroupSplit.API.Test.Errors;
 /// and a bug -- lands on its own status with its own code. <c>docs/errors.md</c> describes
 /// the shape these pin.
 /// </summary>
-public class ProblemResponseTest : IAsyncLifetime
+public class ProblemResponseTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
@@ -56,9 +54,11 @@ public class ProblemResponseTest : IAsyncLifetime
     private async Task<UserInfo> WhoAmI(HttpClient client) =>
         (await client.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!;
 
-    private async Task<Guid> CreateGroup(string name = "Trip")
+    private Task<Guid> CreateGroup(string name = "Trip") => CreateGroup(Client, name);
+
+    private async Task<Guid> CreateGroup(HttpClient client, string name = "Trip")
     {
-        var response = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = name }, Json, Ct);
+        var response = await client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = name }, Json, Ct);
         response.EnsureSuccessStatusCode();
         var created = await response.Content.ReadFromJsonAsync<GroupResponse>(Json, Ct);
         return created!.Id;
@@ -424,22 +424,27 @@ public class ProblemResponseTest : IAsyncLifetime
         Assert.DoesNotContain(nameof(InvalidOperationException), body, StringComparison.Ordinal);
         Assert.DoesNotContain("   at ", body, StringComparison.Ordinal);
 
-        var logged = Assert.Single(_host.Logs, log => log.Level == LogLevel.Error);
+        // The log is the shared host's, so this test's entry is the one with its trace id.
+        var logged = Assert.Single(_host.Logs,
+            log => log.Level == LogLevel.Error && log.Message.Contains(problem.TraceId!, StringComparison.Ordinal));
         Assert.IsType<InvalidOperationException>(logged.Exception);
-        Assert.Contains(problem.TraceId!, logged.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Expected refusals, by contrast, are not errors in the log.</summary>
     [Fact]
     public async Task A_refusal_is_logged_as_information_not_error()
     {
-        var me = await WhoAmI(Client);
-        var groupId = await CreateGroup();
+        // A host of its own: "nothing at Warning or above" is about the whole log, and the
+        // shared one also holds the 500 the test above provokes.
+        await using var host = await ApiEndpointHost.StartAsync();
 
-        await Client.DeleteAsync($"/groups/{groupId}/members/{me.Id}", Ct);
+        var me = await WhoAmI(host.Client);
+        var groupId = await CreateGroup(host.Client);
 
-        Assert.DoesNotContain(_host.Logs, log => log.Level >= LogLevel.Warning);
-        Assert.Contains(_host.Logs, log =>
+        await host.Client.DeleteAsync($"/groups/{groupId}/members/{me.Id}", Ct);
+
+        Assert.DoesNotContain(host.Logs, log => log.Level >= LogLevel.Warning);
+        Assert.Contains(host.Logs, log =>
             log.Level == LogLevel.Information
             && log.Message.Contains(ErrorCodes.GroupCannotRemoveSelf, StringComparison.Ordinal));
     }

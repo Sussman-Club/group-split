@@ -1,0 +1,64 @@
+@using GroupSplit.App.Shared.Services
+@using GroupSplit.Shared
+@using Microsoft.AspNetCore.Components.Routing
+@implements IDisposable
+@inject IUsersClient Users
+@inject NavigationManager Nav
+@inject DataChangeNotifier Changes
+
+@* The way into the notification list (#567), with how many are unread. *@
+<a class="gs-topbar-bell" href="/notifications" aria-label="@Label" title="@Label">
+    <MudBadge Content="@_unread" Visible="@(_unread > 0)" Color="Color.Error" Overlap="true" Max="99" Dot="false">
+        <MudIcon Icon="@(_unread > 0 ? Icons.Material.Rounded.Notifications : Icons.Material.Rounded.NotificationsNone)" />
+    </MudBadge>
+</a>
+
+@code {
+    /// <summary>How often moving between pages asks again; marking read asks at once.</summary>
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(30);
+
+    private int _unread;
+    private DateTimeOffset _readAt = DateTimeOffset.MinValue;
+
+    private string Label => _unread > 0 ? Loc["Notifications, {0} unread", _unread] : Loc["Notifications"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // A prerender has nobody to show a count to, and its read would only be repeated.
+        if (!RendererInfo.IsInteractive) return;
+
+        Nav.LocationChanged += OnLocationChanged;
+        Changes.NotificationsChanged += RefreshAsync;
+        await RefreshAsync();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (DateTimeOffset.UtcNow - _readAt >= RefreshEvery)
+        {
+            _ = InvokeAsync(RefreshAsync);
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        _readAt = DateTimeOffset.UtcNow;
+        try
+        {
+            _unread = (await Users.GetNotificationsAsync(page: 1, pageSize: 1, unreadOnly: true)).UnreadCount;
+        }
+        catch (Exception)
+        {
+            // A count that cannot be read keeps the last one; the list itself says what failed.
+            return;
+        }
+
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        Changes.NotificationsChanged -= RefreshAsync;
+    }
+}

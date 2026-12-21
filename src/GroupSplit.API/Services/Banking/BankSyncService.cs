@@ -52,7 +52,7 @@ public interface IBankSyncService
 /// the clear.
 /// </summary>
 /// <remarks>
-/// The rules it applies are the Phase 3 plan's, and are worth having in one place:
+/// The rules it applies, in one place:
 /// <list type="bullet">
 /// <item>A row is recognised by the provider's id within its account, so a page replayed
 /// after a crash finds its rows already here and overwrites them with themselves.</item>
@@ -390,6 +390,9 @@ public sealed class BankSyncService(
         rekeying?.Exclude(index.Rows);
 
         var now = clock.GetUtcNow();
+
+        // Every place the page names, looked up together rather than once per row below.
+        await merchants.PreloadAsync(page.Added.Concat(page.Modified).Select(imported => imported.MerchantName), ct);
 
         foreach (var imported in page.Added)
         {

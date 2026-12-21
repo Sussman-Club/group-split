@@ -183,7 +183,7 @@
                 Loc["{0} · {1} access withdrawn", accounts, Withdrawn(connection)].Value,
 
             _ => connection.LastSyncedAt is { } synced
-                ? Loc["{0} · last checked {1:d}", accounts, Clock.Local(synced)].Value
+                ? Loc["{0} · last checked {1:d MMM yyyy}", accounts, Clock.Local(synced)].Value
                 : Loc["{0} · not checked yet", accounts].Value
         };
     }

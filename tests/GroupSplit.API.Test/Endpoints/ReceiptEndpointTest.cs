@@ -430,7 +430,7 @@ public class ReceiptEndpointTest : IAsyncLifetime
             services.AddSingleton(transcription.Object));
 
         using var content = new MultipartFormDataContent();
-        using var file = new ByteArrayContent([1, 2, 3]);
+        using var file = new ByteArrayContent(ReceiptFileBytes.Named("receipt.pdf", 1, 2, 3));
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         content.Add(file, "file", "receipt.pdf");
 

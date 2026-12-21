@@ -38,6 +38,8 @@ public class RateLimitEndpointTest : IAsyncLifetime
             limits.Transcription = new RateLimit { PermitLimit = 1, Window = TimeSpan.FromHours(1) };
             limits.Bank = new RateLimit { PermitLimit = 1, Window = TimeSpan.FromHours(1) };
             limits.Invitations = new RateLimit { PermitLimit = 2, Window = TimeSpan.FromHours(1) };
+            limits.ReceiptUploads = new RateLimit { PermitLimit = 1, Window = TimeSpan.FromHours(1) };
+            limits.SupportReports = new RateLimit { PermitLimit = 1, Window = TimeSpan.FromHours(1) };
         }));
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
@@ -158,6 +160,35 @@ public class RateLimitEndpointTest : IAsyncLifetime
     }
 
     /// <summary>
+    /// Storing a receipt file keeps up to 10 MB for as long as the receipt is kept, so both
+    /// places a file can be stored share one allowance.
+    /// </summary>
+    [Theory]
+    [InlineData("/transactions/7b0f9c3e-0000-4000-8000-000000000001/receipt-attachments")]
+    [InlineData("/receipts/inbox/7b0f9c3e-0000-4000-8000-000000000001/files")]
+    public async Task Every_receipt_upload_route_is_limited(string path)
+    {
+        using var first = await Client.PostAsync(path, ReceiptForm(), Ct);
+        using var second = await Client.PostAsync(path, ReceiptForm(), Ct);
+
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, first.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+    }
+
+    /// <summary>A support report is two paid calls to the model that sorts it.</summary>
+    [Fact]
+    public async Task Sending_support_reports_is_limited()
+    {
+        var report = new CreateSupportReportRequest { Title = "It broke", Description = "The page went blank." };
+
+        using var first = await Client.PostAsJsonAsync("/support-reports", report, Json, Ct);
+        using var second = await Client.PostAsJsonAsync("/support-reports", report, Json, Ct);
+
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, first.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+    }
+
+    /// <summary>
     /// Reading is not limited: the limits are on what costs money or hands something out,
     /// and a page that lists links must keep loading.
     /// </summary>
@@ -193,7 +224,7 @@ public class RateLimitEndpointTest : IAsyncLifetime
 
     private async Task<Guid> CreateGroup()
     {
-        var response = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Lisbon" }, Json, Ct);
+        var response = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Miami" }, Json, Ct);
 
         response.EnsureSuccessStatusCode();
 

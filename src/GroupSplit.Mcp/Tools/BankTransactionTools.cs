@@ -6,16 +6,16 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 public sealed class BankTransactionTools
 {
-    [McpServerTool(Name = "get_bank_row", ReadOnly = true, Destructive = false, Idempotent = true), Description("Get one of your imported bank rows.")]
+    [McpServerTool(Name = "get_bank_row", ReadOnly = true), Description("Get one of your imported bank rows.")]
     public static Task<BankTransactionResponse> GetBankRow(InboxClient client, Guid bankRowId, CancellationToken ct = default) => client.GetBankTransactionAsync(bankRowId, ct);
 
-    [McpServerTool(Name = "search_receipt_bank_rows", ReadOnly = true, Destructive = false, Idempotent = true), Description("Search imported bank rows when matching a receipt, 100 per page.")]
+    [McpServerTool(Name = "search_receipt_bank_rows", ReadOnly = true), Description("Search imported bank rows when matching a receipt, 100 per page.")]
     public static Task<PagedResponseOfBankTransactionResponse> SearchReceiptBankRows(InboxClient client, string? search = null, int page = 1, CancellationToken ct = default) => client.SearchReceiptBankTransactionsAsync(search!, Math.Max(1, page), 100, ct);
 
     [Authorize(Policy = "mcp:write")]
     [McpServerTool(Name = "dismiss_bank_match", ReadOnly = false, Destructive = false, Idempotent = true), Description("Dismiss a suggested match between a bank row and an expense.")]
     public static Task DismissBankMatch(InboxClient client, Guid bankRowId, DismissBankMatchRequest match, CancellationToken ct = default) => client.DismissBankTransactionMatchAsync(bankRowId, match, ct);
-    [McpServerTool(Name = "suggest_bank_filings", ReadOnly = true, Destructive = false, Idempotent = true), Description("Suggest filing destinations for imported bank rows without creating expenses.")]
+    [McpServerTool(Name = "suggest_bank_filings", ReadOnly = true), Description("Suggest filing destinations for imported bank rows without creating expenses.")]
     public static Task<ICollection<FilingSuggestionResponse>> SuggestBankFilings(InboxClient client, SuggestFilingsRequest request, CancellationToken ct = default) =>
         client.SuggestBankTransactionFilingsAsync(request, ct);
 
@@ -44,19 +44,19 @@ public sealed class BankTransactionTools
         return true;
     }
 
-    [McpServerTool(Name = "expense_bank_matches", ReadOnly = true, Destructive = false, Idempotent = true), Description("Find bank rows linked to an expense you can access.")]
+    [McpServerTool(Name = "expense_bank_matches", ReadOnly = true), Description("Find bank rows linked to an expense you can access.")]
     public static Task<ICollection<BankTransactionResponse>> ExpenseBankMatches(TransactionsClient client, Guid expenseId, CancellationToken ct = default) =>
         client.GetTransactionBankMatchesAsync(expenseId, ct);
 
-    [McpServerTool(Name = "bank_inbox", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your imported bank rows, 100 per page, optionally filtering by status and date.")]
+    [McpServerTool(Name = "bank_inbox", ReadOnly = true), Description("List your imported bank rows, 100 per page, optionally filtering by status and date.")]
     public static Task<PagedResponseOfBankTransactionResponse> BankInbox(InboxClient client, InboxStatus? status = null, DateOnly? from = null, DateOnly? to = null, string? search = null, int page = 1, CancellationToken ct = default) =>
         client.GetInboxAsync(status: status, from: from, to: to, search: search!, page: Math.Max(1, page), pageSize: 100, cancellationToken: ct);
 
-    [McpServerTool(Name = "bank_inbox_summary", ReadOnly = true, Destructive = false, Idempotent = true), Description("Summarize your imported bank inbox. Optionally include duplicate candidates.")]
+    [McpServerTool(Name = "bank_inbox_summary", ReadOnly = true), Description("Summarize your imported bank inbox. Optionally include duplicate candidates.")]
     public static Task<InboxSummaryResponse> BankInboxSummary(InboxClient client, bool withDuplicates = false, CancellationToken ct = default) =>
         client.GetInboxSummaryAsync(withDuplicates, ct);
 
-    [McpServerTool(Name = "bank_row_matches", ReadOnly = true, Destructive = false, Idempotent = true), Description("Find possible matching expenses for one of your imported bank rows.")]
+    [McpServerTool(Name = "bank_row_matches", ReadOnly = true), Description("Find possible matching expenses for one of your imported bank rows.")]
     public static Task<ICollection<ExpenseMatchResponse>> BankRowMatches(InboxClient client, Guid bankRowId, CancellationToken ct = default) =>
         client.GetBankTransactionMatchesAsync(bankRowId, ct);
 }

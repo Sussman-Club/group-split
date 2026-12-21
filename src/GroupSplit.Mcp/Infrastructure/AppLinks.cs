@@ -22,7 +22,8 @@ public static class AppLinks
         SettlementRequest,
         StaffTicket,
         StaffUser,
-        StaffMerchant
+        StaffMerchant,
+        Notification
     }
 
     private static readonly Dictionary<string, Kind> Tools = new()
@@ -75,6 +76,7 @@ public static class AppLinks
         ["staff_merchant"] = Kind.StaffMerchant,
         ["staff_create_merchant"] = Kind.StaffMerchant,
         ["staff_update_merchant"] = Kind.StaffMerchant,
+        ["list_notifications"] = Kind.Notification,
     };
 
     public static McpRequestHandler<CallToolRequestParams, CallToolResult> Filter(McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
@@ -158,6 +160,9 @@ public static class AppLinks
             Kind.StaffTicket when Text("id") is { } id => $"staff/tickets/{id}",
             Kind.StaffUser when Text("id") is { } id => $"staff/users/{id}",
             Kind.StaffMerchant when Text("id") is { } id => $"staff/merchants/{id}",
+            // The API already says where each one opens; a path of its own, never another site.
+            Kind.Notification when record["route"] is JsonValue value && value.TryGetValue<string>(out var route)
+                && route.StartsWith('/') && !route.StartsWith("//") => route[1..],
             _ => null
         };
     }

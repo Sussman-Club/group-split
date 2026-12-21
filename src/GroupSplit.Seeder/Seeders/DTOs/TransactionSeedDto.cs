@@ -14,8 +14,9 @@ public class TransactionSeedDto
     public string? Currency { get; init; }
 
     /// <summary>
-    /// The moment it was recorded, for the history: three years of it, on the days it
-    /// actually happened. Ignored when <see cref="DaysAgo"/> is set.
+    /// The moment it was recorded, for the history: about two years of it, moved forward by
+    /// whole months at seed time so it ends in the current month (see <c>SeededHistory</c>).
+    /// Ignored when <see cref="DaysAgo"/> is set.
     /// </summary>
     public DateTimeOffset? DateTime { get; set; }
 
@@ -55,4 +56,10 @@ public class TransactionSeedDto
     /// behaviour worth having, and worth seeing once in the demo data.
     /// </remarks>
     public ReceiptSeedDto? Receipt { get; init; }
+
+    /// <summary>
+    /// A photo of the paper receipt, by file name under <c>SeedData/receipt-photos</c>, or
+    /// null. Uploaded by <c>ReceiptPhotoSeeder</c> and attached to the expense.
+    /// </summary>
+    public string? Photo { get; init; }
 }

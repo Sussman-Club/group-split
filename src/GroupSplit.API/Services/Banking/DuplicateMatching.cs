@@ -88,7 +88,7 @@ public sealed class DuplicateMatcher(
     TimeProvider clock) : IDuplicateMatcher
 {
     /// <summary>
-    /// How many days either way still counts as the same spending.
+    /// How many days either way the same money counts as the same spending on its own.
     /// </summary>
     /// <remarks>
     /// A card charge posts days after the meal, and a weekend one can wait until Tuesday.
@@ -96,6 +96,18 @@ public sealed class DuplicateMatcher(
     /// whole problem this exists for.
     /// </remarks>
     private const int WindowDays = 2;
+
+    /// <summary>
+    /// How far apart the same money can still be the same spending, given more to go on.
+    /// </summary>
+    /// <remarks>
+    /// Around a holiday a charge can take most of a week to post: a Thanksgiving shop on the
+    /// Thursday that the bank dates the following Tuesday. Past <see cref="WindowDays"/> the
+    /// amount alone is weaker evidence, so a match out here is confident only when both sides
+    /// name the same merchant, possible when either names none, and ruled out when they name
+    /// two different ones.
+    /// </remarks>
+    private const int FarWindowDays = 7;
 
     /// <summary>
     /// How many suggestions one row is worth raising. A person deciding between five
@@ -108,7 +120,8 @@ public sealed class DuplicateMatcher(
     /// money, or null when they could not be.
     /// </summary>
     /// <remarks>
-    /// Money of the same currency and amount, inside the date window, is a candidate.
+    /// Money of the same currency and amount is a candidate: confident within
+    /// <see cref="WindowDays"/>, and out to <see cref="FarWindowDays"/> as that constant says.
     /// <para>
     /// The payer is not compared here because it is a condition on the *sets* both sides are
     /// drawn from -- the caller's own bank rows against expenses the caller paid -- and
@@ -124,13 +137,31 @@ public sealed class DuplicateMatcher(
             return null;
         }
 
-        if (DaysBetween(spent, recorded) > WindowDays)
+        // Only identical amounts are suggested; the date window accounts for posting delays.
+        if (spent.Amount != recorded.Amount)
         {
             return null;
         }
 
-        // Only identical amounts are suggested; the date window still accounts for posting delays.
-        return spent.Amount == recorded.Amount ? MatchConfidence.Confident : null;
+        var apart = DaysBetween(spent, recorded);
+
+        if (apart <= WindowDays)
+        {
+            return MatchConfidence.Confident;
+        }
+
+        if (apart > FarWindowDays)
+        {
+            return null;
+        }
+
+        if (NameTheSamePlace(row, expense))
+        {
+            return MatchConfidence.Confident;
+        }
+
+        // Two places that are not the same place rule out anything less than confident.
+        return row.MerchantId is not null && expense.MerchantId is not null ? null : MatchConfidence.Possible;
     }
 
     /// <summary>
@@ -206,9 +237,9 @@ public sealed class DuplicateMatcher(
     /// <remarks>
     /// The confident branch of <see cref="Grade"/> said again in terms the database can
     /// answer: the same currency, the same amount to the cent, and days no further apart
-    /// than <see cref="WindowDays"/>. Only that branch, because it is the only one a count
-    /// is ever of, and the only one that needs nothing but columns -- the possible branch
-    /// reads the merchant, the pending flag and which way the amounts differ.
+    /// than <see cref="WindowDays"/>, or than <see cref="FarWindowDays"/> where both sides
+    /// name the same merchant. Only that branch, because it is the only one a count is ever
+    /// of.
     /// <para>
     /// Said twice, so the two have to be kept as one rule: a change to the confident branch
     /// of <see cref="Grade"/> is a change here too, and the tests that compare this count
@@ -231,8 +262,11 @@ public sealed class DuplicateMatcher(
             .CountAsync(row => candidates.Any(expense =>
                 expense.Amount == row.Amount
                 && expense.Currency.ToUpper() == row.Currency.ToUpper()
-                && DateOnly.FromDateTime(expense.DateTime.UtcDateTime) >= (row.AuthorizedDate ?? row.Date).AddDays(-WindowDays)
-                && DateOnly.FromDateTime(expense.DateTime.UtcDateTime) <= (row.AuthorizedDate ?? row.Date).AddDays(WindowDays)
+                && ((DateOnly.FromDateTime(expense.DateTime.UtcDateTime) >= (row.AuthorizedDate ?? row.Date).AddDays(-WindowDays)
+                     && DateOnly.FromDateTime(expense.DateTime.UtcDateTime) <= (row.AuthorizedDate ?? row.Date).AddDays(WindowDays))
+                    || (row.MerchantId != null && expense.MerchantId == row.MerchantId
+                        && DateOnly.FromDateTime(expense.DateTime.UtcDateTime) >= (row.AuthorizedDate ?? row.Date).AddDays(-FarWindowDays)
+                        && DateOnly.FromDateTime(expense.DateTime.UtcDateTime) <= (row.AuthorizedDate ?? row.Date).AddDays(FarWindowDays)))
                 && !dismissals.Any(dismissal => dismissal.BankTransactionId == row.Id
                                                 && dismissal.TransactionId == expense.Id)), ct);
     }
@@ -376,7 +410,7 @@ public sealed class DuplicateMatcher(
     /// both sides resolved to and gets a real answer. This is what is left when neither side
     /// has one.
     /// </remarks>
-    private static bool ReadsLike(BankTransaction row, Expense expense)
+    internal static bool ReadsLike(BankTransaction row, Expense expense)
     {
         if (row.MerchantName is not { Length: > 0 } merchant || expense.Name.Length == 0)
         {
@@ -486,8 +520,8 @@ public sealed class DuplicateMatcher(
     /// <see cref="DateTimeOffset"/> is compared against.
     /// </summary>
     private static (DateTimeOffset After, DateTimeOffset Before) Window(DateOnly from, DateOnly to) =>
-        (new DateTimeOffset(from.AddDays(-WindowDays).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
-            new DateTimeOffset(to.AddDays(WindowDays + 1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
+        (new DateTimeOffset(from.AddDays(-FarWindowDays).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            new DateTimeOffset(to.AddDays(FarWindowDays + 1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
 
     /// <summary>The pairs a person has already said no to, among the rows being asked about.</summary>
     private async Task<HashSet<(Guid Row, Guid Expense)>> Dismissed(IReadOnlyList<Guid> rowIds, CancellationToken ct)
