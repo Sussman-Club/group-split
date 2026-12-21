@@ -22,6 +22,7 @@
 <PageTitle>@Loc["Receipts - Group Split"]</PageTitle>
 <div class="gs-inbox-context gs-receipt-context">
     <h2>@Loc["Receipts"]</h2>
+    <div class="gs-receipt-context-actions">
     @if (!AppLinks.IsAndroidNative)
     {
     <MudButton Class="gs-receipt-import-action" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Rounded.ShoppingBag" OnClick="OpenRetailerImport" Disabled="_busy">@Loc["Import from a store"]</MudButton>
@@ -30,6 +31,7 @@
     {
     <MudButton Class="gs-receipt-forward-action" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Rounded.ForwardToInbox" OnClick="OpenForwarding" Disabled="_busy">@Loc["Forward by email"]</MudButton>
     }
+    </div>
     <span class="gs-muted">@Loc["Your receipts are private until you add them to an expense."]</span>
 </div>
 @if (AppLinks.IsAndroidNative)
