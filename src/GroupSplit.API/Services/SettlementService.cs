@@ -473,7 +473,7 @@ public class SettlementService(
         await RefuseRepeat(fromUserId, toUserId, request.Amount, date, description, cutoff?.Through, null,
             cancellationToken);
 
-        var allocations = person.Allocate(request.Amount);
+        var allocations = Allocate(person, request.Amount);
 
         var groups = await context.Set<Group>()
             .Include(@group => @group.Users)
@@ -759,7 +759,7 @@ public class SettlementService(
 
     /// <summary>
     /// Largest person first, and within a person largest group first -- which is both how
-    /// somebody reads the list and the order <see cref="PersonSettlement.Allocate"/> spends a
+    /// somebody reads the list and the order <see cref="Allocate"/> spends a
     /// payment in.
     /// </summary>
     private static IReadOnlyList<PersonSettlement> Finish(Dictionary<Guid, PersonBuilder> side) =>
@@ -786,6 +786,53 @@ public class SettlementService(
         public bool IsGuest { get; } = isGuest;
 
         public List<GroupDebt> Groups { get; } = [];
+    }
+
+    /// <summary>
+    /// Spends one payment over the groups the debt spans, largest group first.
+    /// </summary>
+    /// <remarks>
+    /// The caller does not choose, and that is the point of the screen: which group a
+    /// payment lands in is bookkeeping, and the person handing over the money should not
+    /// have to do it. Largest first clears whole groups soonest, so a partial payment
+    /// leaves the fewest groups half-settled.
+    /// <para>
+    /// Anything beyond what is outstanding -- somebody rounding up -- goes onto the largest
+    /// group. It has to land somewhere, and that is where an overpayment is least
+    /// surprising to find.
+    /// </para>
+    /// </remarks>
+    private static List<GroupDebt> Allocate(PersonSettlement person, decimal amount)
+    {
+        var allocations = new List<GroupDebt>(person.Groups.Count);
+        var remaining = amount;
+
+        // The plan already lists them largest first; sorted again so the rule does not
+        // depend on the order a list arrived in.
+        foreach (var @group in person.Groups.OrderByDescending(@group => @group.Amount))
+        {
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            var part = Math.Min(remaining, @group.Amount);
+            allocations.Add(@group with
+            {
+                Amount = part
+            });
+            remaining -= part;
+        }
+
+        if (remaining > 0 && allocations.Count > 0)
+        {
+            allocations[0] = allocations[0] with
+            {
+                Amount = allocations[0].Amount + remaining
+            };
+        }
+
+        return allocations;
     }
 
     private async Task<Dictionary<Guid, User>> MembersIn(IReadOnlyList<SettlementPayment> payments,

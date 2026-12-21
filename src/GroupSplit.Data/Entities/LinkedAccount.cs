@@ -4,9 +4,9 @@ namespace GroupSplit.Data.Entities;
 /// One account at a linked institution: a current account, a credit card.
 /// </summary>
 /// <remarks>
-/// The accounts a connection has are fetched once, at exchange. A bank that later shows
-/// the provider a new account is a re-link, not a sync -- see the sync rules in the
-/// Phase 3 plan -- so nothing here is refreshed and nothing here is a balance.
+/// The accounts a connection has are fetched at exchange, and again only when the
+/// connection is refreshed or re-linked; a sync never touches them. Nothing here is a
+/// balance.
 /// </remarks>
 public class LinkedAccount : Entity
 {
