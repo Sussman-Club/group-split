@@ -1,0 +1,89 @@
+using System.Security.Cryptography;
+using System.Text;
+using GroupSplit.API.Errors;
+using GroupSplit.Data;
+using GroupSplit.Data.Entities;
+using GroupSplit.Jobs;
+using GroupSplit.Shared;
+using Microsoft.EntityFrameworkCore;
+
+namespace GroupSplit.API.Services.ReceiptForwarding;
+
+/// <summary>
+/// One file from a forwarded email, to be read into its owner's receipt inbox. Only ids: the
+/// handler fetches the file from Resend, so nothing a stranger wrote is stored here.
+/// </summary>
+public sealed record ImportForwardedReceipt(Guid UserId, Guid EmailId, Guid AttachmentId) : IJob
+{
+    public const string Name = "import-forwarded-receipt";
+    public override string ToString() => Name;
+
+    /// <summary>
+    /// The import fingerprint for this file. Resend retries a webhook it thinks failed, and the
+    /// queue delivers at least once; the second import finds the first by this and adds nothing.
+    /// </summary>
+    public string Fingerprint =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"resend:{EmailId:N}:{AttachmentId:N}")));
+}
+
+internal sealed class ImportForwardedReceiptHandler(IServiceScopeFactory scopes, IResendInbound resend,
+    ILogger<ImportForwardedReceiptHandler> logger) : IJobHandler<ImportForwardedReceipt>
+{
+    public async ValueTask HandleAsync(ImportForwardedReceipt job, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var owner = await services.GetRequiredService<AppDbContext>().Set<User>()
+            .FirstOrDefaultAsync(user => user.Id == job.UserId, cancellationToken);
+        if (owner is not { Kind: UserKind.Account })
+        {
+            return;
+        }
+
+        var attachment = await resend.Attachment(job.EmailId, job.AttachmentId, cancellationToken);
+        if (attachment?.DownloadUrl is null)
+        {
+            logger.LogWarning("Resend no longer has forwarded attachment {AttachmentId}.", job.AttachmentId);
+            return;
+        }
+
+        var fileName = Path.GetFileName(attachment.FileName ?? "") is { Length: > 0 } name ? name : "receipt";
+        if (attachment.Size > ReceiptAttachmentService.MaximumLength || ReceiptFileTypes.Resolve(fileName, attachment.ContentType) is null)
+        {
+            logger.LogInformation("Skipped forwarded attachment {AttachmentId}: not a receipt file.", job.AttachmentId);
+            return;
+        }
+
+        byte[] content;
+        try
+        {
+            content = await resend.Download(attachment, cancellationToken);
+        }
+        catch (InvalidDataException)
+        {
+            logger.LogInformation("Skipped forwarded attachment {AttachmentId}: larger than a receipt file.", job.AttachmentId);
+            return;
+        }
+
+        services.GetRequiredService<ICurrentUserInitializer>().Initialize(owner);
+        using var stream = new MemoryStream(content);
+        var file = new FormFile(stream, 0, content.Length, "file", fileName)
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = attachment.ContentType ?? "application/octet-stream"
+        };
+        try
+        {
+            // Before the model sees it: a file that is not what its name says costs nothing.
+            ReceiptAttachmentService.Validate(file);
+            var result = await services.GetRequiredService<ReceiptImportService>()
+                .Import(file, job.Fingerprint, null, cancellationToken);
+            logger.LogInformation("Forwarded attachment {AttachmentId}: {Outcome}.", job.AttachmentId, result.Outcome);
+        }
+        catch (ValidationException error)
+        {
+            // Not what its name says, or empty: trying again would refuse it again.
+            logger.LogInformation("Skipped forwarded attachment {AttachmentId}: {Code}.", job.AttachmentId, error.Code);
+        }
+    }
+}

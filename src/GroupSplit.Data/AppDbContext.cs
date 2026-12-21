@@ -92,6 +92,13 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(device => device.UserId);
             entity.HasOne<User>().WithMany().HasForeignKey(device => device.UserId).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<ReceiptForwardingAddress>(entity =>
+        {
+            entity.Property(address => address.Token).HasMaxLength(ReceiptForwardingAddress.TokenLength).IsRequired();
+            entity.HasIndex(address => address.Token).IsUnique();
+            entity.HasIndex(address => address.UserId).IsUnique();
+            entity.HasOne<User>().WithMany().HasForeignKey(address => address.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<Notification>(entity =>
         {
             entity.Property(notification => notification.Text).HasMaxLength(Notification.TextLength).IsRequired();

@@ -1,0 +1,241 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using GroupSplit.API.Services.BackgroundJobs;
+using GroupSplit.API.Services.ReceiptForwarding;
+using GroupSplit.API.Services.ReceiptTranscription;
+using GroupSplit.API.Test.Base;
+using GroupSplit.Data;
+using GroupSplit.Data.Entities;
+using GroupSplit.Shared;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+
+namespace GroupSplit.API.Test.Endpoints;
+
+/// <summary>
+/// Receipt emails forwarded to a per-user address: the address, Resend's signed webhook, and
+/// the job that reads each attached file into the owner's receipt inbox.
+/// </summary>
+public sealed class ReceiptForwardingTest
+{
+    private const string Domain = "receipts.example.com";
+    private static readonly string Secret = "whsec_" + Convert.ToBase64String("a test signing secret, 32 bytes"u8);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly FakeResendInbound _resend = new();
+    private readonly Mock<IReceiptTranscriptionService> _transcription = new(MockBehavior.Strict);
+
+    private Task<ApiEndpointHost> Start(bool configured = true) => ApiEndpointHost.StartAsync(services =>
+    {
+        if (configured)
+        {
+            services.Configure<ReceiptForwardingOptions>(options =>
+            {
+                options.Domain = Domain;
+                options.WebhookSecret = Secret;
+                options.ApiKey = "re_test";
+            });
+        }
+
+        services.AddSingleton<IResendInbound>(_resend);
+        services.AddScoped(_ => _transcription.Object);
+    });
+
+    private static async Task<string?> Address(HttpClient client) =>
+        (await client.GetFromJsonAsync<ReceiptForwardingResponse>("/receipts/forwarding-address", Json, Ct))!.Address;
+
+    private static string Received(string to, params object[] attachments) => JsonSerializer.Serialize(new
+    {
+        type = "email.received",
+        created_at = "2026-12-21T10:00:00.000Z",
+        data = new
+        {
+            email_id = EmailId.ToString(),
+            from = "orders@shop.example",
+            to = new[] { to },
+            cc = Array.Empty<string>(),
+            subject = "Your order",
+            attachments
+        }
+    });
+
+    private static readonly Guid EmailId = Guid.NewGuid();
+
+    private static object File(Guid id, string name, string type, string disposition = "attachment") =>
+        new { id = id.ToString(), filename = name, content_type = type, content_disposition = disposition };
+
+    private static HttpRequestMessage Signed(string body, string? secret = null, DateTimeOffset? at = null)
+    {
+        var id = "msg_" + Guid.NewGuid().ToString("N");
+        var timestamp = (at ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/webhooks/email")
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json")
+        };
+        request.Headers.Add("svix-id", id);
+        request.Headers.Add("svix-timestamp", timestamp);
+        request.Headers.Add("svix-signature", WebhookSignature.Sign(secret ?? Secret, id, timestamp, body));
+        return request;
+    }
+
+    private static async Task<List<ImportForwardedReceipt>> Queued(ApiEndpointHost host)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var registry = scope.ServiceProvider.GetRequiredService<BackgroundJobRegistry>();
+        var rows = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<BackgroundJob>()
+            .Where(job => job.Type == ImportForwardedReceipt.Name).ToListAsync(Ct);
+        return rows.Select(row => (ImportForwardedReceipt)registry.Deserialize(row.Type, row.Version, row.Payload)).ToList();
+    }
+
+    private static async Task Run(ApiEndpointHost host, ImportForwardedReceipt job)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ImportForwardedReceiptHandler>().HandleAsync(job, Ct);
+    }
+
+    [Fact]
+    public async Task Without_configuration_there_is_no_address_and_no_webhook()
+    {
+        await using var host = await Start(configured: false);
+
+        Assert.Null(await Address(host.Client));
+        var response = await host.AnonymousClient().SendAsync(Signed(Received($"abc@{Domain}")), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Each_user_keeps_one_address_until_they_ask_for_a_new_one()
+    {
+        await using var host = await Start();
+
+        var first = await Address(host.Client);
+        Assert.Matches($"^[a-z2-7]{{16}}@{Domain.Replace(".", "\\.")}$", first);
+        Assert.Equal(first, await Address(host.Client));
+        Assert.NotEqual(first, await Address(host.ClientForAnotherUser()));
+
+        var rotated = await (await host.Client.PostAsync("/receipts/forwarding-address", null, Ct))
+            .Content.ReadFromJsonAsync<ReceiptForwardingResponse>(Json, Ct);
+        Assert.NotEqual(first, rotated!.Address);
+        Assert.Equal(rotated.Address, await Address(host.Client));
+    }
+
+    [Fact]
+    public async Task A_webhook_with_a_bad_or_stale_signature_is_refused()
+    {
+        await using var host = await Start();
+        var address = await Address(host.Client);
+        var body = Received(address!, File(Guid.NewGuid(), "receipt.pdf", "application/pdf"));
+        var anonymous = host.AnonymousClient();
+
+        var forged = await anonymous.SendAsync(Signed(body, secret: "whsec_" + Convert.ToBase64String("somebody else's secret"u8)), Ct);
+        var stale = await anonymous.SendAsync(Signed(body, at: DateTimeOffset.UtcNow.AddMinutes(-10)), Ct);
+        var tampered = Signed(body);
+        tampered.Content = new StringContent(body.Replace("receipt.pdf", "other.pdf"), Encoding.UTF8, "application/json");
+        var changed = await anonymous.SendAsync(tampered, Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, forged.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, stale.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, changed.StatusCode);
+        Assert.Empty(await Queued(host));
+    }
+
+    [Fact]
+    public async Task Attached_receipt_files_are_queued_for_the_address_owner_and_nothing_else()
+    {
+        await using var host = await Start();
+        var address = await Address(host.Client);
+        var pdf = Guid.NewGuid();
+        var photo = Guid.NewGuid();
+
+        var response = await host.AnonymousClient().SendAsync(Signed(Received($"GroupSplit receipts <{address!.ToUpperInvariant()}>",
+            File(pdf, "order.pdf", "application/pdf"),
+            File(photo, "IMG_1.JPG", "image/jpeg"),
+            File(Guid.NewGuid(), "logo.png", "image/png", disposition: "inline"),
+            File(Guid.NewGuid(), "terms.txt", "text/plain"))), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var queued = await Queued(host);
+        Assert.Equal(new[] { pdf, photo }.Order(), queued.Select(job => job.AttachmentId).Order());
+        await using var scope = host.Services.CreateAsyncScope();
+        var owner = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<ReceiptForwardingAddress>().SingleAsync(Ct);
+        Assert.All(queued, job => Assert.Equal(owner.UserId, job.UserId));
+        Assert.All(queued, job => Assert.Equal(EmailId, job.EmailId));
+    }
+
+    [Fact]
+    public async Task Mail_for_an_unknown_or_replaced_address_is_acknowledged_and_dropped()
+    {
+        await using var host = await Start();
+        var old = await Address(host.Client);
+        await host.Client.PostAsync("/receipts/forwarding-address", null, Ct);
+        var anonymous = host.AnonymousClient();
+
+        var replaced = await anonymous.SendAsync(Signed(Received(old!, File(Guid.NewGuid(), "a.pdf", "application/pdf"))), Ct);
+        var unknown = await anonymous.SendAsync(Signed(Received($"aaaaaaaaaaaaaaaa@{Domain}", File(Guid.NewGuid(), "a.pdf", "application/pdf"))), Ct);
+        var elsewhere = await anonymous.SendAsync(Signed(Received(old!.Replace(Domain, "other.example"), File(Guid.NewGuid(), "a.pdf", "application/pdf"))), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, elsewhere.StatusCode);
+        Assert.Empty(await Queued(host));
+    }
+
+    [Fact]
+    public async Task A_queued_file_lands_in_the_owners_inbox_once_however_often_it_runs()
+    {
+        _transcription.Setup(service => service.Transcribe(It.IsAny<IFormFile>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptDraftResponse("stub", new SaveReceiptRequest
+            {
+                MerchantName = "Shop",
+                Subtotal = 12,
+                Total = 12,
+                Items = [new ReceiptItemInput { Name = "Jacket", UnitPrice = 12, TotalPrice = 12 }]
+            }));
+        await using var host = await Start();
+        var address = await Address(host.Client);
+        var attachment = Guid.NewGuid();
+        _resend.Files[attachment] = ("order.pdf", "application/pdf", ReceiptFileBytes.Named("order.pdf", 1, 2, 3));
+        await host.AnonymousClient().SendAsync(Signed(Received(address!, File(attachment, "order.pdf", "application/pdf"))), Ct);
+        var job = Assert.Single(await Queued(host));
+
+        await Run(host, job);
+        await Run(host, job);
+
+        var inbox = await host.Client.GetFromJsonAsync<IReadOnlyList<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct);
+        var row = Assert.Single(inbox!);
+        Assert.Equal("Shop", row.Receipt.MerchantName);
+        Assert.Empty((await host.ClientForAnotherUser().GetFromJsonAsync<IReadOnlyList<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
+    }
+
+    [Fact]
+    public async Task A_file_that_is_not_what_its_name_says_is_skipped_without_retrying()
+    {
+        await using var host = await Start();
+        var address = await Address(host.Client);
+        var attachment = Guid.NewGuid();
+        _resend.Files[attachment] = ("order.pdf", "application/pdf", [0x4D, 0x5A, 0x90]);
+        await host.AnonymousClient().SendAsync(Signed(Received(address!, File(attachment, "order.pdf", "application/pdf"))), Ct);
+
+        await Run(host, Assert.Single(await Queued(host)));
+
+        Assert.Empty((await host.Client.GetFromJsonAsync<IReadOnlyList<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
+    }
+
+    private sealed class FakeResendInbound : IResendInbound
+    {
+        public Dictionary<Guid, (string Name, string Type, byte[] Content)> Files { get; } = [];
+
+        public Task<InboundAttachment?> Attachment(Guid emailId, Guid attachmentId, CancellationToken ct) =>
+            Task.FromResult(Files.TryGetValue(attachmentId, out var file)
+                ? new InboundAttachment(attachmentId.ToString(), file.Name, file.Type, file.Content.Length, new Uri($"https://files.example/{attachmentId}"))
+                : null);
+
+        public Task<byte[]> Download(InboundAttachment attachment, CancellationToken ct) =>
+            Task.FromResult(Files[Guid.Parse(attachment.Id)].Content);
+    }
+}

@@ -963,6 +963,34 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.ToTable("ReceiptAttachment");
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.ReceiptForwardingAddress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("ReceiptForwardingAddress");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.ReceiptItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2208,6 +2236,15 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Navigation("Expense");
 
                     b.Navigation("Receipt");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.ReceiptForwardingAddress", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.ReceiptItem", b =>

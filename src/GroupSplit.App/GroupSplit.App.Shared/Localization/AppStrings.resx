@@ -6243,4 +6243,40 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>Could not copy it. Select the address and copy it by hand.</value>
   </data>
+  <data name="Forward by email" xml:space="preserve">
+    <value>Forward by email</value>
+  </data>
+  <data name="Forward receipt emails" xml:space="preserve">
+    <value>Forward receipt emails</value>
+  </data>
+  <data name="Forward an order confirmation or receipt email to this address. Attached PDFs and photos appear in your receipt inbox, ready to check before you add them to an expense." xml:space="preserve">
+    <value>Forward an order confirmation or receipt email to this address. Attached PDFs and photos appear in your receipt inbox, ready to check before you add them to an expense.</value>
+  </data>
+  <data name="Your forwarding address" xml:space="preserve">
+    <value>Your forwarding address</value>
+  </data>
+  <data name="Copy the forwarding address" xml:space="preserve">
+    <value>Copy the forwarding address</value>
+  </data>
+  <data name="Only files attached to the email are read. Anyone with this address can send you receipts, so keep it to yourself." xml:space="preserve">
+    <value>Only files attached to the email are read. Anyone with this address can send you receipts, so keep it to yourself.</value>
+  </data>
+  <data name="Emails sent to the current address will be ignored. Change the address in any forwarding rules you set up." xml:space="preserve">
+    <value>Emails sent to the current address will be ignored. Change the address in any forwarding rules you set up.</value>
+  </data>
+  <data name="Get a new address" xml:space="preserve">
+    <value>Get a new address</value>
+  </data>
+  <data name="Keep this address" xml:space="preserve">
+    <value>Keep this address</value>
+  </data>
+  <data name="Forwarding address copied." xml:space="preserve">
+    <value>Forwarding address copied.</value>
+  </data>
+  <data name="Could not change the forwarding address." xml:space="preserve">
+    <value>Could not change the forwarding address.</value>
+  </data>
+  <data name="You have a new forwarding address." xml:space="preserve">
+    <value>You have a new forwarding address.</value>
+  </data>
 </root>
