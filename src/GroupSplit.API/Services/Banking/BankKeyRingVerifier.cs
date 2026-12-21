@@ -160,7 +160,9 @@ public static class BankKeyRingVerifier
                 throw new InvalidOperationException(
                     "The bank access-token key ring cannot read a token this deployment has already stored. "
                     + $"Either {BankingOptions.SectionName}:{nameof(BankingOptions.KeyRingCertificate)} is not "
-                    + "the certificate the ring was wrapped with -- restore the previous one -- or the stored "
+                    + "the certificate the ring was wrapped with -- restore the previous one, or set it as "
+                    + $"{BankingOptions.SectionName}:{nameof(BankingOptions.PreviousKeyRingCertificate)} to move the "
+                    + "ring to the new one -- or the stored "
                     + "value is not a protected token at all, which is what a hand-edited row looks like. "
                     + "Starting anyway would mint a new key and leave every stored token unreadable, and an "
                     + "item whose token is gone can be neither synced, nor repaired, nor removed at the "

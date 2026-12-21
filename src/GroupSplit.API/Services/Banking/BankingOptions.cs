@@ -53,9 +53,20 @@ public sealed class BankingOptions
     /// publish refuses it when bank sync is on.
     /// <para>
     /// Losing it loses the stored tokens and nothing else; everybody links their bank again.
-    /// Rotating it is <c>UnprotectKeysWithAnyCertificate</c> with both, which is not wired
-    /// up yet because there is nothing to rotate away from.
+    /// Replacing it is what <see cref="PreviousKeyRingCertificate"/> is for.
     /// </para>
     /// </remarks>
     public string? KeyRingCertificate { get; set; }
+
+    /// <summary>
+    /// The certificate <see cref="KeyRingCertificate"/> replaced, base64 encoded like it, while
+    /// the ring moves from one to the other. Absent the rest of the time.
+    /// </summary>
+    /// <remarks>
+    /// With it set, the keys either certificate wrapped can be read, and at startup
+    /// <c>BankKeyRingRotation</c> makes a key the new certificate wraps and re-encrypts every
+    /// stored token with it. After that nothing stored needs the old certificate, and it is
+    /// removed again. Keeping it longer keeps alive exactly what replacing it was meant to end.
+    /// </remarks>
+    public string? PreviousKeyRingCertificate { get; set; }
 }
