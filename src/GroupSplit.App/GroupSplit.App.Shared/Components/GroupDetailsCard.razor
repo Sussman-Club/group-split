@@ -144,22 +144,6 @@
 
     </div>
 
-    @if (!Group.IsPersonal)
-    {
-        <div class="gs-group-archive-row">
-            <div>
-                <h3>@(Group.IsArchive ? Loc["Restore group"].Value : Loc["Archive group"].Value)</h3>
-                <p>@(Group.IsArchive ? Loc["Show this group in your active groups again."].Value : Loc["Hide this group from your active list. You can restore it anytime."].Value)</p>
-            </div>
-            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary"
-                       Class="gs-group-setting-archive"
-                       StartIcon="@(Group.IsArchive ? Icons.Material.Outlined.Unarchive : Icons.Material.Outlined.Archive)"
-                       OnClick="@ToggleArchiveAsync">
-                @(Group.IsArchive ? Loc["Restore group"].Value : Loc["Archive group"].Value)
-            </MudButton>
-        </div>
-    }
-
 </section>
 
 @code {
@@ -268,6 +252,4 @@
         }
     }
 
-    private Task ToggleArchiveAsync() =>
-        Group.IsArchive ? GroupsService.UnarchiveGroupAsync() : GroupsService.ArchiveGroupAsync();
 }

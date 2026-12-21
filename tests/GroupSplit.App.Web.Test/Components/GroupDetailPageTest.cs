@@ -500,4 +500,60 @@ public class GroupDetailPageTest : ComponentTest
         _state.Verify(state => state.SettleAsync(Flat.Id, It.IsAny<SettleRequest>(), It.IsAny<string>(),
             It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    // ---- the settings overview --------------------------------------------------------------
+
+    /// <summary>
+    /// Archiving and leaving sit together on the settings overview, under a heading that
+    /// says they touch only the reader. The header no longer carries an archive button.
+    /// </summary>
+    [Fact]
+    public async Task Archiving_from_the_settings_overview_writes_at_once()
+    {
+        var page = Open(Flat.Id, "settings");
+
+        Assert.Empty(page.FindAll(".gs-identity button"));
+        var own = page.Find(".gs-group-own");
+        Assert.Contains("Only for you", own.TextContent, StringComparison.Ordinal);
+        await own.QuerySelectorAll("button").First(button => button.TextContent.Contains("Archive group")).ClickAsync(new());
+        _state.Verify(state => state.ArchiveGroupAsync(It.IsAny<CancellationToken>()), Times.Once);
+
+        var archived = Flat with { IsArchive = true };
+        _groups = [archived];
+        _state.Object.SelectedGroup = archived;
+        var restore = Open(archived.Id, "settings");
+        await restore.FindAll(".gs-group-own button").First(button => button.TextContent.Contains("Restore group")).ClickAsync(new());
+        _state.Verify(state => state.UnarchiveGroupAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Leaving_from_the_settings_overview_asks_first_and_then_goes_to_the_groups()
+    {
+        DialogReference? open = null;
+        _dialogs
+            .Setup(dialogs => dialogs.ShowAsync<ConfirmationDialog>(
+                It.IsAny<string>(), It.IsAny<DialogParameters<ConfirmationDialog>>(), It.IsAny<DialogOptions>()))
+            .ReturnsAsync(() => open = new DialogReference(Guid.NewGuid(), _dialogs.Object));
+        _state.Setup(state => state.LeaveGroupAsync(Flat.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var page = Open(Flat.Id, "settings");
+
+        var leaving = page.FindAll(".gs-group-own button").Single(button => button.TextContent.Trim() == "Leave group").ClickAsync(new());
+        _state.Verify(state => state.LeaveGroupAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        await page.InvokeAsync(() => open!.Dismiss(DialogResult.Ok(true)));
+        await leaving;
+
+        _state.Verify(state => state.LeaveGroupAsync(Flat.Id, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.EndsWith("/groups", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_personal_group_has_nothing_to_archive_or_leave()
+    {
+        var mine = new GroupResponse(Guid.NewGuid(), "Personal", 1) { IsPersonal = true };
+        _groups = [mine];
+
+        var page = Open(mine.Id, "settings");
+
+        Assert.Empty(page.FindAll(".gs-group-own"));
+    }
 }
