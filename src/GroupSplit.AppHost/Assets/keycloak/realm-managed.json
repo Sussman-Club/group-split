@@ -93,5 +93,13 @@
   ],
   "retiredClients": [
     "cli"
-  ]
+  ],
+  "secondFactors": {
+    "flow": "browser",
+    "authenticators": [
+      "auth-otp-form",
+      "webauthn-authenticator",
+      "auth-recovery-authn-code-form"
+    ]
+  }
 }
