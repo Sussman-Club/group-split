@@ -559,7 +559,7 @@ public class GroupSettingsTabTest : ComponentTest
     /// The editor offered three kinds -- personal, percent, shares -- because until this tab
     /// existed the only way to reach a rule was through the category that owned it, and every
     /// category the app created made one of those three. The API has always had an even rule
-    /// and the CLI has always written one, so a group can hold one; opening it gave a form
+    /// and MCP can write one, so a group can hold one; opening it gave a form
     /// with no kind selected, no fields, and a Save that validated to false and returned
     /// without a word. An Edit button that opens a form nobody can save is the defect the
     /// Delete button beside it is withheld to avoid.
