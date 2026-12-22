@@ -88,6 +88,7 @@ routing, authentication, model binding, an unhandled exception.
 | `RECEIPT_ATTACHMENT_NOT_FOUND` | The source file does not exist on this expense, or is not visible to the caller. |
 | `TRANSACTION_NOT_FOUND` (on a receipt route) | The id names a repayment rather than an expense. A transfer is one member paying another back and has no items to divide, so the receipt routes read it as no expense of that id, with no code of its own. |
 | `RECEIPT_ITEM_NOT_FOUND` | The line named is not on this receipt. |
+| `CONTRIBUTION_AGREEMENT_NOT_FOUND` | The monthly contribution does not exist, or is in a group the caller is not in. |
 
 ### Forbidden (403)
 
@@ -107,6 +108,9 @@ routing, authentication, model binding, an unhandled exception.
 | `ACCOUNT_NOT_SETTLED` | The account being deleted still has a balance in one or more groups. Nothing was changed. | `outstandingBalances`: an array of `{ groupId, groupName, balance }`. |
 | `CATEGORY_NAME_TAKEN` | The group already has a category with that name. | |
 | `CATEGORY_IN_USE` | A delete was asked for on a category that still has expenses filed under it. Archive it instead (`POST /categories/{id}/archive`); see [retiring a category](split-rules-and-membership.md#retiring-a-category). | |
+| `CATEGORY_IN_CONTRIBUTION` | A delete was asked for on a category a monthly contribution counts. Take it off the contribution first, or archive the category. | |
+| `CONTRIBUTION_AGREEMENT_OVERLAPS` | Another monthly contribution in the group already covers one of the categories in the same currency and months. | |
+| `CONTRIBUTION_AGREEMENT_CLOSED` | Somebody in the monthly contribution has left the group, so it can no longer be changed, or deleted once it has counted a month. Make a new one for the people still there. | |
 | `SPLIT_RULE_NAME_TAKEN` | The group already has a split rule with that name. | |
 | `SPLIT_RULE_IN_USE` | The split rule cannot be deleted. Either a category still defaults to it (point the category elsewhere first), or an expense was divided by one of its versions, which makes it part of that expense's history and undeletable for good. | |
 | `SPLIT_RULE_ALREADY_HAS_HISTORY` | `PUT /split-rules/{id}/versions` was sent for a rule that has already been through more than one version. Writing a history wholesale is defined only for a rule that has stood for one division since it was made, which is the state a migration leaves every rule in; anything else would have to decide what becomes of the windows already there and of the expenses pointing into them. | `splitRuleId`, `versionCount`. |
@@ -165,6 +169,7 @@ no `errors` member; the code is the whole message.
 | `GROUP_INVITATION_NO_NAME` | An invitation was asked for with nothing to make it out to. A name is the whole of what a group knows about somebody who has not joined (it is what every listing shows them as), so there is no sensible row to write without one. |
 | `RECEIPT_INVALID` | The bill could not describe a receipt at all: no lines, a line with a negative price or no name, a line id that is repeated or belongs to another bill, or a line naming a rule that is itemised, unknown, or another group's. Distinct from `RECEIPT_DOES_NOT_ADD_UP`, which is a well-formed bill whose figures disagree. Carries `receiptItemId` where one line is at fault. |
 | `RECEIPT_ATTACHMENT_INVALID` | The upload is empty, larger than 10 MB, does not use one of the supported JPG, PNG, WebP, or PDF file types, or its first bytes are not those of the type its name and declared type say. |
+| `CONTRIBUTION_AGREEMENT_INVALID` | A monthly contribution was sent without a category or another participant, with a month that is not the first of one, or naming somebody or a category outside the group. |
 
 ### Unprocessable (422)
 

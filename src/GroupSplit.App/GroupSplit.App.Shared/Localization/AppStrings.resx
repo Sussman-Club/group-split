@@ -12,11 +12,110 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
   </resheader>
+  <data name="A fixed amount toward shared spending" xml:space="preserve">
+    <value>A fixed amount toward shared spending</value>
+  </data>
+  <data name="Another monthly contribution already covers one of these categories in those months." xml:space="preserve">
+    <value>Another monthly contribution already covers one of these categories in those months.</value>
+  </data>
+  <data name="Change a monthly contribution" xml:space="preserve">
+    <value>Change a monthly contribution</value>
+  </data>
+  <data name="Change this contribution" xml:space="preserve">
+    <value>Change this contribution</value>
+  </data>
+  <data name="Choose at least one category." xml:space="preserve">
+    <value>Choose at least one category.</value>
+  </data>
+  <data name="Choose at least one person to share with." xml:space="preserve">
+    <value>Choose at least one person to share with.</value>
+  </data>
+  <data name="Choose the first month, at least one category and at least one person to share with." xml:space="preserve">
+    <value>Choose the first month, at least one category and at least one person to share with.</value>
+  </data>
+  <data name="Choose the first month." xml:space="preserve">
+    <value>Choose the first month.</value>
+  </data>
+  <data name="Contribution" xml:space="preserve">
+    <value>Contribution</value>
+  </data>
+  <data name="Contribution saved. Balances are updated." xml:space="preserve">
+    <value>Contribution saved. Balances are updated.</value>
+  </data>
+  <data name="Could not delete the monthly contribution." xml:space="preserve">
+    <value>Could not delete the monthly contribution.</value>
+  </data>
+  <data name="Could not load the monthly contributions." xml:space="preserve">
+    <value>Could not load the monthly contributions.</value>
+  </data>
+  <data name="Could not save the monthly contribution." xml:space="preserve">
+    <value>Could not save the monthly contribution.</value>
+  </data>
+  <data name="Delete it? Every month it covered goes back to being shared as usual." xml:space="preserve">
+    <value>Delete it? Every month it covered goes back to being shared as usual.</value>
+  </data>
+  <data name="Delete this contribution" xml:space="preserve">
+    <value>Delete this contribution</value>
+  </data>
+  <data name="Each month, their contribution pays for these expenses first. Whatever is left is shared as usual; in a month that costs less, they only put in what was spent." xml:space="preserve">
+    <value>Each month, their contribution pays for these expenses first. Whatever is left is shared as usual; in a month that costs less, they only put in what was spent.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="From {0} to {1}" xml:space="preserve">
+    <value>From {0} to {1}</value>
+  </data>
+  <data name="How much a month?" xml:space="preserve">
+    <value>How much a month?</value>
+  </data>
+  <data name="Monthly contribution" xml:space="preserve">
+    <value>Monthly contribution</value>
+  </data>
+  <data name="Monthly contributions" xml:space="preserve">
+    <value>Monthly contributions</value>
+  </data>
+  <data name="New contribution" xml:space="preserve">
+    <value>New contribution</value>
+  </data>
+  <data name="New monthly contribution" xml:space="preserve">
+    <value>New monthly contribution</value>
+  </data>
+  <data name="No contributions yet" xml:space="preserve">
+    <value>No contributions yet</value>
+  </data>
   <data name="Settings" xml:space="preserve">
     <value>Settings</value>
   </data>
   <data name="Settings - Group Split" xml:space="preserve">
     <value>Settings - Group Split</value>
+  </data>
+  <data name="Shared with" xml:space="preserve">
+    <value>Shared with</value>
+  </data>
+  <data name="Shared with {0}" xml:space="preserve">
+    <value>Shared with {0}</value>
+  </data>
+  <data name="That monthly contribution no longer exists." xml:space="preserve">
+    <value>That monthly contribution no longer exists.</value>
+  </data>
+  <data name="This month: {0} of {1} used · {2} spent" xml:space="preserve">
+    <value>This month: {0} of {1} used · {2} spent</value>
+  </data>
+  <data name="Toward" xml:space="preserve">
+    <value>Toward</value>
+  </data>
+  <data name="Toward {0}" xml:space="preserve">
+    <value>Toward {0}</value>
+  </data>
+  <data name="Until (optional)" xml:space="preserve">
+    <value>Until (optional)</value>
+  </data>
+  <data name="When one person puts a fixed amount toward the shopping or the home each month, and the rest is shared as usual." xml:space="preserve">
+    <value>When one person puts a fixed amount toward the shopping or the home each month, and the rest is shared as usual.</value>
+  </data>
+  <data name="Who contributes?" xml:space="preserve">
+    <value>Who contributes?</value>
   </data>
   <data name="You are not signed in" xml:space="preserve">
     <value>You are not signed in</value>
@@ -233,6 +332,9 @@
   </data>
   <data name="{0} accounts" xml:space="preserve">
     <value>{0} accounts</value>
+  </data>
+  <data name="{0} puts in {1} a month" xml:space="preserve">
+    <value>{0} puts in {1} a month</value>
   </data>
   <data name="{0} · access withdrawn" xml:space="preserve">
     <value>{0} · access withdrawn</value>
@@ -4041,6 +4143,9 @@
   <data name="{0} → none" xml:space="preserve">
     <value>{0} → none</value>
   </data>
+  <data name="{0}&#x27;s contribution toward {1}&#x27;s share" xml:space="preserve">
+    <value>{0}'s contribution toward {1}'s share</value>
+  </data>
   <data name="{0}'s link no longer works. {1} is still a guest." xml:space="preserve">
     <value>{0}'s link no longer works. {1} is still a guest.</value>
   </data>
@@ -6251,5 +6356,11 @@
   </data>
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>You stop seeing the group and can no longer change it. Your balance needs to be settled first.</value>
+  </data>
+  <data name="A monthly contribution counts this category. Archive it instead, or take it out of the contribution." xml:space="preserve">
+    <value>A monthly contribution counts this category. Archive it instead, or take it out of the contribution.</value>
+  </data>
+  <data name="Somebody in this contribution has left the group, so it ended and can no longer be changed. Make a new one for the people still here." xml:space="preserve">
+    <value>Somebody in this contribution has left the group, so it ended and can no longer be changed. Make a new one for the people still here.</value>
   </data>
 </root>

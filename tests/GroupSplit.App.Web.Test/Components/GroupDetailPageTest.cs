@@ -210,7 +210,7 @@ public class GroupDetailPageTest : ComponentTest
     {
         var page = Open(Miami.Id, "settings");
         var links = page.FindAll(".gs-group-settings-choices a").Select(link => link.GetAttribute("href")).ToArray();
-        Assert.Equal(new[] { $"/groups/{Miami.Id}/details", $"/groups/{Miami.Id}/people", $"/groups/{Miami.Id}/categories", $"/groups/{Miami.Id}/rules", $"/groups/{Miami.Id}/repeating" }, links);
+        Assert.Equal(new[] { $"/groups/{Miami.Id}/details", $"/groups/{Miami.Id}/people", $"/groups/{Miami.Id}/categories", $"/groups/{Miami.Id}/rules", $"/groups/{Miami.Id}/repeating", $"/groups/{Miami.Id}/contributions" }, links);
     }
 
     [Theory]

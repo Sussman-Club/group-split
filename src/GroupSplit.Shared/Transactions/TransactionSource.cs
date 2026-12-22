@@ -38,5 +38,8 @@ public enum TransactionSource
     /// Created on its day by a repeating expense. Entered by whoever last set that repeating
     /// expense up or changed it.
     /// </summary>
-    Schedule
+    Schedule,
+
+    /// <summary>Written by a monthly contribution agreement, never by a person (#524).</summary>
+    Agreement
 }
