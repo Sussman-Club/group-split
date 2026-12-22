@@ -115,7 +115,7 @@ public class DecimalField<T> : MudNumericField<T>
                 return default;
             }
 
-            if (!DecimalText.TryParse(input, field.Places, commaIsDecimal: true, out var value, out var problem))
+            if (!DecimalText.TryParse(input, field.Places, out var value, out var problem))
             {
                 throw new ConversionException(problem);
             }

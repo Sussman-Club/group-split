@@ -1345,8 +1345,8 @@ public class TransactionService(
     /// </summary>
     /// <remarks>
     /// Null stays a way of saying "mine" because it is how every client has said it since
-    /// personal expenses had no group -- the CLI's <c>--personal</c>, the inbox's "Keep
-    /// personal" -- and the personal group's id is not one a client has to look up.
+    /// personal expenses had no group -- the inbox's "Keep personal" among them -- and the
+    /// personal group's id is not one a client has to look up.
     /// </remarks>
     private async Task<Group> GroupFor(Guid? groupId, CancellationToken ct)
     {

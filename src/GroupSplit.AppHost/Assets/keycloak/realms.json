@@ -18,6 +18,7 @@
   "editUsernameAllowed": false,
   "verifyEmail": "${SELF_REGISTRATION_ENABLED}",
   "passwordPolicy": "length(8) and notUsername and notEmail and passwordHistory(3)",
+  "webAuthnPolicyRpEntityName": "Group Split",
   "bruteForceProtected": true,
   "permanentLockout": false,
   "failureFactor": 10,
