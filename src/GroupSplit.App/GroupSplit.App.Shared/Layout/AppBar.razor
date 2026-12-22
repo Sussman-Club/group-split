@@ -30,7 +30,8 @@
         <NotificationBell />
     }
 
-    <ThemeModeMenu />
+    @* On a phone the bar has no room for it beside the bell: signed in, it is in the account menu. *@
+    <div class="gs-topbar-theme @(UserInfo is null ? null : "is-in-menu")"><ThemeModeMenu /></div>
 
     @if (UserInfo is { } user)
     {
@@ -52,6 +53,10 @@
                 <div style="padding: 10px 16px 6px; min-width: 200px">
                     <div style="font-weight: 700; font-size: .875rem">@user.FullName</div>
                     <div class="gs-muted" style="font-size: .75rem">@user.Email</div>
+                </div>
+                <div class="gs-account-theme">
+                    <span>@Loc["Theme"]</span>
+                    <ThemeModeMenu />
                 </div>
                 <MudDivider Class="my-1" />
                 <MudMenuItem Icon="@Icons.Material.Rounded.Settings" Label="@Loc["Settings"]" Href="/settings" />
