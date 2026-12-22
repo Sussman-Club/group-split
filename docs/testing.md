@@ -153,7 +153,7 @@ reach. It:
   to `SSL_CERT_DIR` so the .NET processes trust it too;
 - checks the certificate is in the NSS database, because Aspire reports partial trust as
   success on a non-interactive Linux run;
-- runs the suite with TRX and coverage, and uploads `integration-test-results`.
+- runs the suite with TRX, and uploads `integration-test-results`.
 
 ## The integration tests
 
