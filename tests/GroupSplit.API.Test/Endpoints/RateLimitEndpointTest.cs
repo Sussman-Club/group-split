@@ -21,7 +21,7 @@ namespace GroupSplit.API.Test.Endpoints;
 /// Each limit is tightened to one or two here so the test reaches it in a couple of calls; the
 /// production figures are larger and only change how many. What is pinned is which routes are
 /// counted, that they share an allowance per kind, that it is counted per signed-in person,
-/// and what the refusal looks like -- which is what the web app and the CLI read.
+/// and what the refusal looks like -- which is what the web app and the MCP server read.
 /// </remarks>
 public class RateLimitEndpointTest : IAsyncLifetime
 {

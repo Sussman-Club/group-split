@@ -111,7 +111,7 @@ public class GroupMemberDelete(ApiTestFixture fixture) : ApiUnitTest(fixture)
     /// up or moves their debt onto nobody.
     /// <para>
     /// The balance rides on the problem rather than only in the sentence, because the app
-    /// puts it in front of somebody as an amount to settle and the CLI prints it.
+    /// puts it in front of somebody as an amount to settle, and so does an assistant over MCP.
     /// </para>
     /// </remarks>
     [Fact]

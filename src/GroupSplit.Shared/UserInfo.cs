@@ -40,9 +40,7 @@ public record UserInfo(
 
     /// <summary>The name <see cref="IsGuest"/> had while guests were called pending invitees.</summary>
     /// <remarks>
-    /// Still written, so a client built before the rename -- the published CLI, an agent
-    /// following the old skill -- reads the same answer. To be removed one release after the
-    /// rename.
+    /// Still written, so a client built before the rename reads the same answer.
     /// </remarks>
     [Obsolete("Use IsGuest.")]
     public bool IsPendingInvitee
