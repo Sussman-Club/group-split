@@ -477,7 +477,7 @@ public class SplitRuleVersionTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     /// And the preview of that rename names the rule, and says the rule has moved on since.
     /// </summary>
     /// <remarks>
-    /// The two things the dialog and the CLI print above a division, and both were blank on
+    /// The two things the dialog shows above a division, and both were blank on
     /// every in-group edit: the preview carried the stored shares forward, the splitter read
     /// stated shares as provenance given up, and so nothing was left to name. The sentence
     /// "the rule has changed since this was recorded" could not appear at all, which is

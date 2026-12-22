@@ -580,6 +580,40 @@ The worker reads `MCP_RESOURCE` from the AppHost: the web app's `/mcp` route loc
 The same file lists the clients the worker deletes; see
 [Retired command-line client](#retired-command-line-client).
 
+### Second factors
+
+A password account can add a second factor in the account console (in the app, Settings, then "Manage
+account", then "Signing in"). Keycloak offers three, and once one is set up, every sign-in with
+the password asks for it:
+
+- a code from an authenticator app;
+- a passkey or security key, which the account console calls "Passkey";
+- recovery codes, each good for one sign-in, for when the other two are lost.
+
+Nobody is required to set one up. Keycloak's built-in browser flow asks for a second factor in
+a conditional subflow, and only of an account that has configured one. The realm switches on
+the code by default but leaves the other two off. The worker switches all three on, using the
+list under `secondFactors` in `realm-managed.json`. It changes only the requirement of those
+steps and leaves the rest of the built-in flow alone. `webAuthnPolicyRpEntityName` names the
+realm "Group Split" in the browser's passkey prompt instead of "keycloak".
+
+A Google sign-in does not reach that subflow, so Google accounts keep whatever Google itself
+asks for. An account that has both a password and a linked Google sign-in is asked for its
+second factor only when it signs in with the password.
+
+A realm created before Keycloak 26.3 has a subflow named "Browser - Conditional OTP" that holds
+only the code form. Keycloak refuses a step added to a built-in flow, so the worker logs a
+warning naming the missing steps and carries on, and those realms offer the code alone.
+
+**Losing the second factor.** With recovery codes set up, a person chooses "Try another way" on
+the code page, signs in with one, and replaces the lost credential under "Signing in". Without
+them, an operator removes the credential in the admin console (Users, the account, Credentials),
+reached as described in
+[Reaching the deployed admin console](deployment.md#reaching-the-deployed-admin-console).
+Confirm the request from the account's own email address first, because removing the
+credential leaves the password as the only check. The next sign-in asks for the password alone,
+and the person can set up a new factor.
+
 ### The admin realm
 
 When it is given `Realm__AdminConsoleUrl`, which only a deployment does, the worker sets the
@@ -590,7 +624,7 @@ When it is given `Realm__AdminConsoleUrl`, which only a deployment does, the wor
 
 The worker does not manage SMTP settings, the rest of each client and provider, unmanaged
 protocol mappers, other client scopes or registration policies, the clients assistants
-register, the built-in authentication flows, roles, or users.
+register, the built-in authentication flows apart from the second-factor steps above, roles, or users.
 Those stay with realm import and the seeder. The allowlists in
 [`KeycloakRealmDefinition`](../src/GroupSplit.Keycloak/KeycloakRealmDefinition.cs) draw that
 line.

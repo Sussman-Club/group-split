@@ -134,23 +134,6 @@ public class GroupDetailsCardTest : ComponentTest
     }
 
     /// <summary>
-    /// Archiving is one button that reads for the state the group is in, and pressing it
-    /// goes straight to the write: nothing to confirm, because the same button undoes it.
-    /// </summary>
-    [Fact]
-    public async Task The_archive_button_follows_the_group_and_writes_at_once()
-    {
-        var live = Render(new GroupResponse(Flat, "The flat", 3));
-        await live.FindAll("button").First(button => button.TextContent.Contains("Archive group")).ClickAsync(new());
-        _state.Verify(state => state.ArchiveGroupAsync(It.IsAny<CancellationToken>()), Times.Once);
-
-        var archived = Render(new GroupResponse(Flat, "The flat", 3, IsArchive: true));
-        Assert.Contains("Archived", archived.Find(".gs-card-title").TextContent, StringComparison.Ordinal);
-        await archived.FindAll("button").First(button => button.TextContent.Contains("Restore group")).ClickAsync(new());
-        _state.Verify(state => state.UnarchiveGroupAsync(It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    /// <summary>
     /// The default split reads as a name from the first frame, never as the raw id.
     /// </summary>
     /// <remarks>

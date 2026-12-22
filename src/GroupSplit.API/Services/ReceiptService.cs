@@ -581,7 +581,7 @@ public class ReceiptService(
     /// <remarks>
     /// Most of a bill divides the way the group always divides that kind of expense, and
     /// only a few lines are exceptions, so the common case should not cost a pick per line.
-    /// Filled here, where every bill is written -- the web app, the CLI, a saved
+    /// Filled here, where every bill is written -- the web app, an assistant, a saved
     /// transcription -- so they all get the same answer.
     /// <para>
     /// A rule is passed over when <see cref="ReceiptSplitCalculator.ValidateRule"/> would
