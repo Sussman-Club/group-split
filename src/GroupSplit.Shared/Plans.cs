@@ -1,12 +1,15 @@
+using System.Text.Json.Serialization;
+
 namespace GroupSplit.Shared;
 
-/// <summary>What an account may use. Stored by name.</summary>
+/// <summary>What an account may use. Stored and sent by name.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<PlanKind>))]
 public enum PlanKind
 {
     /// <summary>Groups, expenses, balances, settlements, invitations and the MCP connector.</summary>
     Free,
 
-    /// <summary>Free, plus bank sync and receipt reading: the two things that cost money per use.</summary>
+    /// <summary>Free, plus bank sync and receipt reading: the two things that cost the most to run.</summary>
     Connected
 }
 

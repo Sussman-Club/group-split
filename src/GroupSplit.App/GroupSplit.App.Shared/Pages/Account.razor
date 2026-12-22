@@ -14,6 +14,7 @@
 @inject ApiErrorPresenter Errors
 @inject AppLinks AppLinks
 @inject IJSRuntime JS
+@inject LocalClock Clock
 
 <PageTitle>@Loc["Settings - Group Split"]</PageTitle>
 
@@ -122,7 +123,7 @@ else
                     <p class="gs-muted">@(UserInfo.Plan!.Complimentary ? Loc["Bank sync and receipt reading are included, free of charge."] : Loc["Bank sync and receipt reading are included."])</p>
                     @if (UserInfo.Plan.EndsAt is { } endsAt)
                     {
-                        <p class="gs-muted">@Loc["Included until {0}.", endsAt.ToLocalTime().ToString("d MMMM yyyy")]</p>
+                        <p class="gs-muted">@Loc["Included until {0}.", Clock.Local(endsAt).ToString("d MMMM yyyy")]</p>
                     }
                 }
                 else

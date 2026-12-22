@@ -5,7 +5,7 @@ public sealed record StaffActivityResponse(Guid Id, string Resource, Guid Resour
     string ActorName, DateTimeOffset At, List<ActivityChange> Changes);
 public sealed record StaffPersonResponse(Guid Id, string Name, string? Email);
 public sealed record SupportUserResponse(Guid Id, string Name, string? Email, string Status, int Groups, int OpenTickets,
-    PlanInfo? Plan = null);
+    PlanInfo? Plan = null, string? PlanReason = null);
 public sealed record SavedStaffViewResponse(Guid Id, string Name, string Resource, string Url);
 public sealed record SaveStaffViewRequest(string Name, string Resource, string Url);
 public sealed record MerchantAliasResponse(Guid Id, string Name, bool IsCanonical);

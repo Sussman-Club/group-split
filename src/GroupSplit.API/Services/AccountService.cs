@@ -151,6 +151,7 @@ public sealed class AccountService(
         user.Onboarding.ChecklistDismissed = false;
         user.Onboarding.ExpenseDismissed = false;
         user.Onboarding.BankDismissed = false;
+        user.Plan = new AccountPlan();
         user.Email = null;
         user.Kind = UserKind.Deleted;
         context.RemoveRange(await context.Set<PushDevice>()

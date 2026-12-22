@@ -19,8 +19,8 @@ public sealed class PlanOptions
 }
 
 /// <summary>
-/// The Free and Connected plans (#454). Bank sync and receipt reading cost money each time
-/// they are used, so they need Connected; everything else is free.
+/// The Free and Connected plans (#454). Bank sync and receipt reading are what cost the most
+/// to run, so they need Connected; everything else is free.
 /// </summary>
 /// <remarks>
 /// The plan belongs to the account that links the bank or reads the receipt, never to a
@@ -58,7 +58,7 @@ public sealed class PlanService(AppDbContext db, ICurrentUser current, TimeProvi
 
         var user = await Account(userId, ct);
         var before = Describe(user.Plan, now);
-        user.Plan = new AccountPlan { Kind = PlanKind.Connected, EndsAt = request.Until, Reason = reason };
+        user.Plan = new AccountPlan { Kind = PlanKind.Connected, EndsAt = request.Until?.ToUniversalTime(), Reason = reason };
         var after = Describe(user.Plan, now);
         StaffActivityService.Record(db, staffId, "Users", userId, "Plan granted", now,
             new ActivityChange("Plan", Label(before), Label(after)), new ActivityChange("Reason", null, reason));

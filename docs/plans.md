@@ -1,6 +1,6 @@
 # Plans
 
-An account is on one of two plans. Free covers groups, expenses, balances, settling up, invitations and the MCP connector. Connected adds bank sync and receipt reading, the two features that cost money every time they run (Plaid per linked institution, the model per receipt). The plan belongs to the account doing the linking or the reading, never to a group, so nobody invited into a group needs a plan to take part.
+An account is on one of two plans. Free covers groups, expenses, balances, settling up, invitations and the MCP connector. Connected adds bank sync and receipt reading, the two features that cost the most to run (Plaid per linked institution, the model per receipt). Suggestions for filing an expense also call a model, and stay on both plans under their own daily limit. The plan belongs to the account doing the linking or the reading, never to a group, so nobody invited into a group needs a plan to take part.
 
 Payments are not built yet ([#588](https://github.com/Sussman-Club/group-split/issues/588)), so every Connected plan today is complimentary: staff gave it, and nobody pays for it. Limits on linked institutions and receipt readings come later, once the Plaid figures in #587 set them.
 
@@ -37,7 +37,7 @@ PUT /staff/users/{id}/plan
 DELETE /staff/users/{id}/plan
 ```
 
-`until` is optional; without it the plan lasts until it is revoked. `reason` is required, up to 200 characters. A grant replaces whatever plan the account had. Both actions are recorded in staff activity under `Users`, and `GET /staff/users/{id}` shows the account's current plan.
+`until` is optional; without it the plan lasts until it is revoked. It is an instant rather than a day: midnight UTC on 30 June is still the evening of the 29th in the Americas. `reason` is required, up to 200 characters. A grant replaces whatever plan the account had. Both actions are recorded in staff activity under `Users`, and `GET /staff/users/{id}` shows the account's current plan and the reason for it. Staff activity is deleted after seven days, and with it who gave the plan; the reason stays with the account until the plan changes or the account is deleted.
 
 ## Development and tests
 

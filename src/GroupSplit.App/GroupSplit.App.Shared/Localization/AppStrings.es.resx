@@ -6276,4 +6276,16 @@
   <data name="Linking a bank and reading receipts come with the Connected plan. You can still add expenses by hand." xml:space="preserve">
     <value>Conectar un banco y leer recibos vienen con el plan Connected. Puedes seguir añadiendo gastos a mano.</value>
   </data>
+  <data name="Plan granted" xml:space="preserve">
+    <value>Plan concedido</value>
+  </data>
+  <data name="Plan revoked" xml:space="preserve">
+    <value>Plan retirado</value>
+  </data>
+  <data name="Plan" xml:space="preserve">
+    <value>Plan</value>
+  </data>
+  <data name="Reason" xml:space="preserve">
+    <value>Motivo</value>
+  </data>
 </root>

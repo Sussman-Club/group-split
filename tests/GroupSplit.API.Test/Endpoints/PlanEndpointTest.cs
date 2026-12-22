@@ -73,10 +73,18 @@ public class PlanEndpointTest : IAsyncLifetime
         var me = await Me();
         using var staff = Staff();
         (await staff.GetAsync("/staff/access", Ct)).EnsureSuccessStatusCode();
-        var until = DateTimeOffset.UtcNow.AddDays(30);
+        // Written with an offset, as a person would: PostgreSQL takes only UTC.
+        var until = DateTimeOffset.UtcNow.AddDays(30).ToOffset(TimeSpan.FromHours(2));
 
         var granted = await staff.PutAsJsonAsync($"/staff/users/{me.Id}/plan", new GrantPlanRequest(until, "Family"), Json, Ct);
         granted.EnsureSuccessStatusCode();
+        Assert.Contains("\"kind\":\"Connected\"", await granted.Content.ReadAsStringAsync(Ct));
+        using (var stored = _host.Services.CreateScope())
+        {
+            var ends = await stored.ServiceProvider.GetRequiredService<AppDbContext>().Set<Data.Entities.User>()
+                .Where(u => u.Id == me.Id).Select(u => u.Plan.EndsAt).SingleAsync(Ct);
+            Assert.Equal(TimeSpan.Zero, ends!.Value.Offset);
+        }
 
         var plan = (await Me()).Plan!;
         Assert.Equal(PlanKind.Connected, plan.Kind);
@@ -87,6 +95,7 @@ public class PlanEndpointTest : IAsyncLifetime
         // Support sees the same plan on the account.
         var account = (await staff.GetFromJsonAsync<SupportUserResponse>($"/staff/users/{me.Id}", Json, Ct))!;
         Assert.Equal(PlanKind.Connected, account.Plan!.Kind);
+        Assert.Equal("Family", account.PlanReason);
 
         (await staff.DeleteAsync($"/staff/users/{me.Id}/plan", Ct)).EnsureSuccessStatusCode();
 
