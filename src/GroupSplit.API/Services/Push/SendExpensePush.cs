@@ -182,12 +182,15 @@ internal static class PushNotificationText
         {
             PushNotificationKind.RecurringPriceChanged when previousAmount is { } was => string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
-                "{0} went from {1:0.00} to {2:0.00}.", details.Name, was, details.Amount),
+                "{0} went from {1} to {2}.", details.Name, Number(was), Number(details.Amount)),
             PushNotificationKind.RecurringFoundInBank => string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
                 "{0} comes every {1}, so it is now filed from your bank on its own in {2}.", details.Name,
                 details.Frequency == RepeatFrequency.Yearly ? "year" : "month", groupName),
             _ => null
         };
+
+        string Number(decimal amount) => amount.ToString("F" + CurrencyPrecision.DecimalPlaces(details.Currency),
+            System.Globalization.CultureInfo.InvariantCulture);
     }
 }

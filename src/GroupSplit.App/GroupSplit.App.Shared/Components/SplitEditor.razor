@@ -88,6 +88,7 @@
         @if (Bill is { } bill)
         {
             <BillDivision Receipt="bill"
+                          Currency="@Currency"
                           IsDraft="@DraftBill"
                           TransactionId="TransactionId"
                           GroupId="GroupId"
@@ -109,6 +110,7 @@
             @foreach (var member in Members)
             {
                 <DecimalField T="decimal"
+                              Places="@CurrencyPrecision.DecimalPlaces(Currency)"
                               @key="member.Id"
                               Value="@ShareOf(member.Id)"
                               ValueChanged="@(share => SetShare(member.Id, share))"
@@ -116,7 +118,7 @@
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.AttachMoney"
+                              AdornmentText="@MoneyExtensions.CurrencySymbol(Currency)"
                               HideSpinButtons="true"
                               Immediate="true"/>
             }
@@ -127,6 +129,7 @@
             @foreach (var leaver in Leavers)
             {
                 <DecimalField T="decimal"
+                              Places="@CurrencyPrecision.DecimalPlaces(Currency)"
                               @key="leaver.UserId"
                               Value="@leaver.Amount"
                               Label="@ParticipantCopy.Left(leaver.UserName)"
@@ -135,7 +138,7 @@
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.AttachMoney"
+                              AdornmentText="@MoneyExtensions.CurrencySymbol(Currency)"
                               HideSpinButtons="true"/>
             }
         </MudStack>
@@ -147,7 +150,7 @@
                   Class="gs-split-remaining">
             @if (Assigned)
             {
-                <text>@Loc["Every cent of {0} is assigned.", Amount.ToMoney()].Value</text>
+                <text>@Loc["Every cent of {0} is assigned.", Amount.ToMoney(Currency)].Value</text>
             }
             else
             {
@@ -155,10 +158,10 @@
                 {
                     @* The space as code: Razor drops a literal one that only sits between
                        two tags, and the sentences ran together. *@
-                    <strong>@Loc["Not saved: the shares have to add up to {0}.", Amount.ToMoney()].Value</strong>@(" ")
+                    <strong>@Loc["Not saved: the shares have to add up to {0}.", Amount.ToMoney(Currency)].Value</strong>@(" ")
                 }
 
-                <text>@ShareRounding.Unbalanced(Amount, _shares)</text>
+                <text>@ShareRounding.Unbalanced(Amount, _shares, Currency)</text>
             }
         </MudAlert>
 
@@ -284,10 +287,10 @@
                         <span class="gs-change">
                             @if (Was(share.UserId) is { } was && was != share.Amount)
                             {
-                                <span class="gs-was gs-num">@was.ToMoney()</span>
+                                <span class="gs-was gs-num">@was.ToMoney(Currency)</span>
                             }
 
-                            <Money Value="share.Amount"/>
+                            <Money Value="share.Amount" Currency="@Currency"/>
                         </span>
                     </div>
                 }
@@ -304,6 +307,7 @@
 
     /// <summary>What the shares have to add up to.</summary>
     [Parameter] public decimal Amount { get; set; }
+    [Parameter] public string Currency { get; set; } = "USD";
 
     /// <summary>
     /// Who paid. Used only to decide who carries the odd cent in the starting point below,
@@ -582,7 +586,7 @@
     /// it -- see <see cref="ShareRounding"/>. Adding up what the fields held let three shares
     /// of 33.333, shown as 33.33, read "every cent assigned" over a set the API refuses.
     /// </summary>
-    private bool Assigned => ShareRounding.Unbalanced(Amount, _shares ?? []) is null;
+    private bool Assigned => ShareRounding.Unbalanced(Amount, _shares ?? [], Currency) is null;
 
     /// <summary>
     /// When the version that divided it is no longer what the rule says. Only ever set on
@@ -732,7 +736,7 @@
             ? payer
             : Members[0].Id;
 
-        return SplitCalculator.DivideEvenly(Amount, carriesTheRemainder, Members.Select(member => member.Id))
+        return SplitCalculator.DivideEvenly(Amount, carriesTheRemainder, Members.Select(member => member.Id), CurrencyPrecision.DecimalPlaces(Currency))
             .Select(split => new SplitInput { UserId = split.UserId, Amount = split.Amount })
             .ToList();
     }

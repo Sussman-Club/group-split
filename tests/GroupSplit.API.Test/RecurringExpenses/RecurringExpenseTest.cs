@@ -53,6 +53,20 @@ public class RecurringExpenseTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     }
 
     [Fact]
+    public async Task It_keeps_its_currency_when_the_groups_default_changes()
+    {
+        var (group, _) = await GroupWithFriend();
+        var rent = await Recurring.Create(Rent(group, new DateOnly(2026, 9, 10)), Ct);
+        Assert.Equal("USD", rent.Details.Currency);
+
+        (await DbContext.Set<Data.Entities.Group>().SingleAsync(row => row.Id == group, Ct)).Currency = "EUR";
+        await DbContext.SaveChangesAsync(Ct);
+        await RunOn(2026, 9, 10);
+
+        Assert.Equal("USD", Assert.Single(await Occurrences(group)).Currency);
+    }
+
+    [Fact]
     public async Task A_day_the_month_does_not_have_falls_on_its_last_day()
     {
         _clock.SetUtcNow(At(2027, 1, 1));

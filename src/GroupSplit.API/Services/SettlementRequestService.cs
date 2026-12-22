@@ -40,10 +40,18 @@ public class SettlementRequestService(
 
         var position = await settlements.GetPosition(groupId, Cutoff.Of(request.Through, request.UtcOffset), cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.GroupNotFound, "Group was not found.");
-        var debt = position.OwedToYou.SingleOrDefault(item => item.UserId == request.RecipientUserId)
-            ?? throw NothingToRequest();
+        var stated = string.IsNullOrWhiteSpace(request.Currency) ? null : request.Currency.Trim().ToUpperInvariant();
+        var debts = position.OwedToYou
+            .Where(item => item.UserId == request.RecipientUserId && (stated is null || item.Currency == stated))
+            .ToList();
+        if (debts.Count > 1)
+        {
+            throw new ValidationException(ErrorCodes.ValidationFailed, "Choose the currency of this payment.");
+        }
 
-        return await Create(request, group, debt.Amount, cancellationToken);
+        var debt = debts.SingleOrDefault() ?? throw NothingToRequest();
+
+        return await Create(request, group, debt.Amount, debt.Currency, cancellationToken);
     }
 
     public async Task<SettlementRequestResponse> Get(string token, CancellationToken cancellationToken = default)
@@ -107,7 +115,7 @@ public class SettlementRequestService(
 
             context.Add(group.SettlementBetween(recipient, requester, part.RequestedAmount, now,
                 recipient, entryChannel.SourceFor(TransactionSource.Manual), "Settlement request",
-                settlementRequest.Through));
+                settlementRequest.Through, settlementRequest.Currency));
         }
 
         settlementRequest.ResolvedAt = now;
@@ -116,7 +124,7 @@ public class SettlementRequestService(
     }
 
     private async Task<SettlementRequestResponse> Create(CreateSettlementRequest request,
-        Group group, decimal debt, CancellationToken cancellationToken)
+        Group group, decimal debt, string currency, CancellationToken cancellationToken)
     {
         if (request.RecipientUserId == currentUser.User.Id)
         {
@@ -129,9 +137,9 @@ public class SettlementRequestService(
                 "A settlement request must be for more than zero.");
         }
 
-        if (decimal.Round(request.Amount, 2) != request.Amount)
+        if (!CurrencyPrecision.IsValidAmount(request.Amount, currency))
         {
-            throw new ValidationException(ErrorCodes.ValidationFailed, "Use no more than two decimal places.");
+            throw new ValidationException(ErrorCodes.ValidationFailed, "Amount must use the currency's decimal precision.");
         }
 
         var recipient = await context.Set<User>().SingleOrDefaultAsync(user => user.Id == request.RecipientUserId,
@@ -150,7 +158,7 @@ public class SettlementRequestService(
             Requester = currentUser.User,
             Recipient = recipient,
             Token = NewToken(),
-            Currency = group.Currency,
+            Currency = currency,
             Amount = request.Amount,
             CreatedAt = clock.GetUtcNow(),
             Through = request.Through,
@@ -187,7 +195,7 @@ public class SettlementRequestService(
             var position = await settlements.GetPosition(part.GroupId, Cutoff.Of(request.Through, request.UtcOffset),
                 cancellationToken);
             var current = position?.Plan.FirstOrDefault(payment => payment.FromUserId == request.RecipientUserId &&
-                payment.ToUserId == request.RequesterUserId)?.Amount ?? 0m;
+                payment.ToUserId == request.RequesterUserId && payment.Currency == request.Currency)?.Amount ?? 0m;
             if (current == part.DebtAtCreation)
             {
                 continue;

@@ -3546,9 +3546,6 @@
   <data name="This group already has its rule for dividing an expense by its own bill, and a second would divide exactly the same way." xml:space="preserve">
     <value>This group already has its rule for dividing an expense by its own bill, and a second would divide exactly the same way.</value>
   </data>
-  <data name="This is in a different currency from the group, and we cannot convert it yet. You can keep it personal instead." xml:space="preserve">
-    <value>This is in a different currency from the group, and we cannot convert it yet. You can keep it personal instead.</value>
-  </data>
   <data name="This is money coming in, so it cannot be added as an expense. You can ignore it instead." xml:space="preserve">
     <value>This is money coming in, so it cannot be added as an expense. You can ignore it instead.</value>
   </data>
@@ -6251,5 +6248,11 @@
   </data>
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>You stop seeing the group and can no longer change it. Your balance needs to be settled first.</value>
+  </data>
+  <data name="These are in different currencies, and we cannot convert between them." xml:space="preserve">
+    <value>These are in different currencies, and we cannot convert between them.</value>
+  </data>
+  <data name="A share in {0} can have at most {1} decimal places." xml:space="preserve">
+    <value>A share in {0} can have at most {1} decimal places.</value>
   </data>
 </root>

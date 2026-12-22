@@ -190,6 +190,7 @@
                        API worked it out. There used to be an "Everyone's share" block under
                        this one, so stating a division drew every member twice. *@
                     <SplitEditor Members="@_members"
+                                 Currency="@Row.Currency"
                                  Amount="@Row.Amount"
                                  PayerId="@null"
                                  Value="@_splits"
@@ -604,6 +605,7 @@
             Name = string.IsNullOrWhiteSpace(_name) ? Row.Title : _name,
             Description = _description,
             Amount = Row.Amount,
+            Currency = Row.Currency,
             DateTime = Row.SpentOn.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
         }, asked);
 
@@ -743,7 +745,7 @@
         // Refused here, as the expense dialogs refuse it: closed over shares that do not add
         // up, the API refuses the filing and the name and note typed here go with the
         // dialog (#323).
-        if (ShareRounding.Unbalanced(Row.Amount, _splits) is not null)
+        if (ShareRounding.Unbalanced(Row.Amount, _splits, Row.Currency) is not null)
         {
             _saveRefused = true;
             return;

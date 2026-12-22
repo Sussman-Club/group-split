@@ -11,6 +11,7 @@ public class TransactionSeedDto
     /// </summary>
     public Guid? CategoryId { get; init; }
     public required decimal Amount { get; set; }
+    public string? Currency { get; init; }
 
     /// <summary>
     /// The moment it was recorded, for the history: about two years of it, moved forward by

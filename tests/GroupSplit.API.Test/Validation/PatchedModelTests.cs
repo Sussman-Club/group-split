@@ -64,11 +64,11 @@ public class PatchedModelTests
     /// an edit could set fractions of a cent that creating the same transaction refused.
     /// </summary>
     [Fact]
-    public void An_amount_with_more_than_two_decimal_places_is_rejected()
+    public void An_amount_with_more_than_three_decimal_places_is_rejected()
     {
         Assert.False(PatchedModel.IsValid(Valid() with
         {
-            Amount = 10.005m
+            Amount = 10.0005m
         }, out _));
     }
 
@@ -94,7 +94,7 @@ public class PatchedModelTests
     {
         Assert.False(PatchedModel.IsValid(Valid() with
         {
-            Amount = 10.005m
+            Amount = 10.0005m
         }, out var problem));
 
         var validationProblem = Assert.IsType<ProblemHttpResult>(problem);
@@ -108,7 +108,7 @@ public class PatchedModelTests
             Valid() with
             {
                 Name = null!,
-                Amount = 10.005m
+                Amount = 10.0005m
             }, out var problem));
 
         var validationProblem = Assert.IsType<ProblemHttpResult>(problem);
@@ -120,11 +120,12 @@ public class PatchedModelTests
 
     /// <summary>
     /// Shares are validated one by one on create; on update they sat in a list the check did
-    /// not look inside. 33.333 and 33.337 beside 33.33 sum to 100.000 and passed, then each
-    /// was stored to the cent and the expense divided into 99.99 or 100.01 (#594).
+    /// not look inside, so a share finer than any currency's smallest unit passed as long as
+    /// the shares summed (#594). Three places is the most a currency has; the currency's own
+    /// precision is checked when the expense is divided.
     /// </summary>
     [Fact]
-    public void A_share_with_more_than_two_decimal_places_is_rejected_by_name()
+    public void A_share_with_more_than_three_decimal_places_is_rejected_by_name()
     {
         Assert.False(PatchedModel.IsValid(Valid() with
         {
@@ -132,8 +133,8 @@ public class PatchedModelTests
             Splits =
             [
                 new SplitInput { UserId = Guid.NewGuid(), Amount = 33.33m },
-                new SplitInput { UserId = Guid.NewGuid(), Amount = 33.333m },
-                new SplitInput { UserId = Guid.NewGuid(), Amount = 33.337m }
+                new SplitInput { UserId = Guid.NewGuid(), Amount = 33.3333m },
+                new SplitInput { UserId = Guid.NewGuid(), Amount = 33.3367m }
             ]
         }, out var problem));
 

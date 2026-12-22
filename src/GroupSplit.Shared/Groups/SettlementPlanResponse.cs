@@ -37,7 +37,10 @@ public record SettlementPlanResponse(
     decimal YouOweTotal,
     IReadOnlyList<PersonSettlement> YouPay,
     IReadOnlyList<PersonSettlement> OwedToYou,
-    DateTimeOffset? LastSettled);
+    DateTimeOffset? LastSettled)
+{
+    public IReadOnlyList<CurrencyPosition> Currencies { get; init; } = [];
+}
 
 /// <summary>
 /// One person, and the one payment that squares the caller with them.
@@ -60,7 +63,10 @@ public record PersonSettlement(
     string UserName,
     decimal Amount,
     IReadOnlyList<GroupDebt> Groups,
-    bool IsGuest = false);
+    bool IsGuest = false)
+{
+    public string Currency { get; init; } = "USD";
+}
 
 /// <summary>One group's part of what two people owe each other.</summary>
 public record GroupDebt(Guid GroupId, string GroupName, decimal Amount);

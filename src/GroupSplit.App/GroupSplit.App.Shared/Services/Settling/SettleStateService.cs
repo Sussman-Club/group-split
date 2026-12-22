@@ -190,8 +190,8 @@ public sealed class SettleStateService : ISettleStateService, IDisposable
 
             _snackbar.Add(
                 request.Direction is SettlementDirection.YouPaidThem
-                    ? UiText.Format($"Recorded {recorded.Amount.ToMoney()} paid to {personName}{where}.")
-                    : UiText.Format($"Recorded {recorded.Amount.ToMoney()} from {personName}{where}."),
+                    ? UiText.Format($"Recorded {recorded.Amount.ToMoney(recorded.Currency)} paid to {personName}{where}.")
+                    : UiText.Format($"Recorded {recorded.Amount.ToMoney(recorded.Currency)} from {personName}{where}."),
                 Severity.Success);
 
             // Balances everywhere have moved, so this goes out to every state that holds

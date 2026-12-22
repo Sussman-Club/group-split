@@ -28,44 +28,45 @@ public static class ShareRounding
         percentages.Sum(percentage => decimal.Round(percentage, 2, MidpointRounding.AwayFromZero));
 
     /// <summary>
-    /// Whether an amount is whole cents, which is all a share can be: the API refuses a
-    /// third decimal place on one rather than rounding it (<c>SplitInput.Amount</c>).
+    /// What is left to assign, counted from the shares as they are shown -- to the currency's
+    /// smallest unit -- so the line under the fields agrees with the figures in them.
     /// </summary>
-    public static bool IsWholeCents(decimal amount) => decimal.Round(amount, 2) == amount;
-
-    /// <summary>
-    /// What is left to assign, counted from the shares as they are shown -- to the cent --
-    /// so the line under the fields agrees with the figures in them.
-    /// </summary>
-    public static decimal Remaining(decimal amount, IEnumerable<SplitInput> shares) =>
-        amount - shares.Sum(share => decimal.Round(share.Amount, 2, MidpointRounding.AwayFromZero));
+    private static decimal Remaining(decimal amount, IEnumerable<SplitInput> shares, string? currency) =>
+        amount - shares.Sum(share => decimal.Round(share.Amount, CurrencyPrecision.DecimalPlaces(currency), MidpointRounding.AwayFromZero));
 
     /// <summary>
     /// Why the API would refuse these shares for this amount, or null when it would take
     /// them -- and null for no shares at all, which is not a division but an instruction to
     /// leave it to a rule.
     /// </summary>
-    public static string? Unbalanced(decimal amount, IReadOnlyCollection<SplitInput>? shares)
+    public static string? Unbalanced(decimal amount, IReadOnlyCollection<SplitInput>? shares, string? currency)
     {
         if (shares is null)
         {
             return null;
         }
 
-        var remaining = Remaining(amount, shares);
+        var remaining = Remaining(amount, shares, currency);
 
         if (remaining > 0m)
         {
-            return UiText.Format($"{remaining.ToMoney()} still to assign.");
+            return UiText.Format($"{remaining.ToMoney(currency)} still to assign.");
         }
 
         if (remaining < 0m)
         {
-            return UiText.Format($"{(-remaining).ToMoney()} more than the expense comes to.");
+            return UiText.Format($"{(-remaining).ToMoney(currency)} more than the expense comes to.");
         }
 
-        return shares.All(share => IsWholeCents(share.Amount))
-            ? null
-            : UiText.Get("A share can only be whole cents.");
+        // The API refuses a share with more places than its currency has, rather than rounding it.
+        if (shares.All(share => CurrencyPrecision.IsValidAmount(share.Amount, currency)))
+        {
+            return null;
+        }
+
+        var places = CurrencyPrecision.DecimalPlaces(currency);
+        return places is 2
+            ? UiText.Get("A share can only be whole cents.")
+            : UiText.Format($"A share in {currency} can have at most {places} decimal places.");
     }
 }

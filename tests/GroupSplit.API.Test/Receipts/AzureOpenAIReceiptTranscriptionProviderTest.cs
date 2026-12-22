@@ -236,6 +236,24 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
         Assert.Null(receipt.Items[1].TaxRate);
     }
 
+    /// <summary>10.00 over three is a computed figure; 3.750 on the total is a printed one.</summary>
+    [Theory]
+    [InlineData(10.00, 3.3333333, 3.33)]
+    [InlineData(3.750, 1.2501, 1.250)]
+    [InlineData(3.755, 1.2516666, 1.252)]
+    public void Only_a_printed_amount_says_the_currency_has_three_places(double total, double each, double expected)
+    {
+        var receipt = AzureOpenAIReceiptTranscriptionProvider.ToReceipt(new()
+        {
+            Subtotal = (decimal)total,
+            Total = (decimal)total,
+            Items = [new() { Name = "Item", UnitPrice = (decimal)each, Quantity = 3m, TotalPrice = (decimal)total }]
+        });
+
+        Assert.Equal((decimal)expected, Assert.Single(receipt.Items).UnitPrice);
+        Assert.Equal((decimal)total, receipt.Total);
+    }
+
     [Fact]
     public async Task Null_lists_lines_and_names_are_read_rather_than_answering_a_500()
     {

@@ -690,7 +690,7 @@ internal sealed class RecurringCharges(
         template.Amount = charged;
         if (template.Splits is { } typed)
         {
-            template.Splits = Scale([.. typed.Select(share => (share.UserId, share.Amount))], was, charged);
+            template.Splits = Scale([.. typed.Select(share => (share.UserId, share.Amount))], was, charged, expense.Currency);
         }
 
         recurring.Template = JsonSerializer.Serialize(template, RecurringExpenseService.Json);
@@ -729,7 +729,7 @@ internal sealed class RecurringCharges(
 
         if (!byRule)
         {
-            await splitter.WriteSplitsAsync(expense, Scale(shares, previous, amount), ct);
+            await splitter.WriteSplitsAsync(expense, Scale(shares, previous, amount, expense.Currency), ct);
         }
         else if (expense.SplitRuleVersionId is { } version)
         {
@@ -744,13 +744,15 @@ internal sealed class RecurringCharges(
     }
 
     /// <summary>
-    /// Shares scaled from one total to another, each rounded to the cent, with whatever the
+    /// Shares scaled from one total to another, each rounded to what the currency has, with whatever the
     /// rounding leaves on the largest share so they still add up.
     /// </summary>
-    internal static List<SplitInput> Scale(IReadOnlyList<(Guid UserId, decimal Amount)> shares, decimal from, decimal to)
+    internal static List<SplitInput> Scale(IReadOnlyList<(Guid UserId, decimal Amount)> shares, decimal from, decimal to,
+        string currency)
     {
+        var places = CurrencyPrecision.DecimalPlaces(currency);
         var scaled = shares
-            .Select(share => Math.Round(share.Amount * to / from, 2, MidpointRounding.AwayFromZero))
+            .Select(share => Math.Round(share.Amount * to / from, places, MidpointRounding.AwayFromZero))
             .ToList();
 
         if (scaled.Count > 0)

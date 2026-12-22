@@ -406,7 +406,8 @@ public class TransactionSplitPatchTest(SharedApiEndpointHost shared) : IClassFix
     /// <summary>
     /// 0.005 and 99.995 sum to 100 exactly, so the sum check passed them, and each share was
     /// then stored to the cent: 0.01 and 100.00, a division of 100.01 that left the group a
-    /// cent out for good (#594). Create refused them; the patch now does too.
+    /// cent out for good (#594). Create refused them; the patch now does too. A dollar has
+    /// two decimal places, so both refuse it as the currency's precision.
     /// </summary>
     [Fact]
     public async Task Shares_with_fractions_of_a_cent_are_refused()
@@ -420,9 +421,7 @@ public class TransactionSplitPatchTest(SharedApiEndpointHost shared) : IClassFix
                 new { userId = other, amount = 99.995m }
             })), Ct);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var patched = await response.Content
-            .ReadFromJsonAsync<Microsoft.AspNetCore.Http.HttpValidationProblemDetails>(Json, Ct);
+        var patched = await Refused(response, HttpStatusCode.BadRequest);
 
         // The same refusal create gives for the same shares, field names included.
         var details = await Details(transactionId);
@@ -439,12 +438,9 @@ public class TransactionSplitPatchTest(SharedApiEndpointHost shared) : IClassFix
                 new SplitInput { UserId = other, Amount = 99.995m }
             ]
         }, Json, Ct);
-        Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
-        var refusedOnCreate = await created.Content
-            .ReadFromJsonAsync<Microsoft.AspNetCore.Http.HttpValidationProblemDetails>(Json, Ct);
+        var refusedOnCreate = await Refused(created, HttpStatusCode.BadRequest);
 
-        Assert.Equal(2, patched!.Errors.Count);
-        Assert.Equal(refusedOnCreate!.Errors.Keys.Order(), patched.Errors.Keys.Order());
+        Assert.Equal(refusedOnCreate.Code, patched.Code);
 
         Assert.Equal(50m, ShareOf(details, me));
         Assert.Equal(50m, ShareOf(details, other));

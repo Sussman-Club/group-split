@@ -27,7 +27,7 @@ else if (_row is { } row)
 {
     <header class="gs-receipt-review-heading">
         <h1>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["Review receipt"].Value)</h1>
-        <p>@(row.ExpenseId is not null ? Loc["Added"].Value : row.IsIgnored ? Loc["Ignored"].Value : Loc["Needs review"].Value) · @row.Receipt.Total.ToString("0.00") @row.Currency</p>
+        <p>@(row.ExpenseId is not null ? Loc["Added"].Value : row.IsIgnored ? Loc["Ignored"].Value : Loc["Needs review"].Value) · @row.Receipt.Total.ToMoney(row.Currency)</p>
     </header>
     @if (row.ExpenseId is null && row.PossibleDuplicates.Count > 0)
     {
@@ -43,7 +43,7 @@ else if (_row is { } row)
         <div class="gs-receipt-review-layout">
             <section class="gs-card gs-card-pad gs-receipt-review-section">
                 <h2>@Loc["Receipt details"]</h2>
-                @if (_bill is { Items.Count: > 0 } addedBill) { <BillSheet Receipt="addedBill" Title="@row.Receipt.MerchantName" /> }
+                @if (_bill is { Items.Count: > 0 } addedBill) { <BillSheet Receipt="addedBill" Currency="@row.Currency" Title="@row.Receipt.MerchantName" /> }
                 else { <p>@Loc["No itemized details"]</p> }
             </section>
             <div class="gs-stack gs-receipt-review-sidebar">
@@ -79,12 +79,14 @@ else if (_row is { } row)
                 </MudAlert>
             }
             <MerchantPicker Label="@Loc["Merchant"].Value" Value="row.MerchantId" ValueChanged="SetMerchant" />
-            <div class="gs-receipt-currency-row"><MudTextField @bind-Value="_currency" Label="@Loc["Currency"]" MaxLength="3" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <div class="gs-receipt-currency-row"><MudSelect T="string" @bind-Value="_currency" Label="@Loc["Currency"]" Variant="Variant.Outlined" Margin="Margin.Dense">
+            @foreach (var currency in CurrencyPrecision.Codes) { <MudSelectItem Value="@currency">@currency</MudSelectItem> }
+            </MudSelect>
             <MudButton OnClick="SaveCurrency" Disabled="_busy" Variant="Variant.Outlined">@Loc["Save currency"]</MudButton></div>
             <MudButton OnClick="Edit" Disabled="_busy" Variant="Variant.Filled" Color="Color.Primary">@Loc["Edit receipt details and items"]</MudButton>
             @if (_bill is { Items.Count: > 0 } bill)
             {
-                <BillSheet Receipt="bill" Title="@row.Receipt.MerchantName" />
+                <BillSheet Receipt="bill" Currency="@_currency" Title="@row.Receipt.MerchantName" />
             }
             else
             {
@@ -107,7 +109,7 @@ else if (_row is { } row)
             @foreach (var match in _matches)
             {
                 <div class="gs-receipt-suggestion">
-                    <strong>@match.Name</strong><span>@match.Amount.ToString("N2") @match.Currency · @Clock.Day(match.DateTime).ToString("d MMM yyyy")</span>
+                    <strong>@match.Name</strong><span>@match.Amount.ToMoney(match.Currency) · @Clock.Day(match.DateTime).ToString("d MMM yyyy")</span>
                     @if (match.HasReceipt)
                     {
                         <span>@Loc["Possible duplicate receipt"]</span><MudButton OnClick="@(() => ReviewExpenseDuplicate(match))" Disabled="_busy">@Loc["Review"]</MudButton>
