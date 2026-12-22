@@ -1,0 +1,451 @@
+[
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF01",
+    "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "MerchantName": "Pharmacy 88",
+    "DaysAgo": 3,
+    "Items": [
+      {
+        "Name": "Painkillers",
+        "Price": 9.35
+      }
+    ],
+    "Photo": "IMG_4799.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF06",
+    "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "MerchantName": "Pharmacy 88",
+    "DaysAgo": 3,
+    "Items": [
+      {
+        "Name": "Painkillers",
+        "Price": 9.35
+      }
+    ],
+    "Photo": "IMG_4827.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF02",
+    "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "MerchantName": "Lidl",
+    "DaysAgo": 1,
+    "Items": [
+      {
+        "Name": "Bread",
+        "Price": 1.89
+      },
+      {
+        "Name": "Chicken breast",
+        "Price": 7.49
+      },
+      {
+        "Name": "Olive oil",
+        "Price": 8.99
+      },
+      {
+        "Name": "Tomatoes",
+        "Price": 2.37
+      },
+      {
+        "Name": "Coffee beans",
+        "Price": 13.98,
+        "Quantity": 2
+      },
+      {
+        "Name": "Cheese",
+        "Price": 4.59
+      },
+      {
+        "Name": "Washing-up liquid",
+        "Price": 2.15
+      },
+      {
+        "Name": "Yoghurt x4",
+        "Price": 7.29
+      }
+    ],
+    "Photo": "IMG_4847.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF03",
+    "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "MerchantName": "IKEA",
+    "DaysAgo": 2,
+    "Tax": 2.09,
+    "Items": [
+      {
+        "Name": "Kitchen storage",
+        "Price": 29.9
+      }
+    ],
+    "Photo": "IMG_4880.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF04",
+    "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "MerchantName": "Cafe Central",
+    "DaysAgo": 4,
+    "Tax": 1.15,
+    "Tip": 3.28,
+    "Items": [
+      {
+        "Name": "Lunch menu",
+        "Price": 12.5
+      },
+      {
+        "Name": "Lemonade",
+        "Price": 3.9
+      }
+    ],
+    "Photo": "IMG_4881.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF05",
+    "OwnerUserId": "B2C1F8E1-8B2A-4E77-9A29-8F0E570A4F64",
+    "MerchantName": "Bookshop",
+    "DaysAgo": 6,
+    "Tax": 0.88,
+    "IsIgnored": true,
+    "Items": [
+      {
+        "Name": "Book",
+        "Price": 12.5
+      }
+    ],
+    "Photo": "IMG_4897.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF07",
+    "OwnerUserId": "94F67FC0-F549-46ED-AD81-D6DF79225396",
+    "MerchantName": "Lidl",
+    "DaysAgo": 1,
+    "Items": [
+      {
+        "Name": "Milk 1L",
+        "Price": 4.36,
+        "Quantity": 4
+      },
+      {
+        "Name": "Eggs x12",
+        "Price": 3.49
+      },
+      {
+        "Name": "Chicken breast",
+        "Price": 14.98,
+        "Quantity": 2
+      },
+      {
+        "Name": "Rice 1kg",
+        "Price": 1.79
+      },
+      {
+        "Name": "Pasta",
+        "Price": 2.97,
+        "Quantity": 3
+      },
+      {
+        "Name": "Apples",
+        "Price": 3.29
+      },
+      {
+        "Name": "Olive oil",
+        "Price": 8.99
+      },
+      {
+        "Name": "Toilet paper x9",
+        "Price": 5.49
+      },
+      {
+        "Name": "Cereal",
+        "Price": 6.98,
+        "Quantity": 2
+      },
+      {
+        "Name": "Orange juice",
+        "Price": 4.58,
+        "Quantity": 2
+      },
+      {
+        "Name": "Cheese",
+        "Price": 9.18,
+        "Quantity": 2
+      },
+      {
+        "Name": "Tuna x3",
+        "Price": 4.29
+      },
+      {
+        "Name": "Butter",
+        "Price": 2.79
+      },
+      {
+        "Name": "Bananas",
+        "Price": 1.52
+      },
+      {
+        "Name": "Onions",
+        "Price": 1.29
+      },
+      {
+        "Name": "Tomatoes",
+        "Price": 2.37
+      },
+      {
+        "Name": "Bread",
+        "Price": 3.78,
+        "Quantity": 2
+      }
+    ],
+    "Photo": "IMG_4915.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF08",
+    "OwnerUserId": "94F67FC0-F549-46ED-AD81-D6DF79225396",
+    "MerchantName": "Blue Bottle Coffee",
+    "DaysAgo": 2,
+    "Tax": 0.34,
+    "Items": [
+      {
+        "Name": "Flat white",
+        "Price": 3.46
+      },
+      {
+        "Name": "Croissant",
+        "Price": 1.4
+      }
+    ],
+    "Photo": "IMG_4943.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF09",
+    "OwnerUserId": "94F67FC0-F549-46ED-AD81-D6DF79225396",
+    "MerchantName": "Trattoria da Enzo",
+    "DaysAgo": 9,
+    "Tax": 2.8,
+    "Items": [
+      {
+        "Name": "Margherita",
+        "Price": 12.5
+      },
+      {
+        "Name": "Lasagne",
+        "Price": 15.0
+      },
+      {
+        "Name": "House wine",
+        "Price": 12.5
+      }
+    ],
+    "Photo": "IMG_4951.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF0A",
+    "OwnerUserId": "94F67FC0-F549-46ED-AD81-D6DF79225396",
+    "MerchantName": "Costco",
+    "DaysAgo": 12,
+    "Items": [
+      {
+        "Name": "Coffee beans",
+        "Price": 31.98,
+        "Quantity": 2
+      },
+      {
+        "Name": "Toilet paper x9",
+        "Price": 23.98,
+        "Quantity": 2
+      },
+      {
+        "Name": "Olive oil",
+        "Price": 11.89
+      }
+    ]
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF0B",
+    "OwnerUserId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
+    "MerchantName": "Costco",
+    "DaysAgo": 4,
+    "Items": [
+      {
+        "Name": "Rice 1kg",
+        "Price": 7.58,
+        "Quantity": 2
+      },
+      {
+        "Name": "Chicken breast",
+        "Price": 26.97,
+        "Quantity": 3
+      },
+      {
+        "Name": "Coffee beans",
+        "Price": 15.99
+      },
+      {
+        "Name": "Toilet paper x9",
+        "Price": 23.98,
+        "Quantity": 2
+      },
+      {
+        "Name": "Olive oil",
+        "Price": 23.78,
+        "Quantity": 2
+      },
+      {
+        "Name": "Cheese",
+        "Price": 14.1,
+        "Quantity": 2
+      }
+    ],
+    "Photo": "IMG_4982.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF0C",
+    "OwnerUserId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
+    "MerchantName": "DoorDash",
+    "DaysAgo": 7,
+    "Tax": 1.2,
+    "Tip": 2.56,
+    "Items": [
+      {
+        "Name": "Poke bowl",
+        "Price": 11.39
+      },
+      {
+        "Name": "Gyoza x6",
+        "Price": 5.7
+      },
+      {
+        "Name": "Delivery",
+        "Price": 2.9
+      }
+    ],
+    "Photo": "IMG_5011.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF0D",
+    "OwnerUserId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
+    "MerchantName": "Central Pharmacy",
+    "DaysAgo": 2,
+    "Tax": 0.78,
+    "Items": [
+      {
+        "Name": "Sun cream",
+        "Price": 11.2
+      },
+      {
+        "Name": "Plasters",
+        "Price": 3.4
+      }
+    ],
+    "Photo": "IMG_5013.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF0E",
+    "OwnerUserId": "0D1AC8AE-709C-4C4C-8F0F-0C7E951B3A52",
+    "MerchantName": "Car park",
+    "DaysAgo": 10,
+    "IsIgnored": true,
+    "Items": [
+      {
+        "Name": "Parking 2h",
+        "Price": 3.5
+      }
+    ]
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF0F",
+    "OwnerUserId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
+    "MerchantName": "Uber",
+    "DaysAgo": 2,
+    "Items": [
+      {
+        "Name": "Trip: Airport to Home",
+        "Price": 16.1
+      },
+      {
+        "Name": "Booking fee",
+        "Price": 2.5
+      }
+    ],
+    "Photo": "IMG_5035.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF10",
+    "OwnerUserId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
+    "MerchantName": "Aldi",
+    "DaysAgo": 5,
+    "Items": [
+      {
+        "Name": "Bananas",
+        "Price": 1.79
+      },
+      {
+        "Name": "Chicken breast",
+        "Price": 13.98,
+        "Quantity": 2
+      },
+      {
+        "Name": "Pasta",
+        "Price": 3.56,
+        "Quantity": 4
+      },
+      {
+        "Name": "Yoghurt x4",
+        "Price": 2.89
+      },
+      {
+        "Name": "Eggs x12",
+        "Price": 3.29
+      },
+      {
+        "Name": "Cheese",
+        "Price": 3.99
+      },
+      {
+        "Name": "Orange juice",
+        "Price": 3.98,
+        "Quantity": 2
+      },
+      {
+        "Name": "Bread",
+        "Price": 1.49
+      },
+      {
+        "Name": "Tomatoes",
+        "Price": 1.83
+      }
+    ],
+    "Photo": "IMG_5036.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF11",
+    "OwnerUserId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
+    "MerchantName": "Pitch Hire Bayfront",
+    "DaysAgo": 8,
+    "Items": [
+      {
+        "Name": "5-a-side pitch 1h",
+        "Price": 64.0
+      }
+    ],
+    "Photo": "IMG_5053.jpg"
+  },
+  {
+    "Id": "E6A8651B-1C59-4EF0-B57F-0AA1E0ECAF12",
+    "OwnerUserId": "4A9B8D57-14D5-454F-9D06-5B32F5E4A88C",
+    "MerchantName": "Amazon",
+    "DaysAgo": 3,
+    "Tax": 2.7,
+    "Items": [
+      {
+        "Name": "Football",
+        "Price": 23.27
+      },
+      {
+        "Name": "Shin pads",
+        "Price": 15.33
+      }
+    ]
+  }
+]

@@ -69,6 +69,10 @@ public static class Extensions
             builder.AddSeeder<TransactionSeeder>();
             builder.AddSeeder<ReceiptInboxSeeder>();
 
+            // The photos behind some of those expenses and receipts, uploaded to the same
+            // bucket the API reads them from. Skipped when no storage is configured.
+            builder.AddSeeder<ReceiptPhotoSeeder>();
+
             // Repayments, after the expenses. Without them every seeded balance only ever
             // grows: the Settle page has no history and a ledger filtered to settlements
             // is empty.
@@ -103,6 +107,7 @@ public static class Extensions
             services.AddJsonSeedSource<SettlementSeedDto>(opt => opt.Paths.Settlements);
             services.AddJsonSeedSource<BankConnectionSeedDto>(opt => opt.Paths.BankConnections);
             services.AddJsonSeedSource<GuestSeedDto>(opt => opt.Paths.Guests);
+            services.AddJsonSeedSource<InboxReceiptSeedDto>(opt => opt.Paths.Receipts);
             return services;
         }
 

@@ -150,6 +150,7 @@ public partial class MerchantService
                 row.MerchantId = request.TargetId;
             }
         }
+        await KeepOldName(request.TargetId, source!.Name, source.NormalizedName, ct);
         dbContext.Add(new MerchantRedirect { Id = sourceId, MerchantId = request.TargetId });
         target!.Version = Guid.NewGuid();
         dbContext.Remove(source!);
@@ -162,6 +163,23 @@ public partial class MerchantService
         {
             await transaction.CommitAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// Keeps a name a merchant is giving up as an alias of <paramref name="merchantId"/>, so
+    /// the next bank sync that sends it finds this merchant instead of creating the old one
+    /// again. Merchants created before aliases existed have no alias for their own name, so
+    /// merging or renaming them would otherwise drop it.
+    /// </summary>
+    private async Task KeepOldName(Guid merchantId, string name, string normalizedName, CancellationToken ct)
+    {
+        if (dbContext.Set<MerchantAlias>().Local.Any(a => a.NormalizedName == normalizedName)
+            || await dbContext.Set<MerchantAlias>().AnyAsync(a => a.NormalizedName == normalizedName, ct))
+        {
+            return;
+        }
+
+        dbContext.Add(new MerchantAlias { MerchantId = merchantId, Name = name, NormalizedName = normalizedName, CreatedAt = clock.GetUtcNow() });
     }
 
     private async Task SaveMaintenance(CancellationToken ct)

@@ -109,10 +109,10 @@ public class LocalClockTest
         // As it is actually written on screen -- "last checked", and the date under a
         // duplicate suggestion -- and not merely as an offset. Named as well as compared,
         // so agreeing on the wrong day is not a way to pass this.
-        var day = $"{new DateTime(2026, 8, 31):d}";
+        var day = $"{new DateTime(2026, 8, 31):d MMM yyyy}";
 
-        Assert.Equal(day, $"{wasm.Local(Instant):d}");
-        Assert.Equal(day, $"{server.Local(Instant):d}");
+        Assert.Equal(day, $"{wasm.Local(Instant):d MMM yyyy}");
+        Assert.Equal(day, $"{server.Local(Instant):d MMM yyyy}");
     }
 
     /// <summary>

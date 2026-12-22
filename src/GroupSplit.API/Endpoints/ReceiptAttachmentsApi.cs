@@ -61,7 +61,8 @@ public static class ReceiptAttachmentsApi
                 .ProducesProblem(StatusCodes.Status404NotFound)
                 .ProducesProblem(StatusCodes.Status409Conflict)
                 .DisableAntiforgery()
-                .WithMetadata(new RequestSizeLimitAttribute(MaximumRequestLength));
+                .WithMetadata(new RequestSizeLimitAttribute(MaximumRequestLength))
+                .RateLimitedAs(ApiRateLimitPolicies.ReceiptUploads);
         }
 
         private RouteHandlerBuilder MapDownload()

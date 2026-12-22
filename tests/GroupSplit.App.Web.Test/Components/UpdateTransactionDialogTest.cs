@@ -420,7 +420,7 @@ public class UpdateTransactionDialogTest : ComponentTest
     {
         var transactionId = Guid.NewGuid();
         var flat = new GroupResponse(Guid.NewGuid(), "Flat", 2);
-        var trip = new GroupResponse(Guid.NewGuid(), "Lisbon", 2);
+        var trip = new GroupResponse(Guid.NewGuid(), "Miami", 2);
         var flatmate = new UserInfo(Guid.NewGuid(), "Flat", "Mate", null);
         var traveller = new UserInfo(MeId, "Ana", "Benitez", "ana@example.com");
         var flatMembers = new TaskCompletionSource<ICollection<UserInfo>>(
@@ -589,7 +589,7 @@ public class UpdateTransactionDialogTest : ComponentTest
     }
 
     /// <summary>
-    /// The place an expense names is editable everywhere else -- the API takes it, the CLI
+    /// The place an expense names is editable everywhere else -- the API takes it, MCP
     /// sets and clears it -- and was unreachable from the app, because the read that fed
     /// this dialog carried the merchant's name and not its id.
     /// </summary>
@@ -1289,7 +1289,7 @@ public class UpdateTransactionDialogTest : ComponentTest
             .ReturnsAsync(new TransactionDetailsResponse
             {
                 Id = transactionId,
-                Name = "Dinner in Lisbon",
+                Name = "Dinner in Miami",
                 Amount = 20m,
                 Currency = "EUR",
                 DateTime = DateTimeOffset.UtcNow,
@@ -1301,7 +1301,7 @@ public class UpdateTransactionDialogTest : ComponentTest
         return await OpenAsync(new TransactionResponse
         {
             Id = transactionId,
-            Name = "Dinner in Lisbon",
+            Name = "Dinner in Miami",
             Amount = 20m,
             Currency = "EUR",
             DateTime = DateTimeOffset.UtcNow,

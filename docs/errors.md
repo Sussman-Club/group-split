@@ -132,7 +132,7 @@ routing, authentication, model binding, an unhandled exception.
 | `GROUP_JOIN_LINK_REVOKED` | The join link was withdrawn by the group before it expired. Kept apart from expiry because they are different things to have happened to the person holding the link. Removing a member puts out the group's live link, so a link they joined by answers this afterwards. | |
 | `GROUP_REJOIN_NEEDS_NEW_INVITATION` | Somebody who left the group, or was removed from it, used a join link or an invitation issued at or before their departure. Answered by the landing page's read as well as by joining or claiming, so the page can say it before the button. A link or invitation issued after they left works. | `leftAt`, `leftReason` (`Left`, `Removed` or `AccountDeleted`), `issuedAt`. |
 | `BANK_SYNC_UNAVAILABLE` | This deployment has no bank provider configured, so there is nothing to link through. `GET /bank-connections` says the same thing without failing, through `enabled`. | |
-| `RECEIPT_TRANSCRIPTION_UNAVAILABLE` | This deployment has no receipt transcription provider configured. Uploading and viewing receipt files still works. | |
+| `RECEIPT_TRANSCRIPTION_UNAVAILABLE` | This deployment has no receipt transcription provider configured, or today's service-wide transcription cap is used up. Uploading and viewing receipt files still works. | |
 | `BANK_TRANSACTION_ALREADY_FILED` | The imported row is already an expense. Filing it again would be a second expense for one payment. Deleting the expense undoes the filing: the row goes back to the inbox as waiting, with the receipt files attached to it there, and can be filed, linked or ignored again. A row the bank has withdrawn since it was filed goes with the expense instead. Also answered by uploading a receipt file to a row that is no longer waiting. | |
 | `BANK_CONNECTION_NEEDS_ATTENTION` | The bank needs the person before it will share anything -- a new sign-in, a locked account, a password it wants reset, an agreement waiting on its own site, no account shared -- so a sync would only be told so. Link in update mode is the way out, after whatever the bank asks for. | |
 | `RECEIPT_ALREADY_FILED` | The private receipt has already been filed; it cannot be edited, deleted, or filed elsewhere. | |
@@ -164,7 +164,7 @@ no `errors` member; the code is the whole message.
 | `SPLIT_ON_A_PERSONAL_EXPENSE` | Shares were stated on an expense in the payer's personal group. There is nobody to divide it with. |
 | `GROUP_INVITATION_NO_NAME` | An invitation was asked for with nothing to make it out to. A name is the whole of what a group knows about somebody who has not joined (it is what every listing shows them as), so there is no sensible row to write without one. |
 | `RECEIPT_INVALID` | The bill could not describe a receipt at all: no lines, a line with a negative price or no name, a line id that is repeated or belongs to another bill, or a line naming a rule that is itemised, unknown, or another group's. Distinct from `RECEIPT_DOES_NOT_ADD_UP`, which is a well-formed bill whose figures disagree. Carries `receiptItemId` where one line is at fault. |
-| `RECEIPT_ATTACHMENT_INVALID` | The upload is empty, larger than 10 MB, or does not use one of the supported JPG, PNG, WebP, or PDF file types. |
+| `RECEIPT_ATTACHMENT_INVALID` | The upload is empty, larger than 10 MB, does not use one of the supported JPG, PNG, WebP, or PDF file types, or its first bytes are not those of the type its name and declared type say. |
 
 ### Unprocessable (422)
 
@@ -188,7 +188,7 @@ succeeds once the wait is over. The `Retry-After` header carries the same number
 
 | Code | When | Extra members |
 | --- | --- | --- |
-| `RATE_LIMITED` | Too many requests of one kind in the window. The kinds, and their defaults per hour: **transcription** (30): `POST /receipts/transcribe`, both attachment `/transcribe` routes and `POST /receipts/inbox/import`; **bank** (30): `POST /bank-connections/link-token`, `POST /bank-connections`, and a connection's `/refresh` and `/sync`; **invitations** (60): adding guests, issuing a guest's link, `POST /groups/{id}/invitations`, `POST /groups/{id}/join-links`, and claiming, declining or accepting one. Each is configurable under `RateLimits:<Kind>:PermitLimit` and `RateLimits:<Kind>:Window`. | `retryAfter`: whole seconds to wait. |
+| `RATE_LIMITED` | Too many requests of one kind in the window. The kinds, and their defaults per hour: **transcription** (500): `POST /receipts/transcribe`, both attachment `/transcribe` routes and `POST /receipts/inbox/import`; **suggestions** (1000): `POST /receipts/inbox/suggestions`, `POST /receipts/suggest-filing` and `POST /transactions/suggest-filing`; **receiptUploads** (500): `POST /transactions/{id}/receipt-attachments` and `POST /receipts/inbox/{id}/files`; **supportReports** (20): `POST /support-reports`; **bank** (30): `POST /bank-connections/link-token`, `POST /bank-connections`, and a connection's `/refresh` and `/sync`; **invitations** (60): adding guests, issuing a guest's link, `POST /groups/{id}/invitations`, `POST /groups/{id}/join-links`, and claiming, declining or accepting one. Each is configurable under `RateLimits:<Kind>:PermitLimit` and `RateLimits:<Kind>:Window`. | `retryAfter`: whole seconds to wait. |
 
 ### Bad gateway (502)
 

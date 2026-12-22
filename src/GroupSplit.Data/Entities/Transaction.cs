@@ -50,6 +50,17 @@ public abstract class Transaction : Entity
     public required Guid EnteredById { get; set; }
 
     /// <summary>
+    /// When it was recorded, which is not <see cref="DateTime"/>: an expense can be entered
+    /// days after it happened. Set once; an edit does not move it.
+    /// </summary>
+    /// <remarks>
+    /// With <see cref="EnteredById"/> it says who was still using the app when, which is what
+    /// the sign-up funnel's retention reads (#590). Rows from before it existed carry their
+    /// own date, capped at the day the column was added.
+    /// </remarks>
+    public DateTimeOffset EnteredAt { get; init; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
     /// How it came to be recorded: typed in, filed from a bank row or a receipt, or through
     /// MCP. See <see cref="TransactionSource"/>.
     /// </summary>
@@ -108,8 +119,7 @@ public abstract class Transaction : Entity
     /// <remarks>
     /// Set by filing and by nothing else: a sync that later modifies the bank row does
     /// not follow this link, and an edit to this transaction does not follow it back.
-    /// Unlinking a bank sets it to null and leaves everything else as it was. Deferred
-    /// from Phase 1, where it would have been a column with no writer.
+    /// Unlinking a bank sets it to null and leaves everything else as it was.
     /// </remarks>
     public virtual BankTransaction? BankTransaction { get; set; }
 

@@ -15,7 +15,7 @@ namespace GroupSplit.AppHost.Test.Web;
 /// The gap these fill: nothing else here signs in, so every part of the token path was
 /// covered only by unit tests that stub the authority. Between them these three assert the
 /// chain end to end -- the sign-in seeds the token store, the API accepts what the store
-/// hands out, an expired access token is replaced without the person doing anything, and
+/// hands out, an access token at its expiry is refreshed without the person doing anything, and
 /// signing out ends the session at Keycloak rather than leaving one it will silently hand
 /// straight back.
 /// <para>
@@ -37,13 +37,6 @@ public class SignedInSessionTest(AppHostFixture appHost) : WebPageTest(appHost)
     private readonly AppHostFixture _appHost = appHost;
 
     private const float OperationTimeoutMs = 60_000;
-
-    /// <summary>
-    /// Long enough that the access token the sign-in produced is certainly dead, so a call
-    /// that works afterwards can only have been given a refreshed one.
-    /// </summary>
-    private static readonly TimeSpan PastTokenExpiry =
-        TimeSpan.FromSeconds(KeycloakAdmin.AccessTokenLifespanSeconds + 15);
 
     [Fact(Timeout = 240_000)]
     public async Task Session_activity_requires_the_antiforgery_token()
@@ -220,16 +213,21 @@ public class SignedInSessionTest(AppHostFixture appHost) : WebPageTest(appHost)
     /// -- but every way this has actually broken (no store, an unreachable store, a
     /// principal the accessor cannot find, a refresh that is never persisted) fails it.
     /// </para>
+    /// <para>
+    /// There is no waiting out the token. The fixture gives it a lifespan no longer than the
+    /// web app's refresh window, so every call from the circuit already counts as at its
+    /// expiry and refreshes, the click below included. Sitting through the lifespan would not
+    /// add anything either: the API's JWT validation allows five minutes of clock skew, so
+    /// the original token would still have been accepted.
+    /// </para>
     /// </summary>
     [Fact(Timeout = 240_000)]
-    public async Task A_page_left_open_past_the_token_expiry_still_reaches_the_api()
+    public async Task A_page_whose_token_is_at_its_expiry_still_reaches_the_api()
     {
         await SignInAsync();
         await Expect(Groups).ToBeVisibleAsync(Visible);
 
         var failuresBefore = await TokenFailuresAsync();
-
-        await Task.Delay(PastTokenExpiry, TestContext.Current.CancellationToken);
 
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Personal Open Just you" })
             .ClickAsync(new LocatorClickOptions { Timeout = OperationTimeoutMs });

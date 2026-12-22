@@ -24,14 +24,14 @@ namespace GroupSplit.App.Web.Test.Components;
 /// </remarks>
 public class GroupDetailPageTest : ComponentTest
 {
-    private static readonly GroupResponse Lisbon = new(Guid.NewGuid(), "Weekend in Lisbon", 3) { Currency = "EUR" };
+    private static readonly GroupResponse Miami = new(Guid.NewGuid(), "Weekend in Miami", 3) { Currency = "USD" };
     private static readonly GroupResponse Flat = new(Guid.NewGuid(), "The flat", 2);
 
     private readonly Mock<IGroupsPageStateService> _state = new();
     private readonly Mock<IDialogService> _dialogs = new();
 
     /// <summary>The reader's groups, as the state service holds them.</summary>
-    private List<GroupResponse> _groups = [Lisbon, Flat];
+    private List<GroupResponse> _groups = [Miami, Flat];
 
     /// <summary>Whether the reader's groups have been read. Already done unless a test holds it.</summary>
     private readonly TaskCompletionSource _ready = new();
@@ -64,9 +64,9 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public void Switching_tabs_keeps_the_group_header_and_does_not_reload_the_group()
     {
-        var page = Open(Lisbon.Id);
-        page.Render(parameters => parameters.Add(x => x.GroupId, Lisbon.Id).Add(x => x.Tab, "activity"));
-        Assert.Equal("Weekend in Lisbon", page.Find(".gs-group-heading h1").TextContent.Trim());
+        var page = Open(Miami.Id);
+        page.Render(parameters => parameters.Add(x => x.GroupId, Miami.Id).Add(x => x.Tab, "activity"));
+        Assert.Equal("Weekend in Miami", page.Find(".gs-group-heading h1").TextContent.Trim());
         Assert.Empty(page.FindAll("[role='status'][aria-busy='true']"));
         Assert.Equal("activity", Section(page));
         _state.Verify(state => state.EnsureSelectedLoadedAsync(), Times.Once);
@@ -75,7 +75,7 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public void Switching_groups_still_loads_the_new_group()
     {
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
         page.Render(parameters => parameters.Add(x => x.GroupId, Flat.Id).Add(x => x.Tab, "activity"));
         Assert.Equal(Flat, _state.Object.SelectedGroup);
         Assert.Equal("The flat", page.Find("h1").TextContent.Trim());
@@ -85,10 +85,10 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public void First_group_checklist_uses_the_group_and_its_progress()
     {
-        var user = new UserInfo(Guid.NewGuid(), "Ana", null, null, OnboardingGroupId: Lisbon.Id);
+        var user = new UserInfo(Guid.NewGuid(), "Ana", null, null, OnboardingGroupId: Miami.Id);
         var page = Render<GroupDetail>(parameters => parameters
-            .Add(x => x.GroupId, Lisbon.Id).AddCascadingValue(user));
-        page.WaitForAssertion(() => Assert.Contains("Let’s get Weekend in Lisbon started", page.Markup));
+            .Add(x => x.GroupId, Miami.Id).AddCascadingValue(user));
+        page.WaitForAssertion(() => Assert.Contains("Let’s get Weekend in Miami started", page.Markup));
         Assert.Contains("1 of 3 complete", page.Markup);
         Assert.Contains("Add the people you share with", page.Markup);
         Assert.Contains("Add your first expense", page.Markup);
@@ -105,8 +105,8 @@ public class GroupDetailPageTest : ComponentTest
             NetBalances = [new GroupNetBalance { UserId = Guid.NewGuid() }, new GroupNetBalance { UserId = Guid.NewGuid() }]
         });
         _state.SetupGet(x => x.Transactions).Returns(new PagedResponseOfTransactionResponse([], 1, 8, 1));
-        var user = new UserInfo(Guid.NewGuid(), "Ana", null, null, OnboardingGroupId: Lisbon.Id);
-        var page = Render<GroupDetail>(parameters => parameters.Add(x => x.GroupId, Lisbon.Id).AddCascadingValue(user));
+        var user = new UserInfo(Guid.NewGuid(), "Ana", null, null, OnboardingGroupId: Miami.Id);
+        var page = Render<GroupDetail>(parameters => parameters.Add(x => x.GroupId, Miami.Id).AddCascadingValue(user));
         page.WaitForAssertion(() => users.Verify(x => x.DismissOnboardingAsync("checklist", It.IsAny<CancellationToken>()), Times.Once));
         Assert.Empty(page.FindAll(".gs-start"));
         Assert.DoesNotContain("Getting started", page.Markup);
@@ -118,7 +118,7 @@ public class GroupDetailPageTest : ComponentTest
         var ready = new TaskCompletionSource();
         _state.Setup(state => state.EnsureSelectedLoadedAsync()).Returns(ready.Task);
 
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
 
         Assert.Null(Section(page));
         Assert.Single(page.FindAll("[role='status'][aria-busy='true']"));
@@ -147,16 +147,16 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public void The_group_in_the_url_is_selected_and_its_figures_read()
     {
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
 
-        Assert.Equal(Lisbon, _state.Object.SelectedGroup);
+        Assert.Equal(Miami, _state.Object.SelectedGroup);
         _state.Verify(state => state.EnsureSelectedLoadedAsync(), Times.Once);
 
-        Assert.Equal("Weekend in Lisbon", page.Find("h1").TextContent.Trim());
+        Assert.Equal("Weekend in Miami", page.Find("h1").TextContent.Trim());
         Assert.Contains("3 members", page.Find(".gs-identity-who p").TextContent, StringComparison.Ordinal);
 
         var overview = page.FindComponent<Stub<GroupOverviewTab>>();
-        Assert.Equal(Lisbon.Id, overview.Instance.Parameters.Get(tab => tab.GroupId));
+        Assert.Equal(Miami.Id, overview.Instance.Parameters.Get(tab => tab.GroupId));
     }
 
     /// <summary>
@@ -167,9 +167,9 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public void A_group_already_selected_still_has_its_figures_read()
     {
-        _state.Object.SelectedGroup = Lisbon;
+        _state.Object.SelectedGroup = Miami;
 
-        Open(Lisbon.Id);
+        Open(Miami.Id);
 
         _state.Verify(state => state.EnsureSelectedLoadedAsync(), Times.Once);
     }
@@ -194,12 +194,12 @@ public class GroupDetailPageTest : ComponentTest
     [InlineData("no-such-section", "balances")]
     public void The_path_decides_which_tab_opens(string? tab, string expected)
     {
-        var page = Open(Lisbon.Id, tab);
+        var page = Open(Miami.Id, tab);
 
         Assert.Equal(expected, Section(page));
 
         var current = page.Find("nav.gs-tabs a.is-current");
-        var href = expected == "balances" ? $"/groups/{Lisbon.Id}" : $"/groups/{Lisbon.Id}/{(expected == "people" ? "settings" : expected)}";
+        var href = expected == "balances" ? $"/groups/{Miami.Id}" : $"/groups/{Miami.Id}/{(expected == "people" ? "settings" : expected)}";
 
         Assert.Equal(href, current.GetAttribute("href"));
         Assert.Equal("page", current.GetAttribute("aria-current"));
@@ -208,9 +208,9 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public void Settings_overview_links_to_each_section()
     {
-        var page = Open(Lisbon.Id, "settings");
+        var page = Open(Miami.Id, "settings");
         var links = page.FindAll(".gs-group-settings-choices a").Select(link => link.GetAttribute("href")).ToArray();
-        Assert.Equal(new[] { $"/groups/{Lisbon.Id}/details", $"/groups/{Lisbon.Id}/people", $"/groups/{Lisbon.Id}/categories", $"/groups/{Lisbon.Id}/rules" }, links);
+        Assert.Equal(new[] { $"/groups/{Miami.Id}/details", $"/groups/{Miami.Id}/people", $"/groups/{Miami.Id}/categories", $"/groups/{Miami.Id}/rules", $"/groups/{Miami.Id}/repeating" }, links);
     }
 
     [Theory]
@@ -220,8 +220,8 @@ public class GroupDetailPageTest : ComponentTest
     [InlineData("rules")]
     public void Settings_sections_offer_a_link_back(string tab)
     {
-        var page = Open(Lisbon.Id, tab);
-        Assert.Equal($"/groups/{Lisbon.Id}/settings", page.Find("a.gs-settings-back").GetAttribute("href"));
+        var page = Open(Miami.Id, tab);
+        Assert.Equal($"/groups/{Miami.Id}/settings", page.Find("a.gs-settings-back").GetAttribute("href"));
     }
 
     /// <summary>
@@ -231,10 +231,10 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public void An_old_expenses_link_opens_the_ledger_on_expenses_only()
     {
-        var expenses = Open(Lisbon.Id, "expenses").FindComponent<Stub<GroupLedgerTab>>();
+        var expenses = Open(Miami.Id, "expenses").FindComponent<Stub<GroupLedgerTab>>();
         Assert.Equal(ActivityKind.Expense, expenses.Instance.Parameters.Get(tab => tab.Kind));
 
-        var activity = Open(Lisbon.Id, "activity").FindComponent<Stub<GroupLedgerTab>>();
+        var activity = Open(Miami.Id, "activity").FindComponent<Stub<GroupLedgerTab>>();
         Assert.Null(activity.Instance.Parameters.Get(tab => tab.Kind));
     }
 
@@ -246,7 +246,7 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public async Task Narrowing_the_ledger_rewrites_the_url_without_a_history_entry()
     {
-        var page = Open(Lisbon.Id, "expenses");
+        var page = Open(Miami.Id, "expenses");
         var ledger = page.FindComponent<Stub<GroupLedgerTab>>();
 
         var query = new Dictionary<string, object?> { ["kind"] = "settlement" };
@@ -255,7 +255,7 @@ public class GroupDetailPageTest : ComponentTest
         var nav = Services.GetRequiredService<BunitNavigationManager>();
         var last = nav.History.First();
 
-        Assert.EndsWith($"/groups/{Lisbon.Id}/activity?kind=settlement", last.Uri, StringComparison.Ordinal);
+        Assert.EndsWith($"/groups/{Miami.Id}/activity?kind=settlement", last.Uri, StringComparison.Ordinal);
         Assert.True(last.Options.ReplaceHistoryEntry);
     }
 
@@ -272,7 +272,7 @@ public class GroupDetailPageTest : ComponentTest
     public void A_personal_group_opens_on_its_activity_and_offers_nothing_else_but_settings(string? tab, string expected)
     {
         var mine = new GroupResponse(Guid.NewGuid(), "Personal", 1) { IsPersonal = true };
-        _groups = [mine, Lisbon];
+        _groups = [mine, Miami];
 
         var page = Open(mine.Id, tab);
 
@@ -301,7 +301,7 @@ public class GroupDetailPageTest : ComponentTest
                 new TransactionResponse { Id = Guid.NewGuid(), Name = "Dinner", DateTime = threeDaysAgo }
             ], 1, 10, 2));
 
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
 
         Assert.Equal("3 members · last activity 3 days ago",
             page.Find(".gs-identity-who p").TextContent.Trim());
@@ -353,16 +353,16 @@ public class GroupDetailPageTest : ComponentTest
         _state.SetupGet(state => state.IsReadyTask).Returns(ready.Task);
         _groups = [];
 
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
 
         Assert.DoesNotContain("That group is not yours", page.Markup, StringComparison.Ordinal);
         Assert.Null(Section(page));
 
-        _groups = [Lisbon, Flat];
+        _groups = [Miami, Flat];
         await page.InvokeAsync(ready.SetResult);
 
         page.WaitForAssertion(() => Assert.Equal("balances", Section(page)));
-        Assert.Equal(Lisbon, _state.Object.SelectedGroup);
+        Assert.Equal(Miami, _state.Object.SelectedGroup);
     }
 
     /// <summary>
@@ -373,7 +373,7 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public void A_group_left_while_its_page_is_open_turns_into_not_yours()
     {
-        var page = Open(Lisbon.Id, "people");
+        var page = Open(Miami.Id, "people");
 
         Assert.Equal("people", Section(page));
 
@@ -391,7 +391,7 @@ public class GroupDetailPageTest : ComponentTest
     [Fact]
     public async Task Adding_an_expense_opens_the_dialog_on_this_group_and_records_what_it_returns()
     {
-        var request = new CreateTransactionRequest { GroupId = Lisbon.Id, Name = "Dinner", Amount = 48m };
+        var request = new CreateTransactionRequest { GroupId = Miami.Id, Name = "Dinner", Amount = 48m };
         DialogParameters<CreateTransactionDialog>? asked = null;
 
         _dialogs
@@ -403,14 +403,14 @@ public class GroupDetailPageTest : ComponentTest
                 return Answered(DialogResult.Ok(request));
             });
 
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
 
         await page.Find("button.gs-fab").ClickAsync(new());
 
         Assert.NotNull(asked);
-        Assert.Equal(Lisbon.Id, asked.Get<Guid?>(nameof(CreateTransactionDialog.SelectedGroupId)));
-        Assert.Equal("Weekend in Lisbon", asked.Get<string?>(nameof(CreateTransactionDialog.SelectedGroupName)));
-        Assert.Equal("EUR", asked.Get<string?>(nameof(CreateTransactionDialog.SelectedGroupCurrency)));
+        Assert.Equal(Miami.Id, asked.Get<Guid?>(nameof(CreateTransactionDialog.SelectedGroupId)));
+        Assert.Equal("Weekend in Miami", asked.Get<string?>(nameof(CreateTransactionDialog.SelectedGroupName)));
+        Assert.Equal("USD", asked.Get<string?>(nameof(CreateTransactionDialog.SelectedGroupCurrency)));
 
         _state.Verify(state => state.CreateTransactionAsync(request, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -423,7 +423,7 @@ public class GroupDetailPageTest : ComponentTest
                 It.IsAny<string>(), It.IsAny<DialogParameters<CreateTransactionDialog>>(), It.IsAny<DialogOptions>()))
             .ReturnsAsync(() => Answered(DialogResult.Cancel()));
 
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
 
         await page.Find("button.gs-fab").ClickAsync(new());
 
@@ -450,19 +450,19 @@ public class GroupDetailPageTest : ComponentTest
                 return Answered(DialogResult.Ok(request));
             });
 
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
         var settle = page.FindComponent<Stub<GroupOverviewTab>>().Instance.Parameters.Get(tab => tab.OnSettle);
 
         await page.InvokeAsync(() => settle.InvokeAsync((omar, SettlementDirection.YouPaidThem, new DateTime(2026, 8, 31))));
 
         Assert.NotNull(asked);
-        Assert.Equal(Lisbon.Id, asked.Get<Guid>(nameof(SettleDialog.GroupId)));
+        Assert.Equal(Miami.Id, asked.Get<Guid>(nameof(SettleDialog.GroupId)));
         Assert.Equal(omar.UserId, asked.Get<Guid>(nameof(SettleDialog.UserId)));
         Assert.Equal(25m, asked.Get<decimal>(nameof(SettleDialog.TotalDebt)));
         Assert.Equal(SettlementDirection.YouPaidThem, asked.Get<SettlementDirection>(nameof(SettleDialog.Direction)));
         Assert.Equal(new DateTime(2026, 8, 31), asked.Get<DateTime?>(nameof(SettleDialog.InitialThrough)));
 
-        _state.Verify(state => state.SettleAsync(Lisbon.Id, request, "Omar Rivero", It.IsAny<CancellationToken>()),
+        _state.Verify(state => state.SettleAsync(Miami.Id, request, "Omar Rivero", It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -483,7 +483,7 @@ public class GroupDetailPageTest : ComponentTest
                 It.IsAny<string>(), It.IsAny<DialogParameters<SettleDialog>>(), It.IsAny<DialogOptions>()))
             .ReturnsAsync(dialog);
 
-        var page = Open(Lisbon.Id);
+        var page = Open(Miami.Id);
         var settle = page.FindComponent<Stub<GroupOverviewTab>>().Instance.Parameters.Get(tab => tab.OnSettle);
 
         // Held rather than awaited: the handler is waiting on the dialog it just opened.
@@ -495,9 +495,65 @@ public class GroupDetailPageTest : ComponentTest
         dialog.Dismiss(DialogResult.Ok(request));
         await settling;
 
-        _state.Verify(state => state.SettleAsync(Lisbon.Id, request, "Omar Rivero", It.IsAny<CancellationToken>()),
+        _state.Verify(state => state.SettleAsync(Miami.Id, request, "Omar Rivero", It.IsAny<CancellationToken>()),
             Times.Once);
         _state.Verify(state => state.SettleAsync(Flat.Id, It.IsAny<SettleRequest>(), It.IsAny<string>(),
             It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // ---- the settings overview --------------------------------------------------------------
+
+    /// <summary>
+    /// Archiving and leaving sit together on the settings overview, under a heading that
+    /// says they touch only the reader. The header no longer carries an archive button.
+    /// </summary>
+    [Fact]
+    public async Task Archiving_from_the_settings_overview_writes_at_once()
+    {
+        var page = Open(Flat.Id, "settings");
+
+        Assert.Empty(page.FindAll(".gs-identity button"));
+        var own = page.Find(".gs-group-own");
+        Assert.Contains("Only for you", own.TextContent, StringComparison.Ordinal);
+        await own.QuerySelectorAll("button").First(button => button.TextContent.Contains("Archive group")).ClickAsync(new());
+        _state.Verify(state => state.ArchiveGroupAsync(It.IsAny<CancellationToken>()), Times.Once);
+
+        var archived = Flat with { IsArchive = true };
+        _groups = [archived];
+        _state.Object.SelectedGroup = archived;
+        var restore = Open(archived.Id, "settings");
+        await restore.FindAll(".gs-group-own button").First(button => button.TextContent.Contains("Restore group")).ClickAsync(new());
+        _state.Verify(state => state.UnarchiveGroupAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Leaving_from_the_settings_overview_asks_first_and_then_goes_to_the_groups()
+    {
+        DialogReference? open = null;
+        _dialogs
+            .Setup(dialogs => dialogs.ShowAsync<ConfirmationDialog>(
+                It.IsAny<string>(), It.IsAny<DialogParameters<ConfirmationDialog>>(), It.IsAny<DialogOptions>()))
+            .ReturnsAsync(() => open = new DialogReference(Guid.NewGuid(), _dialogs.Object));
+        _state.Setup(state => state.LeaveGroupAsync(Flat.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var page = Open(Flat.Id, "settings");
+
+        var leaving = page.FindAll(".gs-group-own button").Single(button => button.TextContent.Trim() == "Leave group").ClickAsync(new());
+        _state.Verify(state => state.LeaveGroupAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        await page.InvokeAsync(() => open!.Dismiss(DialogResult.Ok(true)));
+        await leaving;
+
+        _state.Verify(state => state.LeaveGroupAsync(Flat.Id, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.EndsWith("/groups", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_personal_group_has_nothing_to_archive_or_leave()
+    {
+        var mine = new GroupResponse(Guid.NewGuid(), "Personal", 1) { IsPersonal = true };
+        _groups = [mine];
+
+        var page = Open(mine.Id, "settings");
+
+        Assert.Empty(page.FindAll(".gs-group-own"));
     }
 }

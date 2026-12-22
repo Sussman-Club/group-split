@@ -48,6 +48,7 @@ public static class ServiceExtensions
             services.TryAddScoped<ICategoryCommands, CategoryCommands>();
             services.TryAddScoped<ISplitRuleCommands, SplitRuleCommands>();
             services.TryAddScoped<IMerchantCommands, MerchantCommands>();
+            services.TryAddScoped<IRecurringExpenseCommands, RecurringExpenseCommands>();
             services.TryAddScoped<IReceiptCommands, ReceiptCommands>();
             services.TryAddScoped<IReceiptAttachmentCommands, ReceiptAttachmentCommands>();
 
@@ -65,9 +66,6 @@ public static class ServiceExtensions
 
             services.TryAddScoped<IDepartedDeleteGuard, DepartedDeleteGuard>();
 
-            services.TryAdd<TransactionsTracker>(sessionLifetime);
-            services.TryAddScoped<ITransactionsPageStateService, TransactionsPageStateService>();
-
             services.TryAdd<GroupsTracker>(sessionLifetime);
             services.TryAddScoped<IGroupsPageStateService, GroupsPageStateService>();
 
@@ -77,6 +75,8 @@ public static class ServiceExtensions
             services.TryAddScoped<ISettleStateService, SettleStateService>();
 
             services.TryAdd<UserTracker>(sessionLifetime);
+            services.TryAdd<DashboardTracker>(sessionLifetime);
+            services.TryAdd<InboxCountsTracker>(sessionLifetime);
             services.TryAdd<IUserLogin, UserLogin>(sessionLifetime);
 
             services.AddApiClient<IUsersClient, UsersClient>();
@@ -90,6 +90,7 @@ public static class ServiceExtensions
             services.AddApiClient<ICategoriesClient, CategoriesClient>();
             services.AddApiClient<ISplitRulesClient, SplitRulesClient>();
             services.AddApiClient<IMerchantsClient, MerchantsClient>();
+            services.AddApiClient<IRecurring_expensesClient, Recurring_expensesClient>();
             // OCR has a two-minute provider budget. Leave time for upload and the
             // response too, on native, browser, and server-side clients alike.
             services.AddApiClient<IReceiptsClient, ReceiptsClient>()

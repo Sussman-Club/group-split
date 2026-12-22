@@ -150,6 +150,31 @@ public sealed class InboxService(
         // row (two tabs, a bulk run, an agent's retry) waits here and then finds it filed,
         // instead of passing the check too and adding a second expense.
         await using var lease = await accountData.Acquire(userContext.User.Id, ct: ct);
+        var retrying = false;
+
+        return await dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            if (retrying)
+            {
+                dbContext.StartOver(userContext.User);
+            }
+
+            retrying = true;
+            return await FileAttempt(id, request, ct);
+        });
+    }
+
+    /// <summary>
+    /// The expense and the row's link to it, in one transaction. Creating the expense saves
+    /// it, and the link and the row's status are a second save; a request that stopped
+    /// between them left the expense with the row still waiting, and filing the row again
+    /// recorded the money twice (#595).
+    /// </summary>
+    private async Task<Expense> FileAttempt(Guid id, FileBankTransactionRequest request, CancellationToken ct)
+    {
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(ct)
+            : null;
         var row = await Existing(id, ct);
 
         if (row.Status == BankTransactionStatus.Filed)
@@ -187,7 +212,8 @@ public sealed class InboxService(
         {
             GroupId = request.GroupId,
             CategoryId = request.CategoryId,
-            PaidByUserId = request.PaidByUserId,
+            // The row's owner, always: a bank row is their card charge, so it is never
+            // somebody else's payment (#607).
             SplitRuleId = request.SplitRuleId,
             Splits = request.Splits,
             Name = Named(request.Name, row),
@@ -210,6 +236,11 @@ public sealed class InboxService(
         row.Status = BankTransactionStatus.Filed;
 
         await dbContext.SaveChangesAsync(ct);
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(ct);
+        }
 
         return expense;
     }
@@ -307,6 +338,13 @@ public sealed class InboxService(
         expense.MerchantId = row.MerchantId;
         row.Status = BankTransactionStatus.Filed;
 
+        // An occurrence of a repeating expense now has its charge, which is what its list
+        // shows and what stops it being reported as not seen in the bank.
+        if (expense.RecurringExpenseId is not null)
+        {
+            expense.BankCheck = OccurrenceBankCheck.Confirmed;
+        }
+
         await dbContext.SaveChangesAsync(ct);
 
         return expense;
@@ -331,7 +369,11 @@ public sealed class InboxService(
             return;
         }
 
-        var previous = await dbContext.Set<BankTransaction>().FirstOrDefaultAsync(old => old.Id == previousId, ct);
+        // Only a row of the caller's own. The expense's old row can be another member's --
+        // one they filed naming the caller as payer -- and a link is no licence to change
+        // somebody else's bank data (#456).
+        var previous = await dbContext.Set<BankTransaction>().FirstOrDefaultAsync(
+            old => old.Id == previousId && old.Account.Connection.UserId == userContext.User.Id, ct);
 
         if (previous is null)
         {
@@ -482,7 +524,7 @@ public sealed class InboxService(
 
     private static string Named(string? requested, BankTransaction row) =>
         string.IsNullOrWhiteSpace(requested)
-            ? Clip(string.IsNullOrWhiteSpace(row.MerchantName) ? row.Description : row.MerchantName, TransactionNames.MaxLength)
+            ? Clip(string.IsNullOrWhiteSpace(row.MerchantName) ? BankDescriptions.Readable(row.Description) : row.MerchantName, TransactionNames.MaxLength)
             : requested;
 
     private static string Clip(string value, int maxLength) =>

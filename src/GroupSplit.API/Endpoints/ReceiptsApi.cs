@@ -71,11 +71,21 @@ public static class ReceiptsApi
                     DateOnly? firstDay = after is { } a ? DateOnly.FromDateTime(a.UtcDateTime) : null;
                     DateOnly? lastDay = before is { } b ? DateOnly.FromDateTime(b.UtcDateTime) : null;
 
+                    // The receipts the caller can read, worked out first: the ones on an expense
+                    // they can read, and their own inbox's. Starting from every line in the
+                    // database and asking of each whether its receipt was visible read all of
+                    // them, whoever's they were.
+                    var filed = from receipt in db.Set<Receipt>()
+                                join expense in visible on receipt.ExpenseId equals (Guid?)expense.Id
+                                select receipt.Id;
+                    var waiting = db.Set<Receipt>()
+                        .Where(receipt => receipt.ExpenseId == null && receipt.OwnerUserId == me && !receipt.IsIgnored)
+                        .Select(receipt => receipt.Id);
+                    var readable = filed.Concat(waiting);
+
                     var matches = db.Set<ReceiptItem>().AsNoTracking()
+                        .Where(item => readable.Contains(item.ReceiptId))
                         .Where(item => item.NormalizedName.Contains(needle) || item.Name.ToLower().Contains(needle))
-                        .Where(item => item.Receipt.ExpenseId != null
-                            ? visible.Any(expense => expense.Id == item.Receipt.ExpenseId)
-                            : item.Receipt.OwnerUserId == me && !item.Receipt.IsIgnored)
                         .Where(item => groupId == null || (item.Receipt.Expense != null && item.Receipt.Expense.GroupId == groupId))
                         .Where(item => merchantId == null || item.Receipt.MerchantId == merchantId ||
                             (item.Receipt.Expense != null && item.Receipt.Expense.MerchantId == merchantId))

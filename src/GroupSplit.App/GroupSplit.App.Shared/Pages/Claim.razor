@@ -35,7 +35,7 @@
 @if (UserInfo is null)
 {
     <AuthHandoff Title="@Loc["Someone sent you a link to a group"]"
-                 Subtitle="@Loc["Sign in, or create an account, and we will bring you straight back here."]"
+                 Subtitle="@Loc["Sign in and we will bring you straight back here."]"
                  ActionLabel="@Loc["Continue"]" ReturnUrl="@($"/claim/{Token}")" />
 }
 else if (_loading)

@@ -12,17 +12,23 @@ using ModelContextProtocol.Server;
 [Authorize(Policy = "staff")]
 public sealed class StaffTools
 {
-    [McpServerTool(Name = "staff_team", ReadOnly = true, Destructive = false, Idempotent = true), Description("List staff available for ticket assignment; requires the API's staff role.")]
+    [McpServerTool(Name = "staff_team", ReadOnly = true), Description("List staff available for ticket assignment; requires the API's staff role.")]
     public static Task<JsonElement?> Team(IHttpClientFactory clients, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/team", null, ct);
 
-    [McpServerTool(Name = "staff_tickets", ReadOnly = true, Destructive = false, Idempotent = true), Description("List staff support tickets with optional filters; page is zero-based.")]
+    [McpServerTool(Name = "staff_signup_funnel", ReadOnly = true), Description("How the accounts that signed up between from and to (UTC dates, yyyy-MM-dd, both included) got on: counts only, never names, addresses or amounts, and staff accounts left out. signedUp; createdGroup (created a group other than their personal one); sentInvitation and invitationsSent (guest links and group join links they issued); peopleJoined (joins by other signed-in people to the groups they created); inSharedGroup (now in a group with two or more signed-in members); connectedBank (a bank still linked); uploadedReceipt (uploaded at least one receipt file). weeks splits the sign-ups by week, Monday to Sunday, with retention: an account is active in a window when it recorded at least one expense or repayment from day 23 to day 30, day 53 to day 60, or day 83 to day 90 after signing up, counting days from the moment it signed up; eligible counts only the accounts whose window has ended. Paid-plan figures and the sign-in method are not reported yet.")]
+    public static Task<JsonElement?> SignUpFunnel(IHttpClientFactory clients, string from, string to, CancellationToken ct = default) =>
+        Send(clients, HttpMethod.Get, "staff/signup-funnel" + Query(("from", from), ("to", to)), null, ct);
+    [McpServerTool(Name = "staff_paid_operations", ReadOnly = true), Description("Show each paid model operation's use today against its service-wide daily cap.")]
+    public static Task<JsonElement?> PaidOperations(IHttpClientFactory clients, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/paid-operations", null, ct);
+
+    [McpServerTool(Name = "staff_tickets", ReadOnly = true), Description("List staff support tickets with optional filters; page is zero-based.")]
     public static Task<JsonElement?> Tickets(IHttpClientFactory clients, string? search = null, string? status = null, string? priority = null, string? type = null, string? assignee = null, string? sort = null, bool needsReview = false, int page = 0, CancellationToken ct = default) =>
         Send(clients, HttpMethod.Get, "staff/tickets" + Query(("search", search), ("status", status), ("priority", priority), ("type", type), ("assignee", assignee), ("sort", sort), ("needsReview", needsReview ? "true" : null), ("page", Math.Max(0, page).ToString())), null, ct);
 
-    [McpServerTool(Name = "staff_ticket", ReadOnly = true, Destructive = false, Idempotent = true), Description("Get a support ticket as staff.")]
+    [McpServerTool(Name = "staff_ticket", ReadOnly = true), Description("Get a support ticket as staff.")]
     public static Task<JsonElement?> Ticket(IHttpClientFactory clients, Guid ticketId, CancellationToken ct = default) => Send(clients, HttpMethod.Get, $"staff/tickets/{ticketId:D}", null, ct);
 
-    [McpServerTool(Name = "staff_ticket_messages", ReadOnly = true, Destructive = false, Idempotent = true), Description("Get a ticket's public messages and staff notes.")]
+    [McpServerTool(Name = "staff_ticket_messages", ReadOnly = true), Description("Get a ticket's public messages and staff notes.")]
     public static Task<JsonElement?> TicketMessages(IHttpClientFactory clients, Guid ticketId, CancellationToken ct = default) => Send(clients, HttpMethod.Get, $"staff/tickets/{ticketId:D}/messages", null, ct);
 
     [Authorize(Policy = "mcp:write")]
@@ -41,16 +47,16 @@ public sealed class StaffTools
     [McpServerTool(Name = "staff_bulk_update_tickets", ReadOnly = false, Destructive = true, Idempotent = false), Description("Update multiple tickets atomically after reviewing every ticket, version and intended change and obtaining explicit confirmation.")]
     public static Task<JsonElement?> BulkTickets(IHttpClientFactory clients, BulkTicketUpdateRequest update, CancellationToken ct = default) => Send(clients, HttpMethod.Post, "staff/tickets/bulk", update, ct);
 
-    [McpServerTool(Name = "staff_users", ReadOnly = true, Destructive = false, Idempotent = true), Description("Search the staff user directory; page is zero-based.")]
+    [McpServerTool(Name = "staff_users", ReadOnly = true), Description("Search the staff user directory; page is zero-based.")]
     public static Task<JsonElement?> Users(IHttpClientFactory clients, string? search = null, int page = 0, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/users/directory" + Query(("search", search), ("page", Math.Max(0, page).ToString())), null, ct);
 
-    [McpServerTool(Name = "staff_user", ReadOnly = true, Destructive = false, Idempotent = true), Description("Get staff support context for an account.")]
+    [McpServerTool(Name = "staff_user", ReadOnly = true), Description("Get staff support context for an account.")]
     public static Task<JsonElement?> User(IHttpClientFactory clients, Guid userId, CancellationToken ct = default) => Send(clients, HttpMethod.Get, $"staff/users/{userId:D}", null, ct);
 
-    [McpServerTool(Name = "staff_activity", ReadOnly = true, Destructive = false, Idempotent = true), Description("Read staff activity history with optional resource filters.")]
+    [McpServerTool(Name = "staff_activity", ReadOnly = true), Description("Read staff activity history with optional resource filters.")]
     public static Task<JsonElement?> Activity(IHttpClientFactory clients, string? resource = null, Guid? resourceId = null, int page = 0, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/activity" + Query(("resource", resource), ("resourceId", resourceId?.ToString()), ("page", Math.Max(0, page).ToString())), null, ct);
 
-    [McpServerTool(Name = "staff_views", ReadOnly = true, Destructive = false, Idempotent = true), Description("List your saved staff views for Tickets or Merchants.")]
+    [McpServerTool(Name = "staff_views", ReadOnly = true), Description("List your saved staff views for Tickets or Merchants.")]
     public static Task<JsonElement?> Views(IHttpClientFactory clients, string resource, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/views" + Query(("resource", resource)), null, ct);
 
     [Authorize(Policy = "mcp:write")]
@@ -61,13 +67,13 @@ public sealed class StaffTools
     [McpServerTool(Name = "staff_delete_view", ReadOnly = false, Destructive = true, Idempotent = false), Description("Delete a saved staff view after user confirmation.")]
     public static Task<JsonElement?> DeleteView(IHttpClientFactory clients, Guid viewId, CancellationToken ct = default) => Send(clients, HttpMethod.Delete, $"staff/views/{viewId:D}", null, ct);
 
-    [McpServerTool(Name = "staff_merchants", ReadOnly = true, Destructive = false, Idempotent = true), Description("Search the shared merchant directory as staff.")]
+    [McpServerTool(Name = "staff_merchants", ReadOnly = true), Description("Search the shared merchant directory as staff.")]
     public static Task<JsonElement?> Merchants(IHttpClientFactory clients, string? search = null, string? sort = null, int page = 0, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/merchants" + Query(("search", search), ("sort", sort), ("page", Math.Max(0, page).ToString())), null, ct);
 
-    [McpServerTool(Name = "staff_merchant", ReadOnly = true, Destructive = false, Idempotent = true), Description("Get a shared merchant as staff.")]
+    [McpServerTool(Name = "staff_merchant", ReadOnly = true), Description("Get a shared merchant as staff.")]
     public static Task<JsonElement?> Merchant(IHttpClientFactory clients, Guid merchantId, CancellationToken ct = default) => Send(clients, HttpMethod.Get, $"staff/merchants/{merchantId:D}", null, ct);
 
-    [McpServerTool(Name = "staff_merchant_aliases", ReadOnly = true, Destructive = false, Idempotent = true), Description("List a shared merchant's import aliases.")]
+    [McpServerTool(Name = "staff_merchant_aliases", ReadOnly = true), Description("List a shared merchant's import aliases.")]
     public static Task<JsonElement?> Aliases(IHttpClientFactory clients, Guid merchantId, CancellationToken ct = default) => Send(clients, HttpMethod.Get, $"staff/merchants/{merchantId:D}/aliases", null, ct);
 
     [Authorize(Policy = "mcp:write")]
@@ -114,7 +120,7 @@ public sealed class StaffTools
     [McpServerTool(Name = "staff_remove_merchant_alias", ReadOnly = false, Destructive = true, Idempotent = false), Description("Remove a shared merchant alias after user confirmation.")]
     public static Task<JsonElement?> RemoveAlias(IHttpClientFactory clients, Guid merchantId, Guid aliasId, CancellationToken ct = default) => Send(clients, HttpMethod.Delete, $"staff/merchants/{merchantId:D}/aliases/{aliasId:D}", null, ct);
 
-    [McpServerTool(Name = "staff_preview_merchant_merge", ReadOnly = true, Destructive = false, Idempotent = true), Description("Preview affected records and versions before merging shared merchants.")]
+    [McpServerTool(Name = "staff_preview_merchant_merge", ReadOnly = true), Description("Preview affected records and versions before merging shared merchants.")]
     public static Task<JsonElement?> PreviewMerge(IHttpClientFactory clients, Guid sourceId, Guid targetId, CancellationToken ct = default) => Send(clients, HttpMethod.Get, $"staff/merchants/{sourceId:D}/merge-preview?targetId={targetId:D}", null, ct);
 
     [Authorize(Policy = "mcp:write")]

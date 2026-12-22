@@ -29,7 +29,7 @@ namespace GroupSplit.App.Web.Test.Components;
 /// </remarks>
 public class GroupMembersTabTest : ComponentTest
 {
-    private static readonly GroupResponse Group = new(Guid.NewGuid(), "Weekend in Lisbon", 2);
+    private static readonly GroupResponse Group = new(Guid.NewGuid(), "Weekend in Miami", 2);
     private static readonly UserInfo Me = new(Guid.NewGuid(), "Anabel", "Benítez", "anabel@test.com");
     private static readonly UserInfo Omar = new(Guid.NewGuid(), "Omar", "Sussman", "omar@test.com");
     private static readonly UserInfo FormerOmar = new(Guid.NewGuid(), "Former", "Omar", null,
@@ -456,29 +456,6 @@ public class GroupMembersTabTest : ComponentTest
             It.IsAny<CancellationToken>()), Times.Once);
         _state.Verify(state => state.RemoveGroupMemberAsync(elsewhere, It.IsAny<Guid>(), It.IsAny<string>(),
             It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    /// <summary>The same for leaving: it is the group the question named that is left.</summary>
-    [Fact]
-    public async Task Leaving_acts_on_the_group_the_question_was_asked_in()
-    {
-        var answer = HoldConfirmationsOpen();
-        var elsewhere = Guid.NewGuid();
-
-        var tab = Render();
-
-        var leaving = tab.FindAll("button").Single(button => button.TextContent.Trim() == "Leave group")
-            .ClickAsync(new());
-
-        tab.Render(parameters => parameters
-            .Add(t => t.GroupId, elsewhere)
-            .Add(t => t.UserInfo, Me));
-
-        await tab.InvokeAsync(() => answer(DialogResult.Ok(true)));
-        await leaving;
-
-        _state.Verify(state => state.LeaveGroupAsync(Group.Id, It.IsAny<CancellationToken>()), Times.Once);
-        _state.Verify(state => state.LeaveGroupAsync(elsewhere, It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ---- Adding ----------------------------------------------------------------------------

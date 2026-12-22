@@ -101,7 +101,8 @@ public class ReceiptService(
     private async Task<Receipt> BuildDraft(Expense expense, SaveReceiptRequest request, Receipt? existing,
         IReadOnlyCollection<Guid> members, CancellationToken ct)
     {
-        var versions = await Versions().Where(v => request.Items.Select(i => i.SplitRuleVersionId).Contains(v.Id))
+        var versions = await VersionsIn(expense.GroupId)
+            .Where(v => request.Items.Select(i => i.SplitRuleVersionId).Contains(v.Id))
             .ToListAsync(ct);
         // An id on an incoming line says "this is that stored line, corrected", so it has to
         // name a line of this bill and name it once. One from another bill would move a line
@@ -287,7 +288,7 @@ public class ReceiptService(
         SplitRuleVersion? version = null;
         if (request.SplitRuleVersionId is { } id)
         {
-            version = await Versions().FirstOrDefaultAsync(v => v.Id == id, ct)
+            version = await VersionsIn(expense.GroupId).FirstOrDefaultAsync(v => v.Id == id, ct)
                       ?? throw new ValidationException(ErrorCodes.ReceiptInvalid, "Split rule version not found.");
             ReceiptSplitCalculator.ValidateRule(version, expense.GroupId, await Members(expense, ct), handlers);
         }
@@ -474,7 +475,17 @@ public class ReceiptService(
             .ToListAsync(ct);
         foreach (var file in files)
         {
-            file.ExpenseId = null;
+            // The owner's own files go back with the bill. Another member's stay on the
+            // expense, where the group can still see them, rather than following the bill
+            // into a private inbox (#456).
+            if (file.UploadedByUserId == receipt.OwnerUserId)
+            {
+                file.ExpenseId = null;
+            }
+            else
+            {
+                file.ReceiptId = null;
+            }
         }
 
         receipt.ExpenseId = null;
@@ -570,7 +581,7 @@ public class ReceiptService(
     /// <remarks>
     /// Most of a bill divides the way the group always divides that kind of expense, and
     /// only a few lines are exceptions, so the common case should not cost a pick per line.
-    /// Filled here, where every bill is written -- the web app, the CLI, a saved
+    /// Filled here, where every bill is written -- the web app, an assistant, a saved
     /// transcription -- so they all get the same answer.
     /// <para>
     /// A rule is passed over when <see cref="ReceiptSplitCalculator.ValidateRule"/> would
@@ -630,6 +641,13 @@ public class ReceiptService(
     private IQueryable<SplitRuleVersion> Versions() => dbContext.Set<SplitRuleVersion>()
         .Include(v => (v as WeightedSplitRuleVersion)!.Participants).Include(v => v.SplitRule)
         .ThenInclude(r => r.Group);
+
+    /// <summary>
+    /// The versions of this group's rules. Another group's version is not found, as an id
+    /// that does not exist is, so the answer does not confirm that it is real (#607).
+    /// </summary>
+    private IQueryable<SplitRuleVersion> VersionsIn(Guid groupId) =>
+        Versions().Where(v => v.SplitRule.Group.Id == groupId);
 
     private IQueryable<Receipt> Loaded() => dbContext.Set<Receipt>()
         .Include(r => r.Items).ThenInclude(i => i.SplitRuleVersion)

@@ -62,12 +62,23 @@ var cache = builder.AddRedis("cache")
 // realm, the worker below holds an existing realm to it, and the API signs in with it.
 var accountDeletionSecret = builder.AddAccountDeletionSecret();
 
+// The secret of groupsplit-mcp-exchange, the client the MCP server trades an assistant's token
+// through for one the API accepts. Like the one above: generated locally, a deploy secret
+// otherwise, and held by the worker on a realm that already exists.
+var mcpExchangeClientSecret = (builder.ExecutionContext.IsRunMode
+        ? builder.AddParameter("mcp-exchange-client-secret",
+            new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true)
+        : builder.AddParameter("mcp-exchange-client-secret", secret: true))
+    .WithDescription("Secret of the groupsplit-mcp-exchange client in the group-split realm. Any long random string.");
+
 var keycloak = builder.AddKeycloak("keycloak")
     // Pinned so an Aspire upgrade does not move Keycloak on its own: a minor release can change
     // what its Admin API accepts, as 26.8.2 did with the kc-admin-api scope (realms.json).
     .WithImageTag("26.8")
     .WithGoogleSignIn()
+    .WithSelfRegistration()
     .WithAccountDeletionSecret(accountDeletionSecret)
+    .WithEnvironment("MCP_EXCHANGE_CLIENT_SECRET", mcpExchangeClientSecret)
     .WithPostgres(keycloakDb)
     .WaitFor(keycloakDb)
     .WithOtlpExporter()
@@ -82,6 +93,7 @@ var keycloak = builder.AddKeycloak("keycloak")
 var realmSettings = builder.AddDotnetProject("realm-settings", "../GroupSplit.RealmWorker")
     .WithEnvironment("Realm__Operation", "reconcile")
     .WithAccountDeletionSecret(accountDeletionSecret)
+    .WithEnvironment("MCP_EXCHANGE_CLIENT_SECRET", mcpExchangeClientSecret)
     .WithReference(keycloak)
     // The switches realms.json's managed settings follow, e.g. SMTP_ENABLED for the password
     // reset link, with the values Keycloak's own import was given.
@@ -123,28 +135,17 @@ var api = builder.AddDotnetProject("api", "../GroupSplit.API")
     // includes the client above existing, with the secret just given to the API.
     .WaitForCompletion(realmSettings);
 
-// The resource identifier is deliberately an operator-supplied public URL: it must
-// match the token audience and may differ from Aspire's internal endpoint.
-var mcpIssuer = builder.AddParameter("mcp-issuer");
-var mcpResource = builder.AddParameter("mcp-resource");
-var mcpExchangeClientId = builder.AddParameter("mcp-exchange-client-id");
-var mcpExchangeClientSecret = builder.AddParameter("mcp-exchange-client-secret", secret: true);
+// Its issuer, resource and exchange client id are set per mode; see WithMcpIdentity.
 var mcp = builder.AddDotnetProject("mcp", "../GroupSplit.Mcp")
     .WithHttpEndpoint(name: "http")
     .WithReference(api)
     .WithReference(keycloak)
-    .WithEnvironment("Mcp__Issuer", mcpIssuer)
-    .WithEnvironment("Mcp__Resource", mcpResource)
-    .WithEnvironment("Mcp__ExchangeClientId", mcpExchangeClientId)
     .WithEnvironment("Mcp__ExchangeClientSecret", mcpExchangeClientSecret)
     .WaitFor(api)
     .WaitForCompletion(realmSettings)
     .WaitFor(keycloak)
     .WithHealthEndpoints();
 
-// The API names the client a token was exchanged by to tell what was recorded through MCP:
-// an exchanged token's azp is this client, and nobody else's is.
-api.WithEnvironment("Mcp__ExchangeClientId", mcpExchangeClientId);
 
 var web = builder.AddDotnetProject("web", "../GroupSplit.App/GroupSplit.App.Web")
     .WithReference(keycloak)
@@ -162,6 +163,23 @@ web.WithFirebaseWebPush(api);
 if (builder.ExecutionContext.IsRunMode)
 {
     mcp.WithEnvironment("Mcp__AppUrl", web.GetEndpoint("https"));
+}
+
+// The MCP server's issuer and resource, and the exchange client both it and the API name. Set
+// per mode below: derived locally, operator-supplied public URLs when deployed, where they must
+// match the token audience and differ from Aspire's internal endpoints.
+void WithMcpIdentity(ReferenceExpression issuer, ReferenceExpression resource, ReferenceExpression exchangeClientId)
+{
+    mcp.WithEnvironment("Mcp__Issuer", issuer)
+        .WithEnvironment("Mcp__Resource", resource)
+        .WithEnvironment("Mcp__ExchangeClientId", exchangeClientId);
+
+    // The API names the client a token was exchanged by to tell what was recorded through
+    // MCP: an exchanged token's azp is this client, and nobody else's is.
+    api.WithEnvironment("Mcp__ExchangeClientId", exchangeClientId);
+
+    // The audience the worker gives the mcp:read and mcp:write scopes.
+    realmSettings.WithEnvironment("MCP_RESOURCE", resource);
 }
 
 // Each browser store (and an unpacked development build) may use a different ID.
@@ -233,6 +251,15 @@ if (builder.ExecutionContext.IsRunMode)
 
     realmSettings.WithLocalRealmResetCommand(keycloak, realmReset);
 
+    // The realm's issuer as the browser reaches Keycloak, the web app's /mcp route, and the
+    // client realms.json names -- so running it locally needs no MCP parameters. Keycloak's
+    // endpoint is named http and serves HTTPS whenever Aspire has a certificate to give it.
+    WithMcpIdentity(
+        ReferenceExpression.Create(
+            $"{keycloak.GetEndpoint("http", KnownNetworkIdentifiers.LocalhostNetwork)}/realms/group-split"),
+        ReferenceExpression.Create($"{webOrigin}/mcp"),
+        ReferenceExpression.Create($"groupsplit-mcp-exchange"));
+
     builder
         .AddMauiProject("app", "../GroupSplit.App/GroupSplit.App/GroupSplit.App.csproj")
         .AddWindowsDevice()
@@ -243,6 +270,9 @@ if (builder.ExecutionContext.IsRunMode)
         .AddSeeder("seeder", "../GroupSplit.Seeder")
         .WaitFor(db)
         .WithReference(db)
+        // For the receipt photos, which go to the bucket the API reads them from.
+        .WithReference(storage)
+        .WaitFor(storage)
         .WithKeycloakSeeding(keycloak)
         .WithResetAndSeedCommand()
         .WaitForCompletion(migrations);
@@ -297,6 +327,11 @@ else
 
     var authority = ReferenceExpression.Create(
         $"{hostname}{KeycloakDeploymentExtensions.RelativePath}/realms/group-split");
+
+    WithMcpIdentity(
+        ReferenceExpression.Create($"{builder.AddParameter("mcp-issuer")}"),
+        ReferenceExpression.Create($"{builder.AddParameter("mcp-resource")}"),
+        ReferenceExpression.Create($"{builder.AddParameter("mcp-exchange-client-id")}"));
 
     // Unpublished, like the API: the web app's forwarder carries it, so the browser reaches
     // it on the web origin under its relative path. Keycloak's port stays off the host.

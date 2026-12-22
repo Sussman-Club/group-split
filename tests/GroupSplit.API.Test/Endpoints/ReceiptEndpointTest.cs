@@ -69,9 +69,9 @@ public class ReceiptEndpointTest : IAsyncLifetime
     }
 
     /// <summary>
-    /// The route <c>groupsplit receipts rule</c> calls, completing a bill that divides its
+    /// The route MCP's <c>set_receipt_item_rule</c> calls, completing a bill that divides its
     /// expense. The web's dialog saves the whole bill and got the ledger back that way; this
-    /// route never did, so the CLI left the ledger behind the bill for good.
+    /// route never did, so a rule set line by line left the ledger behind the bill for good.
     /// </summary>
     [Fact]
     public async Task Completing_a_bill_through_the_line_rule_route_divides_the_expense_again()
@@ -430,7 +430,7 @@ public class ReceiptEndpointTest : IAsyncLifetime
             services.AddSingleton(transcription.Object));
 
         using var content = new MultipartFormDataContent();
-        using var file = new ByteArrayContent([1, 2, 3]);
+        using var file = new ByteArrayContent(ReceiptFileBytes.Named("receipt.pdf", 1, 2, 3));
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         content.Add(file, "file", "receipt.pdf");
 

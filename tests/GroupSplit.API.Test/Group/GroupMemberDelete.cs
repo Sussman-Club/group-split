@@ -111,7 +111,7 @@ public class GroupMemberDelete(ApiTestFixture fixture) : ApiUnitTest(fixture)
     /// up or moves their debt onto nobody.
     /// <para>
     /// The balance rides on the problem rather than only in the sentence, because the app
-    /// puts it in front of somebody as an amount to settle and the CLI prints it.
+    /// puts it in front of somebody as an amount to settle, and so does an assistant over MCP.
     /// </para>
     /// </remarks>
     [Fact]
@@ -222,6 +222,14 @@ public class GroupMemberDelete(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         Assert.DoesNotContain(balances, balance => balance.UserId == leaving.Id);
         Assert.Equal(0m, balances.Sum(balance => balance.Balance));
+
+        // Listed among the past members by name, without the email: somebody who left is no
+        // longer the others' contact (#607).
+        var past = await groupService.DescribePastMembers(
+            await groupService.GetGroupPastMembers(group.Id, ct), group.Id).ToListAsync(ct);
+        var gone = Assert.Single(past, person => person.Id == leaving.Id);
+        Assert.Equal(leaving.FirstName, gone.FirstName);
+        Assert.Null(gone.Email);
     }
 
     /// <summary>

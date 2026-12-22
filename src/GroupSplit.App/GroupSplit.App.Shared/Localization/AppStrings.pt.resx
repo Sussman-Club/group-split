@@ -249,8 +249,8 @@
   <data name="{0} · {1} access withdrawn" xml:space="preserve">
     <value>{0} · acesso revogado a {1}</value>
   </data>
-  <data name="{0} · last checked {1:d}" xml:space="preserve">
-    <value>{0} · última verificação {1:d}</value>
+  <data name="{0} · last checked {1:d MMM yyyy}" xml:space="preserve">
+    <value>{0} · última verificação {1:d MMM yyyy}</value>
   </data>
   <data name="{0} · not checked yet" xml:space="preserve">
     <value>{0} · ainda não verificado</value>
@@ -404,9 +404,6 @@
   </data>
   <data name="Add" xml:space="preserve">
     <value>Adicionar</value>
-  </data>
-  <data name="Archive" xml:space="preserve">
-    <value>Arquivar</value>
   </data>
   <data name="Archived" xml:space="preserve">
     <value>Arquivados</value>
@@ -861,12 +858,6 @@
   <data name="Not found - Group Split" xml:space="preserve">
     <value>Não encontrado - Group Split</value>
   </data>
-  <data name="Shared expenses, settled" xml:space="preserve">
-    <value>Despesas partilhadas, contas liquidadas</value>
-  </data>
-  <data name="Split the bill." xml:space="preserve">
-    <value>Divida a conta.</value>
-  </data>
   <data name="Keep the" xml:space="preserve">
     <value>Preserve as</value>
   </data>
@@ -878,39 +869,6 @@
   </data>
   <data name="Get the Android app" xml:space="preserve">
     <value>Obter a aplicação Android</value>
-  </data>
-  <data name="Weekend in Lisbon" xml:space="preserve">
-    <value>Fim de semana em Lisboa</value>
-  </data>
-  <data name="from 2 people" xml:space="preserve">
-    <value>de 2 pessoas</value>
-  </data>
-  <data name="Dinner at Cervejaria" xml:space="preserve">
-    <value>Jantar na Cervejaria</value>
-  </data>
-  <data name="Paid by Anabel" xml:space="preserve">
-    <value>Pago por Anabel</value>
-  </data>
-  <data name="Groups that fit real life" xml:space="preserve">
-    <value>Grupos para a vida real</value>
-  </data>
-  <data name="Flatmates, trips, the five-a-side team. Members come and go, the history stays put." xml:space="preserve">
-    <value>Colegas de casa, viagens, a equipa de futebol. Os membros entram e saem; o histórico permanece.</value>
-  </data>
-  <data name="Split by your rules" xml:space="preserve">
-    <value>Divida pelas suas regras</value>
-  </data>
-  <data name="Equal, by percentage, or a category rule you define once and reuse on every expense." xml:space="preserve">
-    <value>Em partes iguais, por percentagem ou com uma regra de categoria que define uma vez e reutiliza em cada despesa.</value>
-  </data>
-  <data name="Settle in one tap" xml:space="preserve">
-    <value>Liquide com um toque</value>
-  </data>
-  <data name="Balances net out automatically, so you pay the fewest people the smallest amounts." xml:space="preserve">
-    <value>Os saldos compensam-se automaticamente para pagar ao menor número de pessoas e pelo menor montante.</value>
-  </data>
-  <data name="Track what your group spends, split it by the rules you choose, and see at a glance who owes whom. No spreadsheets, no awkward maths." xml:space="preserve">
-    <value>Registe as despesas do grupo, divida-as pelas suas regras e veja de imediato quem deve a quem. Sem folhas de cálculo nem contas complicadas.</value>
   </data>
   <data name="Everyone you share costs with, and where each of you stands." xml:space="preserve">
     <value>Todas as pessoas com quem partilha despesas e o saldo de cada uma.</value>
@@ -2706,8 +2664,8 @@
   <data name="Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places." xml:space="preserve">
     <value>O subtotal, imposto, gorjeta e total devem ser montantes não negativos com até duas casas decimais.</value>
   </data>
-  <data name="Receipt transcription is not switched on for this app yet." xml:space="preserve">
-    <value>A leitura automática de recibos ainda não está ativa.</value>
+  <data name="Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself." xml:space="preserve">
+    <value>A leitura automática de recibos não está disponível neste momento. Pode carregar o recibo e preenchê-lo à mão.</value>
   </data>
   <data name="Recent expenses" xml:space="preserve">
     <value>Despesas recentes</value>
@@ -2949,11 +2907,11 @@
   <data name="Showing {0} of {1}. The totals are the whole bill." xml:space="preserve">
     <value>A mostrar {0} de {1}. Os totais correspondem à conta inteira.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here to join." xml:space="preserve">
-    <value>Inicie sessão ou crie uma conta e voltará aqui para aderir.</value>
+  <data name="Sign in and we will bring you straight back here to join." xml:space="preserve">
+    <value>Inicie sessão e voltará aqui para aderir.</value>
   </data>
-  <data name="Sign in, or create an account, and we will bring you straight back here." xml:space="preserve">
-    <value>Inicie sessão ou crie uma conta e voltará aqui.</value>
+  <data name="Sign in and we will bring you straight back here." xml:space="preserve">
+    <value>Inicie sessão e voltará aqui.</value>
   </data>
   <data name="Sign-in could not be completed. Please try again." xml:space="preserve">
     <value>Não foi possível concluir o início de sessão. Tente novamente.</value>
@@ -4170,9 +4128,6 @@
   <data name="The bill comes to {0} and the expense says {1}. They have to match before it can be divided this way. The difference is {2}." xml:space="preserve">
     <value>A conta soma {0} e a despesa indica {1}. Os valores têm de coincidir para dividir desta forma. A diferença é {2}.</value>
   </data>
-  <data name="Keep the friends." xml:space="preserve">
-    <value>Mantenha a amizade.</value>
-  </data>
   <data name="in your pocket." xml:space="preserve">
     <value>no seu bolso.</value>
   </data>
@@ -4610,12 +4565,6 @@
   </data>
   <data name="Add your first category" xml:space="preserve">
     <value>Adicione a sua primeira categoria</value>
-  </data>
-  <data name="Show this group in your active groups again." xml:space="preserve">
-    <value>Volte a mostrar este grupo nos seus grupos ativos.</value>
-  </data>
-  <data name="Hide this group from your active list. You can restore it anytime." xml:space="preserve">
-    <value>Oculte este grupo da sua lista ativa. Pode restaurá-lo quando quiser.</value>
   </data>
   <data name="Name, description and defaults" xml:space="preserve">
     <value>Altere o nome, a descrição e as opções predefinidas.</value>
@@ -5803,7 +5752,7 @@
 <data name="Balances through" xml:space="preserve"><value>Saldos até</value></data>
 <data name="Leave empty for current balances" xml:space="preserve"><value>Deixe a data vazia para ver os saldos atuais</value></data>
 <data name="Could not load balances for this date." xml:space="preserve"><value>Não foi possível carregar os saldos para esta data.</value></data>
-<data name="Payment date: {0:d}." xml:space="preserve"><value>Data do pagamento: {0:d}.</value></data>
+<data name="Payment date: {0:d MMM yyyy}." xml:space="preserve"><value>Data do pagamento: {0:d MMM yyyy}.</value></data>
   <data name="Your purchases" xml:space="preserve"><value>As suas compras</value></data>
   <data name="{0} purchase waiting for review" xml:space="preserve"><value>{0} compra por rever</value></data>
   <data name="{0} purchases waiting for review" xml:space="preserve"><value>{0} compras por rever</value></data>
@@ -5997,6 +5946,78 @@
   <data name="Entered by you" xml:space="preserve">
     <value>Registrado por você</value>
   </data>
+  <data name="Could not load the repeating expenses." xml:space="preserve">
+    <value>Não foi possível carregar as despesas recorrentes.</value>
+  </data>
+  <data name="Could not save the repeating expense." xml:space="preserve">
+    <value>Não foi possível salvar a despesa recorrente.</value>
+  </data>
+  <data name="Stopped. The expenses it already added stay." xml:space="preserve">
+    <value>Interrompida. As despesas que já adicionou continuam.</value>
+  </data>
+  <data name="Could not stop the repeating expense." xml:space="preserve">
+    <value>Não foi possível interromper a despesa recorrente.</value>
+  </data>
+  <data name="That repeating expense no longer exists." xml:space="preserve">
+    <value>Essa despesa recorrente não existe mais.</value>
+  </data>
+  <data name="Every week" xml:space="preserve">
+    <value>Toda semana</value>
+  </data>
+  <data name="Every month" xml:space="preserve">
+    <value>Todo mês</value>
+  </data>
+  <data name="Every year" xml:space="preserve">
+    <value>Todo ano</value>
+  </data>
+  <data name="Repeats" xml:space="preserve">
+    <value>Repete</value>
+  </data>
+  <data name="Expenses it already added stay as they are." xml:space="preserve">
+    <value>As despesas que já adicionou continuam como estão.</value>
+  </data>
+  <data name="Repeating expenses" xml:space="preserve">
+    <value>Despesas recorrentes</value>
+  </data>
+  <data name="Rent, bills and subscriptions" xml:space="preserve">
+    <value>Aluguel, contas e assinaturas</value>
+  </data>
+  <data name="Nothing repeats yet" xml:space="preserve">
+    <value>Nada se repete ainda</value>
+  </data>
+  <data name="Paused" xml:space="preserve">
+    <value>Pausada</value>
+  </data>
+  <data name="Change {0}" xml:space="preserve">
+    <value>Alterar {0}</value>
+  </data>
+  <data name="Resume {0}" xml:space="preserve">
+    <value>Retomar {0}</value>
+  </data>
+  <data name="Pause {0}" xml:space="preserve">
+    <value>Pausar {0}</value>
+  </data>
+  <data name="Stop {0}" xml:space="preserve">
+    <value>Interromper {0}</value>
+  </data>
+  <data name="Next on {0}" xml:space="preserve">
+    <value>Próxima em {0}</value>
+  </data>
+  <data name="The one on {0} could not be added: {1}" xml:space="preserve">
+    <value>Não foi possível adicionar a de {0}: {1}</value>
+  </data>
+  <data name="Change a repeating expense" xml:space="preserve">
+    <value>Alterar uma despesa recorrente</value>
+  </data>
+  <data name="Stop repeating" xml:space="preserve">
+    <value>Parar de repetir</value>
+  </data>
+  <data name="Stop &#x27;{0}&#x27; for good? The expenses it already added stay." xml:space="preserve">
+    <value>Interromper '{0}' de vez? As despesas que já adicionou continuam.</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Interromper</value>
+  </data>
   <data name="That receipt is no longer here" xml:space="preserve">
     <value>Esse recibo não está mais aqui</value>
   </data>
@@ -6020,5 +6041,215 @@
   </data>
   <data name="Nothing usable could be read from it. Enter the details yourself." xml:space="preserve">
     <value>Não foi possível ler nada útil. Digite os dados você mesmo.</value>
+  </data>
+  <data name="Paused: no charge seen for two months" xml:space="preserve">
+    <value>Em pausa: sem cobrança há dois meses</value>
+  </data>
+  <data name="Matched with the bank" xml:space="preserve">
+    <value>Corresponde ao banco</value>
+  </data>
+  <data name="Price changed from {0} to {1}" xml:space="preserve">
+    <value>O preço mudou de {0} para {1}</value>
+  </data>
+  <data name="No charge in your bank matched the one on {0} ({1})." xml:space="preserve">
+    <value>Nenhuma cobrança no seu banco correspondeu à de {0} ({1}).</value>
+  </data>
+  <data name="No charge in {0}&#x27;s bank matched the one on {1} ({2})." xml:space="preserve">
+    <value>Nenhuma cobrança no banco de {0} correspondeu à de {1} ({2}).</value>
+  </data>
+  <data name="Keep it" xml:space="preserve">
+    <value>Manter</value>
+  </data>
+  <data name="Delete the expense" xml:space="preserve">
+    <value>Eliminar a despesa</value>
+  </data>
+  <data name="Pause it" xml:space="preserve">
+    <value>Pausar</value>
+  </data>
+  <data name="Delete the &#x27;{0}&#x27; expense of {1}? It keeps repeating." xml:space="preserve">
+    <value>Eliminar a despesa &#x27;{0}&#x27; de {1}? Continua a repetir-se.</value>
+  </data>
+  <data name="Not seen in the bank: no charge matched this repeating expense within seven days. Keep it, delete it or pause it from the group&#x27;s Repeating expenses." xml:space="preserve">
+    <value>Não aparece no banco: nenhuma cobrança correspondeu a esta despesa recorrente em sete dias. Mantenha-a, elimine-a ou pause a repetição em Despesas recorrentes do grupo.</value>
+  </data>
+  <data name="Rent, bills and subscriptions. The ones your bank charges every month or every year are found and filed on their own; add any other here." xml:space="preserve">
+    <value>Aluguel, contas e assinaturas. As que o seu banco cobra todo mês ou todo ano são encontradas e registradas sozinhas; adicione aqui qualquer outra.</value>
+  </data>
+  <data name="Found in the bank" xml:space="preserve">
+    <value>Encontrada no banco</value>
+  </data>
+  <data name="Filed when the bank charges it, next around {0}" xml:space="preserve">
+    <value>Registrada quando o banco cobra; a próxima, por volta de {0}</value>
+  </data>
+  <data name="Add a repeating expense" xml:space="preserve">
+    <value>Adicionar uma despesa recorrente</value>
+  </data>
+  <data name="New repeating expense" xml:space="preserve">
+    <value>Nova despesa recorrente</value>
+  </data>
+  <data name="First one on" xml:space="preserve">
+    <value>A primeira em</value>
+  </data>
+  <data name="No charge came from your bank around {0}." xml:space="preserve">
+    <value>Nenhuma cobrança chegou do seu banco por volta de {0}.</value>
+  </data>
+  <data name="No charge came from {0}&#x27;s bank around {1}." xml:space="preserve">
+    <value>Nenhuma cobrança chegou do banco de {0} por volta de {1}.</value>
+  </data>
+  <data name="Notifications, {0} unread" xml:space="preserve">
+    <value>Notificações, {0} não lidas</value>
+  </data>
+  <data name="Notifications - Group Split" xml:space="preserve">
+    <value>Notificações - Group Split</value>
+  </data>
+  <data name="What happened in your groups, whether or not your phone showed it. Kept for 90 days." xml:space="preserve">
+    <value>O que aconteceu nos seus grupos, mesmo que o celular não tenha mostrado. Fica guardado por 90 dias.</value>
+  </data>
+  <data name="Mark all as read" xml:space="preserve">
+    <value>Marcar todas como lidas</value>
+  </data>
+  <data name="Couldn&#x27;t load your notifications." xml:space="preserve">
+    <value>Não foi possível carregar suas notificações.</value>
+  </data>
+  <data name="Nothing yet" xml:space="preserve">
+    <value>Nada por enquanto</value>
+  </data>
+  <data name="When someone adds an expense, settles up or asks you to pay, it shows here." xml:space="preserve">
+    <value>Quando alguém adicionar uma despesa, acertar as contas ou pedir um pagamento, vai aparecer aqui.</value>
+  </data>
+  <data name="Unread" xml:space="preserve">
+    <value>Não lida</value>
+  </data>
+  <data name="An expense was added to {0}." xml:space="preserve">
+    <value>Uma despesa foi adicionada em {0}.</value>
+  </data>
+  <data name="An expense was changed in {0}." xml:space="preserve">
+    <value>Uma despesa foi alterada em {0}.</value>
+  </data>
+  <data name="A settlement was recorded in {0}." xml:space="preserve">
+    <value>Um acerto foi registrado em {0}.</value>
+  </data>
+  <data name="You have a payment request in {0}." xml:space="preserve">
+    <value>Você tem um pedido de pagamento em {0}.</value>
+  </data>
+  <data name="A guest joined {0}." xml:space="preserve">
+    <value>Um convidado entrou em {0}.</value>
+  </data>
+  <data name="A linked bank needs your attention." xml:space="preserve">
+    <value>Um banco conectado precisa da sua atenção.</value>
+  </data>
+  <data name="A new support ticket is ready to review." xml:space="preserve">
+    <value>Há um novo chamado de suporte para revisar.</value>
+  </data>
+  <data name="A customer replied to a support ticket." xml:space="preserve">
+    <value>Um cliente respondeu a um chamado de suporte.</value>
+  </data>
+  <data name="A repeating expense in {0} has no matching charge in your bank." xml:space="preserve">
+    <value>Uma despesa recorrente em {0} não tem uma cobrança correspondente no seu banco.</value>
+  </data>
+  <data name="{1} expenses were added to {0}." xml:space="preserve">
+    <value>{1} despesas foram adicionadas em {0}.</value>
+  </data>
+  <data name="{1} expenses were changed in {0}." xml:space="preserve">
+    <value>{1} despesas foram alteradas em {0}.</value>
+  </data>
+  <data name="{1} settlements were recorded in {0}." xml:space="preserve">
+    <value>{1} acertos foram registrados em {0}.</value>
+  </data>
+  <data name="{1} guests joined {0}." xml:space="preserve">
+    <value>{1} convidados entraram em {0}.</value>
+  </data>
+  <data name="For couples and housemates" xml:space="preserve">
+    <value>Para casais e quem divide a casa</value>
+  </data>
+  <data name="Share the bills." xml:space="preserve">
+    <value>Divida as contas.</value>
+  </data>
+  <data name="Home, this month" xml:space="preserve">
+    <value>Casa, este mês</value>
+  </data>
+  <data name="Weekly groceries" xml:space="preserve">
+    <value>Mercado da semana</value>
+  </data>
+  <data name="Groceries" xml:space="preserve">
+    <value>Mercado</value>
+  </data>
+  <data name="Ask ChatGPT or Claude" xml:space="preserve">
+    <value>Pergunte ao ChatGPT ou ao Claude</value>
+  </data>
+  <data name="Not the bank account." xml:space="preserve">
+    <value>Não a conta do banco.</value>
+  </data>
+  <data name="Each of you pays from your own card. GroupSplit works out everyone&#x27;s share of the rent, groceries and bills, and keeps one running balance between you." xml:space="preserve">
+    <value>Cada um paga com o próprio cartão. O GroupSplit calcula a parte de cada pessoa no aluguel, no mercado e nas contas, e mantém um saldo único entre vocês.</value>
+  </data>
+  <data name="from Sam" xml:space="preserve">
+    <value>de Sam</value>
+  </data>
+  <data name="You paid · your share {0}" xml:space="preserve">
+    <value>Você pagou · sua parte {0}</value>
+  </data>
+  <data name="No joint account needed" xml:space="preserve">
+    <value>Sem conta conjunta</value>
+  </data>
+  <data name="Keep paying from your own cards. GroupSplit records who covered what and nets it into one balance, so settling up is a single transfer." xml:space="preserve">
+    <value>Continuem pagando cada um com o seu cartão. O GroupSplit registra quem pagou o quê e junta tudo num saldo só, então acertar as contas é uma única transferência.</value>
+  </data>
+  <data name="Receipts split line by line" xml:space="preserve">
+    <value>Recibos divididos item por item</value>
+  </data>
+  <data name="Connect your bank and add a photo of the receipt. GroupSplit matches the two, so the shared groceries go to the house and your shampoo stays yours." xml:space="preserve">
+    <value>Conecte seu banco e adicione uma foto do recibo. O GroupSplit liga os dois, então as compras da casa vão para a casa e o seu xampu continua sendo seu.</value>
+  </data>
+  <data name="See what the month cost you" xml:space="preserve">
+    <value>Veja quanto o mês custou para você</value>
+  </data>
+  <data name="Every total comes with your share of it, so you know what you spent and not only what the house did." xml:space="preserve">
+    <value>Cada total vem com a sua parte, para você saber quanto gastou e não só quanto a casa gastou.</value>
+  </data>
+  <data name="Add GroupSplit as a connector and ask in your own words. The answers come from your household&#x27;s expenses." xml:space="preserve">
+    <value>Adicione o GroupSplit como conector e pergunte do seu jeito. As respostas vêm das despesas da sua casa.</value>
+  </data>
+  <data name="What did we spend on groceries this month?" xml:space="preserve">
+    <value>Quanto gastamos no mercado este mês?</value>
+  </data>
+  <data name="Who owes whom right now?" xml:space="preserve">
+    <value>Quem deve a quem agora?</value>
+  </data>
+  <data name="In ChatGPT or Claude, open Settings and add a custom connector." xml:space="preserve">
+    <value>No ChatGPT ou no Claude, abra as Configurações e adicione um conector personalizado.</value>
+  </data>
+  <data name="Paste this address:" xml:space="preserve">
+    <value>Cole este endereço:</value>
+  </data>
+  <data name="Copy the address" xml:space="preserve">
+    <value>Copiar o endereço</value>
+  </data>
+  <data name="Sign in with your GroupSplit account to give it access." xml:space="preserve">
+    <value>Entre com a sua conta do GroupSplit para dar acesso.</value>
+  </data>
+  <data name="Address copied." xml:space="preserve">
+    <value>Endereço copiado.</value>
+  </data>
+  <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
+    <value>Não foi possível copiar. Selecione o endereço e copie à mão.</value>
+  </data>
+  <data name="Everyone in the group can change these settings, and everyone sees the result." xml:space="preserve">
+    <value>Qualquer membro do grupo pode alterar estas definições, e todos veem o resultado.</value>
+  </data>
+  <data name="Only for you" xml:space="preserve">
+    <value>Só para si</value>
+  </data>
+  <data name="These change your own view of the group. The others keep it as it is." xml:space="preserve">
+    <value>Isto altera apenas a forma como vê o grupo. Os outros continuam a vê-lo igual.</value>
+  </data>
+  <data name="Puts it back in your groups list." xml:space="preserve">
+    <value>Volta a colocá-lo na sua lista de grupos.</value>
+  </data>
+  <data name="Moves it out of your groups list. Nothing is deleted, and you can restore it at any time." xml:space="preserve">
+    <value>Retira-o da sua lista de grupos. Nada é apagado e pode restaurá-lo quando quiser.</value>
+  </data>
+  <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
+    <value>Deixa de ver o grupo e já não o pode alterar. Primeiro tem de ter o seu saldo acertado.</value>
   </data>
 </root>

@@ -19,7 +19,7 @@ public class GroupArchiveTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     private IGroupService Groups => GetService<IGroupService>();
     private CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private Task<Data.Entities.Group> AGroup(string name = "Lisbon") =>
+    private Task<Data.Entities.Group> AGroup(string name = "Miami") =>
         Groups.CreateGroup(new CreateGroupRequest { Name = name }, Ct).AsTask();
 
     private async Task<bool> IsArchivedFor(Guid groupId, Guid userId) =>
@@ -118,7 +118,7 @@ public class GroupArchiveTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         await Groups.Archive(group.Id, Ct);
 
         // Renamed.
-        await Groups.UpdateGroup(group.Id, new CreateGroupRequest { Name = "Lisbon 2026" }, Ct);
+        await Groups.UpdateGroup(group.Id, new CreateGroupRequest { Name = "Miami 2026" }, Ct);
 
         // A category added, and an expense recorded under it.
         var categoryId = await CreateCategory(group.Id, "Lodging",
@@ -138,7 +138,7 @@ public class GroupArchiveTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         await JoinGroup(group.Id, other);
         await Groups.RemoveGroupMember(group.Id, other.Id, Ct);
 
-        Assert.Equal("Lisbon 2026",
+        Assert.Equal("Miami 2026",
             (await (await Groups.GetGroupById(group.Id, Ct)).FirstAsync(Ct)).Name);
         Assert.NotEqual(Guid.Empty, expense.Id);
 

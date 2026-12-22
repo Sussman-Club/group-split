@@ -111,10 +111,10 @@ public interface IGroupParticipants
     /// Everyone a group may record money against, members and guests alike.
     /// </summary>
     /// <remarks>
-    /// One query over the users with an <c>OR</c> rather than a union of two, so the rows
+    /// One query over the users, filtered by the union of the two sets of ids, so the rows
     /// cannot be duplicated by a person who somehow answers both halves -- which matters
-    /// because this is what the group's balances are summed over, and a name appearing twice
-    /// there would double what the group thinks it spent.
+    /// because a name appearing twice in a group's balances would double what the group
+    /// thinks it spent.
     /// </remarks>
     IQueryable<User> Of(Guid groupId);
 
@@ -227,12 +227,20 @@ public sealed class GroupParticipants(
     ISplitRuleRevisions revisions,
     IMemberSplitRules memberRules) : IGroupParticipants
 {
+    /// <remarks>
+    /// The ids come from the group's own membership and guest rows, and the users are looked
+    /// up by them. Asking every user "a member, or a guest?" is an OR of two subqueries, which
+    /// Postgres answers by reading the whole user table.
+    /// </remarks>
     public IQueryable<User> Of(Guid groupId) =>
         context.Set<User>()
-            .Where(user => user.Groups.Any(@group => @group.Id == groupId) ||
-                           context.Set<GroupGuest>().Any(guest =>
-                               guest.GroupId == groupId &&
-                               guest.ParticipantUserId == user.Id));
+            .Where(user => context.Set<GroupMembership>()
+                .Where(membership => membership.GroupId == groupId)
+                .Select(membership => membership.UserId)
+                .Concat(context.Set<GroupGuest>()
+                    .Where(guest => guest.GroupId == groupId)
+                    .Select(guest => guest.ParticipantUserId))
+                .Contains(user.Id));
 
     public async Task<IReadOnlyCollection<Guid>> IdsOf(Guid groupId, CancellationToken ct = default) =>
         await Of(groupId).Select(user => user.Id).ToListAsync(ct);

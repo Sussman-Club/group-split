@@ -409,8 +409,8 @@ else
     /// <para>
     /// Written here rather than handed to the page like the caller's own lines: those open
     /// the settle dialog, which is built around "you" on one end, and this has two names
-    /// and no "you" in it. It goes through the page state service, so the write is the same
-    /// command the CLI's record-repayment uses and is announced the same way.
+    /// and no "you" in it. It goes through the page state service, so it is announced the
+    /// way every other write on the page is.
     /// </para>
     /// </remarks>
     private async Task RecordBetweenGuestsAsync(SettlementPayment payment)
@@ -425,7 +425,7 @@ else
                 x => x.ContentText,
                 Loc["Record that {0} paid {1} {2}? ", payment.FromUserName, payment.ToUserName, payment.Amount.ToMoney()].Value +
                 Loc["Both of them are guests, so this goes in the group's ledger for them."].Value +
-                (through is { } paymentDay ? " " + Loc["Payment date: {0:d}.", paymentDay].Value : "")
+                (through is { } paymentDay ? " " + Loc["Payment date: {0:d MMM yyyy}.", paymentDay].Value : "")
             },
             { x => x.ButtonText, Loc["Record"].Value }
         };

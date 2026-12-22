@@ -162,4 +162,10 @@ public class BankTransaction : Entity
     public required string RawJson { get; set; }
 
     public required DateTimeOffset ImportedAt { get; set; }
+
+    /// <summary>
+    /// When the app filed it on its own, as the charge of a repeating expense. A row that
+    /// comes back to the inbox because its expense was deleted is left for a person.
+    /// </summary>
+    public DateTimeOffset? AutoFiledAt { get; set; }
 }

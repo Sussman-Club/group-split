@@ -57,11 +57,14 @@ RenderModeConfig.Initialize(renderModePreference);
 
 builder.Services.AddRazorComponents()
     .RegisterPersistentService<GroupsTracker>(RenderMode.InteractiveAuto)
-    .RegisterPersistentService<TransactionsTracker>(RenderMode.InteractiveAuto)
     // Marked persistent like the others and never registered, so the plan the prerender
     // read was read again by the interactive side on every page, for the nav badge.
     .RegisterPersistentService<SettleTracker>(RenderMode.InteractiveAuto)
     .RegisterPersistentService<UserTracker>(RenderMode.InteractiveAuto)
+    // The home page's reads and the inbox badge's counts, so the live page shows what the
+    // prerender read instead of reading it again (#593).
+    .RegisterPersistentService<DashboardTracker>(RenderMode.InteractiveAuto)
+    .RegisterPersistentService<InboxCountsTracker>(RenderMode.InteractiveAuto)
     .AddRenderModeComponents();
 
 builder.Services.AddMudServices();
@@ -103,8 +106,8 @@ else
 // Only pages get the friendly 404. The forwarders must answer with their real
 // status: re-executing an API 401 at /not-found lands on a Blazor page carrying
 // [Authorize], which challenges OpenID Connect and turns the 401 into a 302 to
-// Keycloak that a fetch cannot follow -- and that a CLI cannot follow either,
-// which is why /native is excluded here as well as /api.
+// Keycloak that a fetch cannot follow -- and that a client holding a token cannot
+// follow either, which is why /native is excluded here as well as /api.
 app.UseWhen(
     context => !context.Request.Path.StartsWithSegments("/api")
                && !context.Request.Path.StartsWithSegments("/native")

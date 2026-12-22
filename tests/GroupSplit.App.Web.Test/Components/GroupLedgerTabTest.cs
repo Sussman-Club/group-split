@@ -159,7 +159,6 @@ public class GroupLedgerTabTest : ComponentTest
         Services.AddSingleton(_transactions.Object);
         Services.AddSingleton(_commands.Object);
         Services.AddSingleton(_dialogs.Object);
-        Services.AddSingleton(Mock.Of<ITransactionsPageStateService>());
     }
 
     private IRenderedComponent<GroupLedgerTab> Render() =>

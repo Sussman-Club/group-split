@@ -56,6 +56,7 @@ builder.Services.AddReceiptStorage(builder.Configuration);
 builder.Services.AddReceiptTranscription(builder.Configuration);
 builder.Services.AddFilingSuggestions(builder.Configuration);
 builder.Services.AddDomainServices();
+builder.Services.Configure<PaidOperationOptions>(builder.Configuration.GetSection(PaidOperationOptions.SectionName));
 
 // The Data Protection key ring the bank access tokens are encrypted with, in the app
 // database and itself encrypted with a certificate the deployment holds as a secret.
@@ -74,7 +75,6 @@ builder.Services.AddSingleton<IValidateOptions<BankingOptions>, BankingOptionsVa
 // the bank features say bank sync is off, which is the honest answer.
 builder.Services.AddPlaidConnector(builder.Configuration);
 
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApiDocuments();
 
 builder.Services.AddApiValidation();

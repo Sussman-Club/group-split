@@ -27,7 +27,7 @@ public class GroupSelectionTest
 {
     private static readonly Guid Me = Guid.NewGuid();
     private static readonly GroupResponse Flat = new(Guid.NewGuid(), "Flat", 2);
-    private static readonly GroupResponse Trip = new(Guid.NewGuid(), "Weekend in Lisbon", 3);
+    private static readonly GroupResponse Trip = new(Guid.NewGuid(), "Weekend in Miami", 3);
 
     /// <summary>Held open so the trip's answer can be made to arrive when the test says.</summary>
     private readonly TaskCompletionSource _tripAnswers = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -211,7 +211,7 @@ public class GroupSelectionTest
         _tripAnswers.SetResult();
         await page.EnsureSelectedLoadedAsync();
 
-        Assert.Equal("Dinner in Weekend in Lisbon", Assert.Single(page.Transactions!.Items).Name);
+        Assert.Equal("Dinner in Weekend in Miami", Assert.Single(page.Transactions!.Items).Name);
         Assert.False(page.IsLoading);
     }
 
@@ -225,6 +225,7 @@ public class GroupSelectionTest
     {
         var page = Build();
         await page.IsReadyTask;
+        page.OnGroupsChanged += () => { };
 
         var before = page.Transactions;
 
@@ -264,7 +265,7 @@ public class GroupSelectionTest
         await page.EnsureSelectedLoadedAsync();
 
         Assert.Equal(1, TransactionReads(Trip.Id));
-        Assert.Equal("Dinner in Weekend in Lisbon", Assert.Single(page.Transactions!.Items).Name);
+        Assert.Equal("Dinner in Weekend in Miami", Assert.Single(page.Transactions!.Items).Name);
         Assert.Equal(96m, page.Balance!.NetBalances.Single().Balance);
     }
 
@@ -283,7 +284,7 @@ public class GroupSelectionTest
 
         await page.EnsureSelectedLoadedAsync();
 
-        Assert.Equal("Dinner in Weekend in Lisbon", Assert.Single(page.Transactions!.Items).Name);
+        Assert.Equal("Dinner in Weekend in Miami", Assert.Single(page.Transactions!.Items).Name);
     }
 
     /// <summary>
@@ -307,7 +308,7 @@ public class GroupSelectionTest
         await page.EnsureSelectedLoadedAsync();
 
         Assert.Equal(0, TransactionReads(Trip.Id));
-        Assert.Equal("Dinner in Weekend in Lisbon", Assert.Single(page.Transactions!.Items).Name);
+        Assert.Equal("Dinner in Weekend in Miami", Assert.Single(page.Transactions!.Items).Name);
     }
 
     /// <summary>

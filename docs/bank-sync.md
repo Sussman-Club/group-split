@@ -107,7 +107,9 @@ from [GroupSplit.Jobs](../src/GroupSplit.Jobs/README.md) and registered in
 
 The sweep dispatches rather than syncing in place, so a slow bank holds up nobody else and each
 connection fails on its own. By default the queue is an in-memory channel drained by a hosted
-worker; a deployment that wants a queue service keeps the handler registrations and points the
+worker, one job at a time. The sweep's syncs are marked `Swept` and go in a second lane that
+the worker only reads when the first is empty, so a webhook or Sync now never waits behind
+every connection there is. A deployment that wants a queue service keeps the handler registrations and points the
 dispatcher and receiver at that transport, as the Jobs README describes. A job that throws is
 logged at error with its type and the record's `ToString`, which is why jobs carry ids and
 nothing secret. There is no retry scheme: the next webhook, Sync now or tomorrow's sweep picks

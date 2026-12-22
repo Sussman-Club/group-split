@@ -116,18 +116,28 @@ do, does not cost the uploader their copy. A bill that came from somebody's rece
 goes back there as waiting, with its original file, the same as when the expense itself is
 deleted. Only a bill typed straight onto the expense is removed.
 
-## Open points from the access review (#456)
+Only the files the uploader added go back with the bill. A file another member added to the
+expense stays on it when the bill comes off, and goes with the expense when it is deleted.
+It used to follow the bill into the uploader's inbox, where they could read or delete it
+after leaving the group.
 
-Found while checking the rules above, and left as they are until somebody decides:
+## Settled after the access review (#456, #607)
 
-- An uploader keeps reading a receipt they filed (`GET /receipts/inbox/{id}` and the
-  added list) after leaving the expense's group, including later edits to its items. The
-  file itself is not served to them.
-- `merchantId` on an expense or inbox receipt only has to exist. Attaching an id that only
-  another account had used makes that merchant readable through `GET /merchants/{id}`.
-  The ids are random, so this needs one already leaked.
-- `POST /users/me/settle` locks the named person's account before checking that the two
-  share a group. The lock is brief and per request.
+- Merchants are a shared directory. `POST /merchants` with a name the directory already
+  knows answers with that merchant, and a `merchantId` only has to exist; `GET /merchants`
+  still lists only the merchants on the caller's own expenses, bank rows and receipts.
+- A filed receipt is readable by its uploader only while they can read its expense: they
+  paid it, or they are still in its group. After leaving, it is not found.
+- A bank row is always filed as paid by its owner. A member deleting the expense sends
+  the row back to the owner's inbox, since the charge is unaccounted for again.
+- Members see each other's email. Past members are listed by name only.
+- A row filed with no name and no merchant is named after its description without card
+  digits, payment words or reference numbers.
+
+Settling with one person and recording a repayment no longer lock anybody's account before
+checking that the caller may act on them; `StrangerLockTest` covers all three ways in.
+A receipt line naming another group's split rule version is refused as not found, the same
+as an id that does not exist.
 
 ## What a departure fixes in place
 

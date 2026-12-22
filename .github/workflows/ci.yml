@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.403'
       # Folder mode includes the mobile source without installing MAUI workloads.
@@ -86,7 +86,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           # Exact versions bypass the channel redirect to the inaccessible storage origin.
           dotnet-version: '10.0.403'
@@ -199,7 +199,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: test-results
           path: TestResults/
@@ -219,8 +219,8 @@ jobs:
     # A backstop only. The suite bounds its own waits (see AppHostFixture), so a stall
     # should fail with the resource states rather than run out the clock; this is here
     # so that a hang somewhere those timeouts do not reach cannot hold a runner for the
-    # six-hour default. Locally the whole run takes about 40 seconds once images are
-    # cached, so the budget is almost entirely image pulls on a cold runner.
+    # six-hour default. On a runner the test step takes five to six minutes, so the rest
+    # of the budget is room for image pulls on a cold runner.
     timeout-minutes: 25
 
     steps:
@@ -287,7 +287,7 @@ jobs:
           echo "Using Aspire CLI $version from the AppHost package."
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           # Exact versions bypass the channel redirect to the inaccessible storage origin.
           dotnet-version: '10.0.403'
@@ -365,17 +365,18 @@ jobs:
             exit 1
           fi
 
+      # No coverage here: the report above is made from the unit suites alone, and the
+      # collector rewrites some of the API's methods into ones the runtime refuses to run
+      # (InvalidProgramException), a different one from branch to branch.
       - name: Test
         run: |
           dotnet test --project tests/GroupSplit.AppHost.Test/GroupSplit.AppHost.Test.csproj \
             -c Release --no-build --results-directory TestResults \
-            -- --report-trx --report-trx-filename apphost-tests.trx \
-               --coverage --coverage-settings tests/coverage.config \
-               --coverage-output-format cobertura --coverage-output apphost.cobertura.xml
+            -- --report-trx --report-trx-filename apphost-tests.trx
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: integration-test-results
           path: TestResults/

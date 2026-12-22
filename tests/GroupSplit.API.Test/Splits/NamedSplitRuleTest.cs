@@ -217,8 +217,8 @@ public class NamedSplitRuleTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         var expense = await AnExpense(groupId, 60.00m, splitRuleId: theirs.Id);
 
-        // Asking outright, which is what the dialog's "Automatically" and the CLI's
-        // --redivide send: an expense divided by a rule somebody named has nothing else to
+        // Asking outright, which is what the dialog's "Automatically" and MCP's
+        // redivide send: an expense divided by a rule somebody named has nothing else to
         // say "never mind who it was for" with.
         var edit = await Transactions.GetUpdateModel(expense.Id, Ct);
         edit!.Splits = null;

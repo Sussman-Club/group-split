@@ -67,7 +67,7 @@
                   Placeholder="@Loc["Search merchants or items"]" aria-label="@Loc["Search merchants or items"]"
                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Class="gs-receipt-search" />
     <DateRangeFilter Value="_dateRange" ValueChanged="SetDateRange" />
-    @if (_filter != ReceiptFilter.Added && _visibleRows.Count > 0)
+    @if (_filter != ReceiptFilter.Added && MatchCount > 0)
     {
         <MudButton Variant="@(_selectMode ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Rounded.Checklist" Disabled="_busy" OnClick="@(_selectMode ? StopSelection : StartSelection)">@(_selectMode ? Loc["Done"] : Loc["Select"])</MudButton>
     }
@@ -80,7 +80,7 @@
 <div class="gs-inbox-results" aria-busy="@_loading">
 <div class="gs-inbox-results-content" @key="(_filter, showLoading)">
 <LoadView Skeleton="SkeletonLayout.Inbox" Loading="@showLoading" Failed="@(_rows is null && !_uploading)" Retry="Load">
-@if (_rows is { Count: 0 })
+@if (NothingAtAll)
 {
     <div class="gs-card gs-empty gs-receipt-empty">
         <MudIcon Icon="@Icons.Material.Rounded.ReceiptLong" />
@@ -98,7 +98,7 @@
         }
     </div>
 }
-else if (_rows is not null && _visibleRows.Count == 0)
+else if (_rows is not null && MatchCount == 0)
 {
     <div class="gs-card gs-empty gs-receipt-empty" role="status"><MudIcon Icon="@Icons.Material.Rounded.SearchOff" /><h3>@Loc["No receipts match your filters."]</h3><MudButton OnClick="ClearFilters">@Loc["Clear filters"]</MudButton></div>
 }
@@ -120,7 +120,7 @@ else if (_rows is not null)
             <div class="gs-receipt-inbox-thumb">
                 <MerchantMark MerchantName="@(row.MerchantDisplayName ?? row.Receipt.MerchantName)" MerchantLogoUrl="@ReceiptLogo(row)" />
             </div>
-            <div class="gs-receipt-inbox-copy"><strong>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["New receipt"].Value)</strong><span>@(row.Receipt.PurchaseDate?.ToString("MMM d, yyyy") ?? Loc["Add purchase date"].Value) · @(source is null ? Loc["Manual entry"].Value : source.ContentType == "application/pdf" ? "PDF" : Loc["Photo"].Value)</span>@if (_filter == ReceiptFilter.Added && row.ExpenseName is not null) { <span>@Loc["Added to: {0}", row.ExpenseName]</span> }@if (row.PossibleDuplicates.Count > 0) { <span class="gs-receipt-duplicate">@Loc["Possible duplicate receipt"]</span> }@if (row.ExpenseId is null && ReceiptInboxReview.IsUnread(row)) { <span class="gs-receipt-unread-label">@Loc["Not read yet"]</span> }</div>
+            <div class="gs-receipt-inbox-copy"><strong>@(row.MerchantDisplayName ?? row.Receipt.MerchantName ?? Loc["New receipt"].Value)</strong><span>@(row.Receipt.PurchaseDate?.ToString("d MMM yyyy") ?? Loc["Add purchase date"].Value) · @(source is null ? Loc["Manual entry"].Value : source.ContentType == "application/pdf" ? "PDF" : Loc["Photo"].Value)</span>@if (_filter == ReceiptFilter.Added && row.ExpenseName is not null) { <span>@Loc["Added to: {0}", row.ExpenseName]</span> }@if (row.PossibleDuplicates.Count > 0) { <span class="gs-receipt-duplicate">@Loc["Possible duplicate receipt"]</span> }@if (row.ExpenseId is null && ReceiptInboxReview.IsUnread(row)) { <span class="gs-receipt-unread-label">@Loc["Not read yet"]</span> }</div>
             <div class="gs-receipt-inbox-end"><Money Value="@row.Receipt.Total" Currency="@row.Currency" /></div>
         </a>
         @if (_selectMode) { }
@@ -144,7 +144,7 @@ else if (_rows is not null)
                 else if (_expenseMatches.TryGetValue(row.Id, out var match))
                 {
                     <div class="gs-inbox-suggestion is-highlighted">
-                        <div class="gs-inbox-suggestion-copy"><span class="gs-inbox-suggestion-label"><MudIcon Icon="@Icons.Material.Rounded.CompareArrows" Size="Size.Small" />@(match.HasReceipt ? Loc["Possible duplicate receipt"] : Loc["Possible match"])</span><strong>@match.Name</strong><small>@match.Amount.ToString("N2") @match.Currency · @Clock.Day(match.DateTime).ToString("d")</small></div>
+                        <div class="gs-inbox-suggestion-copy"><span class="gs-inbox-suggestion-label"><MudIcon Icon="@Icons.Material.Rounded.CompareArrows" Size="Size.Small" />@(match.HasReceipt ? Loc["Possible duplicate receipt"] : Loc["Possible match"])</span><strong>@match.Name</strong><small>@match.Amount.ToString("N2") @match.Currency · @Clock.Day(match.DateTime).ToString("d MMM yyyy")</small></div>
                         <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy" aria-label="@Loc["Review possible match: {0}", match.Name]" OnClick="@(() => AttachMatch(row, match))">@Loc["Review"]</MudButton>
                     </div>
                 }
@@ -171,10 +171,10 @@ else if (_rows is not null)
         }
         </div>
     }
-    @if (_pageRows.Count < _visibleRows.Count)
+    @if (_pageRows.Count < MatchCount)
     {
         <div class="gs-inbox-show-more">
-            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ShowMore">@Loc["Show more ({0} of {1})", _pageRows.Count, _visibleRows.Count]</MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ShowMore">@Loc["Show more ({0} of {1})", _pageRows.Count, MatchCount]</MudButton>
         </div>
     }
     </div>
@@ -279,6 +279,19 @@ else if (_rows is not null)
     private List<ReceiptInboxResponse> _pageRows = [];
     private const int PageSize = 25;
     private int _shownCount = PageSize;
+    /// <summary>
+    /// Added and ignored receipts are searched, dated and paged by the server (#593): the
+    /// added list grows with every expense that has a receipt, and was downloaded whole to
+    /// show twenty-five of them. Waiting receipts are still read whole, since every one of
+    /// them is checked for matches and can be selected.
+    /// </summary>
+    private bool Paged => _filter != ReceiptFilter.Waiting;
+    /// <summary>How many receipts the server holds for the filters shown, when <see cref="Paged"/>.</summary>
+    private int _total;
+    private int _serverPage;
+    private int MatchCount => Paged ? _total : _visibleRows.Count;
+    private bool Filtered => !string.IsNullOrWhiteSpace(_search) || _dateRange.Days(Clock.Today) is not { From: null, To: null };
+    private bool NothingAtAll => _rows is not null && (Paged ? _total == 0 && !Filtered : _rows.Count == 0);
     private string? _search;
     private DateFilter _dateRange = DateFilter.AllTime;
     private enum ReceiptFilter { Waiting, Added, Ignored }
@@ -315,7 +328,7 @@ else if (_rows is not null)
         _dateRange = ListingQuery.ParseRange(asked.Range, asked.From, asked.To, DateFilter.AllTime);
         if (previous != _filter) { StopSelection(); }
         if (first || previous != _filter) { _shownCount = PageSize; _rows = null; await Load(); }
-        else { _shownCount = PageSize; ApplyFilters(); }
+        else { _shownCount = PageSize; await Refilter(); }
     }
     private void WriteUrl()
     {
@@ -328,6 +341,7 @@ else if (_rows is not null)
     }
     private void ApplyFilters()
     {
+        if (Paged) { _visibleRows = _rows ?? []; _pageRows = _visibleRows; return; }
         var search = _search?.Trim();
         var bounds = _dateRange.Days(Clock.Today);
         _visibleRows = (_rows ?? []).Where(row =>
@@ -340,10 +354,27 @@ else if (_rows is not null)
         }).ToList();
         _pageRows = _visibleRows.Take(_shownCount).ToList();
     }
-    private void ShowMore() { _shownCount += PageSize; ApplyFilters(); }
-    private void SearchChanged() { _shownCount = PageSize; ApplyFilters(); WriteUrl(); }
-    private void SetDateRange(DateFilter range) { _shownCount = PageSize; _dateRange = range; ApplyFilters(); WriteUrl(); }
-    private void ClearFilters() { _shownCount = PageSize; _search = null; _dateRange = DateFilter.AllTime; ApplyFilters(); WriteUrl(); }
+    private async Task ShowMore()
+    {
+        if (!Paged) { _shownCount += PageSize; ApplyFilters(); return; }
+        var token = _suggestionLoad?.Token ?? CancellationToken.None;
+        PagedResponseOfReceiptInboxResponse? next = null;
+        if (!await Errors.TryAsync(async () => next = await ReadPage(_serverPage + 1, token), Loc["Could not load receipts."].Value) || next is null || token.IsCancellationRequested) return;
+        _rows = [.. _rows ?? [], .. next.Items.Where(row => _rows?.All(shown => shown.Id != row.Id) != false)];
+        (_total, _serverPage) = (next.TotalCount, next.Page);
+        ApplyFilters();
+    }
+    private async Task SearchChanged() { _shownCount = PageSize; WriteUrl(); await Refilter(); }
+    private async Task SetDateRange(DateFilter range) { _shownCount = PageSize; _dateRange = range; WriteUrl(); await Refilter(); }
+    private async Task ClearFilters() { _shownCount = PageSize; _search = null; _dateRange = DateFilter.AllTime; WriteUrl(); await Refilter(); }
+    /// <summary>The filters changed: narrow what is held, or ask the server again.</summary>
+    private Task Refilter() { if (Paged) return Load(); ApplyFilters(); return Task.CompletedTask; }
+    private Task<PagedResponseOfReceiptInboxResponse> ReadPage(int page, CancellationToken ct)
+    {
+        var bounds = _dateRange.Days(Clock.Today);
+        return Client.PageReceiptInboxAsync(_filter == ReceiptFilter.Added ? ReceiptInboxListStatus.Added : ReceiptInboxListStatus.Ignored,
+            string.IsNullOrWhiteSpace(_search) ? null! : _search.Trim(), bounds.From, bounds.To, page, PageSize, ct);
+    }
     private string FilterLabel(ReceiptFilter status) => status switch { ReceiptFilter.Waiting => Loc["Waiting"], ReceiptFilter.Added => Loc["Added"], _ => Loc["Ignored"] };
     private async Task SetFilter(ReceiptFilter status) { if (_filter == status) return; StopSelection(); _filter = status; _shownCount = PageSize; _rows = null; WriteUrl(); await Load(); }
     private Task OpenExpense(Guid id) => Dialogs.ShowAsync<TransactionDetailsDialog>(Loc["Transaction Details"].Value,
@@ -401,7 +432,12 @@ else if (_rows is not null)
     }
     private async Task Load()
     {
-        _loading = true;
+        // A new search over rows already shown keeps them until the answer lands, rather
+        // than dropping to the skeleton on every pause in typing.
+        _loading = !(Paged && _rows is not null);
+        // A prerender's rows are thrown away and read again once the page is live (#593);
+        // the skeleton shows until then.
+        if (!RendererInfo.IsInteractive) return;
         _suggestionLoad?.Cancel();
         _suggestionLoad?.Dispose();
         _suggestionLoad = new CancellationTokenSource();
@@ -410,7 +446,14 @@ else if (_rows is not null)
         _expenseMatches.Clear();
         _checking = false;
         try { await Errors.TryAsync(async () => {
-            var loaded = (await (_filter switch { ReceiptFilter.Added => Client.ListAddedReceiptInboxAsync(token), ReceiptFilter.Ignored => Client.ListIgnoredReceiptInboxAsync(token), _ => Client.ListReceiptInboxAsync(token) })).ToList();
+            List<ReceiptInboxResponse> loaded;
+            if (Paged)
+            {
+                var first = await ReadPage(1, token);
+                if (token.IsCancellationRequested) return;
+                (loaded, _total, _serverPage) = ([.. first.Items], first.TotalCount, first.Page);
+            }
+            else loaded = [.. await Client.ListReceiptInboxAsync(token)];
             if (token.IsCancellationRequested) return;
             _rows = loaded;
             ApplyFilters();
@@ -446,27 +489,26 @@ else if (_rows is not null)
     {
         try
         {
-            foreach (var batch in rows.Where(row => row.Receipt.PurchaseDate.HasValue && row.Receipt.Total != 0).Chunk(4))
+            // One request per fifty rows rather than one per row (#593).
+            foreach (var batch in rows.Where(row => row.Receipt.PurchaseDate.HasValue && row.Receipt.Total != 0).Chunk(ReceiptInboxMatchesRequest.MaxRows))
             {
-                var results = await Task.WhenAll(batch.Select(async row =>
+                ICollection<ReceiptInboxMatches> results;
+                try
                 {
-                    try
-                    {
-                        var day = row.Receipt.PurchaseDate!.Value.DayNumber;
-                        var matches = await Client.MatchReceiptInboxAsync(row.Id, ct);
-                        var match = matches.OrderBy(match =>
-                            Math.Abs(DateOnly.FromDateTime(match.DateTime.UtcDateTime).DayNumber - day)).FirstOrDefault();
-                        return (row.Id, Match: match);
-                    }
-                    catch (Exception exception) when (ApiErrors.IsApiFailure(exception)) { return (row.Id, Match: (ReceiptExpenseCandidate?)null); }
-                }));
+                    results = await Client.MatchReceiptInboxRowsAsync(new ReceiptInboxMatchesRequest { ReceiptIds = batch.Select(row => row.Id).ToArray() }, ct);
+                }
+                catch (Exception exception) when (ApiErrors.IsApiFailure(exception)) { continue; }
                 if (ct.IsCancellationRequested) return;
+                var days = batch.ToDictionary(row => row.Id, row => row.Receipt.PurchaseDate!.Value.DayNumber);
                 await InvokeAsync(() =>
                 {
                     if (ct.IsCancellationRequested) return;
-                    foreach (var (id, match) in results)
+                    foreach (var result in results)
                     {
-                        if (match is not null) _expenseMatches[id] = match;
+                        if (!days.TryGetValue(result.ReceiptId, out var day)) continue;
+                        var match = result.Candidates.OrderBy(match =>
+                            Math.Abs(DateOnly.FromDateTime(match.DateTime.UtcDateTime).DayNumber - day)).FirstOrDefault();
+                        if (match is not null) _expenseMatches[result.ReceiptId] = match;
                     }
                 });
             }

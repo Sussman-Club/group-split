@@ -84,6 +84,7 @@ public static class ErrorMessages
         [ErrorCodes.SupportTicketChanged] = "This ticket changed. Refresh it before trying again.",
         [ErrorCodes.InvalidSupportReport] = "Check your support report and try again.",
         [ErrorCodes.SplitRuleNotFound] = "That split rule no longer exists.",
+        [ErrorCodes.RecurringExpenseNotFound] = "That repeating expense no longer exists.",
 
         // A bill is the exception rather than the rule, so this reads as a statement about
         // the expense rather than as something having gone missing.
@@ -92,7 +93,7 @@ public static class ErrorMessages
         [ErrorCodes.ReceiptItemNotFound] = "That line is no longer on the bill.",
         [ErrorCodes.ReceiptAttachmentNotFound] = "That receipt file is no longer attached to this expense.",
         [ErrorCodes.ReceiptAttachmentInvalid] = "Choose a JPG, PNG, WebP, or PDF file no larger than 10 MB.",
-        [ErrorCodes.ReceiptTranscriptionUnavailable] = "Receipt transcription is not switched on for this app yet.",
+        [ErrorCodes.ReceiptTranscriptionUnavailable] = "Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself.",
         [ErrorCodes.ReceiptTranscriptionProviderUnavailable] = "We could not read that receipt just now. Please try again in a few minutes, or enter the details yourself.",
         [ErrorCodes.ReceiptAlreadyFiled] = "This receipt has already been filed. Refresh your inbox.",
         [ErrorCodes.ReceiptAlreadyAttached] = "That expense already has an itemized receipt. Choose another expense.",
@@ -162,8 +163,8 @@ public static class ErrorMessages
             "This category still has expenses filed under it. Archive it instead to stop being offered it.",
         [ErrorCodes.SplitRuleNameTaken] = "This group already has a rule with that name.",
         [ErrorCodes.SplitRuleInUse] = "This split is in use. A category still points at it, or an expense was divided by it.",
-        // The first two reach a person only through the CLI: writing a rule's past wholesale
-        // is a migration tool, not a dialog. The table is complete by policy anyway, and the
+        // The app never causes the first two: writing a rule's past wholesale is a migration
+        // tool an assistant has, not a dialog. The table is complete by policy anyway, and the
         // fallback it would otherwise give is the flat "That is not possible right now".
         // The third is reachable from the app, where the edit dialog offers to correct which
         // version divided an expense.
@@ -179,7 +180,7 @@ public static class ErrorMessages
             "This is a rule the group was given rather than wrote, so it cannot be changed. "
             + "Create a rule of your own to divide differently.",
         // Not reachable from the app, which stopped offering "by the bill" as a kind somebody
-        // writes once every group was given one. Carried because the CLI can still ask.
+        // writes once every group was given one. Carried because the table is complete by policy.
         [ErrorCodes.SplitRuleBillIsProvisioned] =
             "This group already has its rule for dividing an expense by its own bill, and a "
             + "second would divide exactly the same way.",

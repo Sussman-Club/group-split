@@ -92,6 +92,14 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(device => device.UserId);
             entity.HasOne<User>().WithMany().HasForeignKey(device => device.UserId).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.Property(notification => notification.Text).HasMaxLength(Notification.TextLength).IsRequired();
+            entity.HasIndex(notification => new { notification.UserId, notification.CreatedAt });
+            // The daily sweep removes by age across every account.
+            entity.HasIndex(notification => notification.CreatedAt);
+            entity.HasOne<User>().WithMany().HasForeignKey(notification => notification.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<BackgroundJob>(entity =>
         {
             entity.Property(job => job.Type).HasMaxLength(128).IsRequired();
@@ -365,6 +373,24 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<RecurringExpense>(entity =>
+        {
+            entity.Property(recurring => recurring.Template).IsRequired();
+            entity.Property(recurring => recurring.Frequency).HasConversion<string>().HasMaxLength(16).IsRequired();
+            entity.Property(recurring => recurring.NextOn).IsConcurrencyToken();
+            entity.Property(recurring => recurring.Problem).HasMaxLength(512);
+            entity.HasOne(recurring => recurring.Group).WithMany().HasForeignKey(recurring => recurring.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(recurring => recurring.EnteredBy).WithMany().HasForeignKey(recurring => recurring.EnteredById)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The job's question: which are due, among those still running.
+            entity.HasIndex(recurring => new { recurring.StoppedAt, recurring.PausedAt, recurring.NextOn });
+            entity.Property(recurring => recurring.AmountVaries).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.PausedForNoCharge).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.NameDrifts).IsRequired().HasDefaultValue(false);
+            entity.Property(recurring => recurring.PreviousAmount).HasPrecision(18, 2);
+        });
+
         modelBuilder.Entity<Group>(entity =>
         {
             entity.Property(group => group.Name).HasMaxLength(64).IsRequired();
@@ -391,8 +417,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .WithMany()
                 .HasForeignKey(group => group.DefaultSplitRuleId)
                 .OnDelete(DeleteBehavior.NoAction);
-
-            entity.HasIndex(group => group.Name);
         });
 
         modelBuilder.Entity<SplitRule>(entity =>
@@ -644,7 +668,14 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(transaction => transaction.DateTime);
-            entity.HasIndex(transaction => transaction.Name);
+
+            // What each member paid in a group, and the group's expense ids the owed side
+            // joins splits to. The PostgreSQL context makes it covering (#336).
+            entity.HasIndex(transaction => new { transaction.GroupId, transaction.UserId });
+
+            // A person's own expenses in a date range: the /transactions listing and the
+            // duplicate check. It also backs the payer's foreign key.
+            entity.HasIndex(transaction => new { transaction.UserId, transaction.DateTime });
 
             // Every expense listing filters on the group and orders by the date, and EF
             // adds the discriminator to that predicate itself, so the three travel
@@ -667,6 +698,21 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(expense => expense.CategoryId);
+
+            // Set null, not cascade: the expenses a repeating expense created are the group's
+            // history whatever happens to the schedule.
+            entity.HasOne(expense => expense.RecurringExpense)
+                .WithMany()
+                .HasForeignKey(expense => expense.RecurringExpenseId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(expense => expense.RecurringExpenseId);
+
+            // By name, like the source. Existing rows read None, which is what they are.
+            entity.Property(expense => expense.BankCheck)
+                .HasConversion<string>()
+                .HasMaxLength(16)
+                .HasDefaultValue(OccurrenceBankCheck.None);
         });
 
         modelBuilder.Entity<Transfer>();
@@ -906,7 +952,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(i => i.Name).HasMaxLength(128).IsRequired();
             entity.Property(i => i.NormalizedName).HasMaxLength(128).IsRequired();
             entity.Property(i => i.Description).HasMaxLength(1000);
-            entity.HasIndex(i => i.NormalizedName);
             entity.Property(i => i.UnitPrice).HasPrecision(18, 2);
             entity.Property(i => i.Quantity).HasPrecision(18, 3);
             entity.Property(i => i.TotalPrice).HasPrecision(18, 2);

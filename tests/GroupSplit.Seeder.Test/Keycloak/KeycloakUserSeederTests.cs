@@ -224,6 +224,37 @@ public class KeycloakUserSeederTests
         Assert.Equal(2, keycloak.Created.Count);
     }
 
+    [Fact]
+    public async Task A_seeded_realm_role_is_granted_once()
+    {
+        var keycloak = new FakeKeycloak();
+        var staff = Seed();
+        staff.RealmRoles = ["groupsplit-staff"];
+
+        await SeederFor(keycloak, Configured(), staff).SeedAsync(TestContext.Current.CancellationToken);
+        await SeederFor(keycloak, Configured(), staff).SeedAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal($"{SeededId}:groupsplit-staff", Assert.Single(keycloak.Granted));
+    }
+
+    [Fact]
+    public async Task A_retired_demo_account_is_deleted_and_a_current_one_is_not()
+    {
+        var keycloak = new FakeKeycloak();
+        keycloak.Add(SomeOtherId, "sofia@test.com");
+        var options = new KeycloakSeedOptions
+        {
+            AdminUser = "admin",
+            AdminPassword = "secret",
+            RetiredEmails = ["sofia@test.com", "nobody@test.com"]
+        };
+
+        await SeederFor(keycloak, options, Seed()).SeedAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SomeOtherId, Assert.Single(keycloak.Deleted));
+        Assert.Equal(SeededId, Assert.Single(keycloak.Created).Id);
+    }
+
     // ---- Fakes -------------------------------------------------------------------------
 
     private sealed class FakeSource<T>(IReadOnlyList<T> items) : ISeedDataSource<T>
@@ -300,6 +331,15 @@ public class KeycloakUserSeederTests
         {
             Calls.Add($"EnsureDefaultRole:{id}");
             return Task.FromResult(WithDefaultRole.Add(id));
+        }
+
+        /// <summary>Realm roles granted, as id:role.</summary>
+        public HashSet<string> Granted { get; } = new(StringComparer.Ordinal);
+
+        public Task<bool> EnsureRealmRoleGrantedAsync(string id, string role, CancellationToken ct = default)
+        {
+            Calls.Add($"Grant:{id}:{role}");
+            return Task.FromResult(Granted.Add($"{id}:{role}"));
         }
 
         public Task DeleteAsync(string id, CancellationToken ct = default)

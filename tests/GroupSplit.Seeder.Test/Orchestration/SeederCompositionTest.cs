@@ -1,3 +1,4 @@
+using GroupSplit.API.Extensions;
 using GroupSplit.Data.PostgreSQL;
 using GroupSplit.Seeder.Abstractions;
 using GroupSplit.Keycloak;
@@ -42,6 +43,7 @@ public class SeederCompositionTest
         }
 
         builder.AddPostgreSqlAppDbContext("db");
+        builder.Services.AddReceiptStorage(builder.Configuration);
         builder.Services.Configure<SeederOptions>(builder.Configuration.GetSection("Seeder"));
         builder.AddKeycloakAdminClient();
 

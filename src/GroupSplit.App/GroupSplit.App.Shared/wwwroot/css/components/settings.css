@@ -107,13 +107,17 @@
     .gs-group-details-form .gs-group-setting-actions .mud-button-root { min-height: 44px; }
 }
 
-.gs-group-archive-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; border-top: 1px solid var(--gs-line); padding-top: 24px; margin-top: 24px; }
-.gs-group-archive-row h3 { font-size: 1rem; margin: 0; }
-.gs-group-archive-row p { color: var(--gs-muted); font-size: .875rem; line-height: 1.5; margin: 6px 0 0; max-width: 48ch; }
-.gs-group-archive-row .mud-button-root { min-height: 44px; flex-shrink: 0; margin-left: 0; }
+.gs-group-settings-note { margin: 0; color: var(--gs-muted); font-size: .875rem; line-height: 1.5; }
+.gs-group-own { padding: 20px; border: 1px solid var(--gs-line); border-radius: var(--gs-radius-lg); background: var(--gs-surface); }
+.gs-group-own > h2 { font-size: 1.1rem; margin: 0; }
+.gs-group-own > p { color: var(--gs-muted); font-size: .875rem; line-height: 1.5; margin: 6px 0 0; }
+.gs-group-own-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; border-top: 1px solid var(--gs-line); padding-top: 18px; margin-top: 18px; }
+.gs-group-own-row h3 { font-size: 1rem; margin: 0; }
+.gs-group-own-row p { color: var(--gs-muted); font-size: .875rem; line-height: 1.5; margin: 6px 0 0; max-width: 48ch; }
+.gs-group-own-row .mud-button-root { min-height: 44px; flex-shrink: 0; margin-left: 0; }
 @media (max-width: 600px) {
-    .gs-group-archive-row { align-items: stretch; flex-direction: column; gap: 16px; }
-    .gs-group-archive-row .mud-button-root { width: 100%; }
+    .gs-group-own-row { align-items: stretch; flex-direction: column; gap: 16px; }
+    .gs-group-own-row .mud-button-root { width: 100%; }
 }
 
 .gs-group-settings-overview { display: grid; gap: 20px; max-width: 760px; }
@@ -156,6 +160,8 @@
 .gs-settings-content .gs-rule-head { flex-wrap: wrap; align-items: flex-start; }
 .gs-settings-content .gs-rule .title { flex: 1 1 180px; flex-wrap: wrap; }
 .gs-settings-content .gs-rule .title span { white-space: normal; overflow-wrap: anywhere; }
+/* A tag that wraps grows with its text instead of clipping the second line. */
+.gs-settings-content .gs-rule .title .gs-tag { height: auto; min-height: 22px; padding-block: 3px; line-height: 1.3; }
 .gs-settings-content .gs-rule .meta,
 .gs-settings-content #group-categories .title,
 .gs-settings-content #group-categories .meta { overflow-wrap: anywhere; white-space: normal; }

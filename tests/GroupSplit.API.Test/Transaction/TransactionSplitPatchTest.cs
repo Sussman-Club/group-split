@@ -46,15 +46,13 @@ namespace GroupSplit.API.Test.Transaction;
 /// before it happened.
 /// </para>
 /// </remarks>
-public class TransactionSplitPatchTest : IAsyncLifetime
+public class TransactionSplitPatchTest(SharedApiEndpointHost shared) : IClassFixture<SharedApiEndpointHost>, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private ApiEndpointHost _host = null!;
+    private readonly ApiEndpointHost _host = shared.AsNewUser();
     private HttpClient Client => _host.Client;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    public async ValueTask InitializeAsync() => _host = await ApiEndpointHost.StartAsync();
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
@@ -406,6 +404,53 @@ public class TransactionSplitPatchTest : IAsyncLifetime
     }
 
     /// <summary>
+    /// 0.005 and 99.995 sum to 100 exactly, so the sum check passed them, and each share was
+    /// then stored to the cent: 0.01 and 100.00, a division of 100.01 that left the group a
+    /// cent out for good (#594). Create refused them; the patch now does too.
+    /// </summary>
+    [Fact]
+    public async Task Shares_with_fractions_of_a_cent_are_refused()
+    {
+        var (transactionId, me, other) = await AnEvenlySplitExpense();
+
+        var response = await Client.PatchAsync($"/transactions/{transactionId}",
+            PatchBody(("replace", "/splits", new[]
+            {
+                new { userId = me, amount = 0.005m },
+                new { userId = other, amount = 99.995m }
+            })), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var patched = await response.Content
+            .ReadFromJsonAsync<Microsoft.AspNetCore.Http.HttpValidationProblemDetails>(Json, Ct);
+
+        // The same refusal create gives for the same shares, field names included.
+        var details = await Details(transactionId);
+        var created = await Client.PostAsJsonAsync("/transactions", new CreateTransactionRequest
+        {
+            Name = "Hotel",
+            Amount = 100m,
+            DateTime = DateTimeOffset.UtcNow,
+            GroupId = details.GroupId,
+            PaidByUserId = me,
+            Splits =
+            [
+                new SplitInput { UserId = me, Amount = 0.005m },
+                new SplitInput { UserId = other, Amount = 99.995m }
+            ]
+        }, Json, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+        var refusedOnCreate = await created.Content
+            .ReadFromJsonAsync<Microsoft.AspNetCore.Http.HttpValidationProblemDetails>(Json, Ct);
+
+        Assert.Equal(2, patched!.Errors.Count);
+        Assert.Equal(refusedOnCreate!.Errors.Keys.Order(), patched.Errors.Keys.Order());
+
+        Assert.Equal(50m, ShareOf(details, me));
+        Assert.Equal(50m, ShareOf(details, other));
+    }
+
+    /// <summary>
     /// One share addressed by index is a statement about the division too -- the rest of
     /// the list has to stay put for that edit to mean anything, so it is not recomputed.
     /// </summary>
@@ -524,8 +569,8 @@ public class TransactionSplitPatchTest : IAsyncLifetime
     /// the other half of this: the stored shares no longer sum to the new total, and the
     /// endpoint will not adjust them behind anybody's back. So there are exactly two
     /// answers to "the amount changed on an expense somebody split by hand" -- state the
-    /// shares, or ask for them again -- and this is the second, which is what the CLI's
-    /// <c>--redivide</c> and the edit dialog's "Automatically" both send.
+    /// shares, or ask for them again -- and this is the second, which is what MCP's
+    /// <c>redivide</c> and the edit dialog's "Automatically" both send.
     /// <para>
     /// Checked against the amount the same patch set, not the one it replaced: the
     /// division is worked out after the new total is applied, or 250 would be divided as
@@ -623,7 +668,7 @@ public class TransactionSplitPatchTest : IAsyncLifetime
     /// not by the rule as it reads today.
     /// </summary>
     /// <remarks>
-    /// The half of this operation the CLI documentation had backwards. "Divide it again" is
+    /// The half of this operation that is easy to get backwards. "Divide it again" is
     /// a question about one expense, and the rule it was filed under at the time is the only
     /// honest answer: nobody correcting an expense is asking to be re-billed under a ratio
     /// the group agreed afterwards. What does reach a different rule is filing it under a

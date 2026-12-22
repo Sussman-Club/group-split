@@ -73,6 +73,14 @@ public interface ITransactionService
         CancellationToken ct = default);
 
     /// <summary>
+    /// <see cref="Create(CreateTransactionRequest, TransactionSource, CancellationToken)"/> for
+    /// an occurrence of a repeating expense: source <see cref="TransactionSource.Schedule"/>,
+    /// and pointing back at the repeating expense, in the same save.
+    /// </summary>
+    ValueTask<Expense> CreateOccurrence(CreateTransactionRequest request, Guid recurringExpenseId,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// What <paramref name="request"/> would be divided into if it were saved, without
     /// saving it.
     /// </summary>
@@ -152,8 +160,6 @@ public class TransactionService(
     IReceiptAttachmentService receiptAttachments,
     IReceiptFiles receiptFiles,
     IReceiptService receipts,
-    GroupSplit.API.Services.BackgroundJobs.IBackgroundJobQueue backgroundJobs,
-    TimeProvider clock,
     PushNotificationQueue notifications,
     IEntryChannel entryChannel) : ITransactionService
 {
@@ -166,22 +172,25 @@ public class TransactionService(
     /// because anybody remembered to filter them out -- EF puts the discriminator in the
     /// predicate itself.
     /// </remarks>
-    public Task<IQueryable<Expense>> List(CancellationToken ct = default)
+    public async Task<IQueryable<Expense>> List(CancellationToken ct = default)
     {
         var currentUser = userContext.User;
 
-        var groups = dbContext.Entry(currentUser).Collection(u => u.Groups).Query();
+        // Read first rather than left as a subquery, as in GroupService.GetUserActivity: a
+        // correlated EXISTS on one side of the OR stops Postgres using an index on either,
+        // and every listing and total then reads the whole expenses table.
+        var groupIds = await dbContext.Entry(currentUser).Collection(u => u.Groups).Query()
+            .Select(@group => @group.Id)
+            .ToListAsync(ct);
 
         // Two kinds of expense are the caller's to read: the ones in a group they belong
         // to -- their personal group among them -- and the ones they paid for wherever
         // those are, which is what keeps an expense in a group they have since left in
         // their own listing and totals.
-        var query = from expense in dbContext.Set<Expense>()
-                    where groups.Any(@group => @group.Id == expense.GroupId) ||
-                          expense.UserId == currentUser.Id
-                    select expense;
-
-        return Task.FromResult(query);
+        return from expense in dbContext.Set<Expense>()
+               where groupIds.Contains(expense.GroupId) ||
+                     expense.UserId == currentUser.Id
+               select expense;
     }
 
     public Task<IQueryable<TransactionSplit>> Shares(CancellationToken ct = default) =>
@@ -328,8 +337,16 @@ public class TransactionService(
     public ValueTask<Expense> Create(CreateTransactionRequest request, CancellationToken ct = default) =>
         Create(request, TransactionSource.Manual, ct);
 
-    public async ValueTask<Expense> Create(CreateTransactionRequest request, TransactionSource source,
-        CancellationToken ct = default)
+    public ValueTask<Expense> Create(CreateTransactionRequest request, TransactionSource source,
+        CancellationToken ct = default) =>
+        Create(request, source, recurringExpenseId: null, ct);
+
+    public ValueTask<Expense> CreateOccurrence(CreateTransactionRequest request, Guid recurringExpenseId,
+        CancellationToken ct = default) =>
+        Create(request, TransactionSource.Schedule, recurringExpenseId, ct);
+
+    private async ValueTask<Expense> Create(CreateTransactionRequest request, TransactionSource source,
+        Guid? recurringExpenseId, CancellationToken ct)
     {
         var currentUser = userContext.User;
         var paidByUserId = request.PaidByUserId ?? currentUser.Id;
@@ -368,7 +385,8 @@ public class TransactionService(
             // The caller, who need not be the payer: PaidByUserId above can name anybody in
             // the group.
             EnteredById = currentUser.Id,
-            Source = entryChannel.SourceFor(source)
+            Source = entryChannel.SourceFor(source),
+            RecurringExpenseId = recurringExpenseId
         };
 
         if (request.Receipt is { } receipt)
@@ -387,7 +405,7 @@ public class TransactionService(
         }
 
         dbContext.Add(expense);
-        await GroupSplit.API.Services.Push.ExpensePushQueue.Enqueue(dbContext, backgroundJobs, clock, group.Id, currentUser.Id, ct);
+        await notifications.ForGroup(PushNotificationKind.ExpenseCreated, group.Id, currentUser.Id, ct, expense.Id);
         await dbContext.SaveChangesAsync(ct);
 
         return expense;
@@ -487,6 +505,11 @@ public class TransactionService(
             .ThenInclude(item => item.SplitRuleVersion)
             .ThenInclude(version => version!.SplitRule)
             .ThenInclude(rule => rule.Group)
+            // In separate reads. The splits and the bill's lines are sibling collections, so
+            // one joined read returned every split once for every line and rule participant:
+            // four people and a thirty-line bill came back as hundreds of rows.
+            .AsSplitQuery()
+            .OrderBy(expense => expense.Id)
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException(ErrorCodes.TransactionNotFound, "Transaction not found.");
 
@@ -740,7 +763,9 @@ public class TransactionService(
             MerchantLogoUrl = transaction.Merchant?.LogoUrl,
             Splits = splits,
             SplitRuleVersionId = transaction.SplitRuleVersionId,
-            CoversThrough = transfer?.CoversThrough
+            CoversThrough = transfer?.CoversThrough,
+            RecurringExpenseId = expense?.RecurringExpenseId,
+            BankCheck = expense?.BankCheck ?? OccurrenceBankCheck.None
         };
     }
 
@@ -1046,7 +1071,7 @@ public class TransactionService(
         DepartedPositions.RefuseIfMoved(departed, expense, recordedIn);
 
         await notifications.ForGroup(PushNotificationKind.ExpenseChanged, expense.GroupId,
-            userContext.User.Id, ct);
+            userContext.User.Id, ct, expense.Id);
         if (recordedIn != expense.GroupId)
         {
             await notifications.ForGroup(PushNotificationKind.ExpenseChanged, recordedIn, userContext.User.Id, ct);
@@ -1278,8 +1303,8 @@ public class TransactionService(
     /// </summary>
     /// <remarks>
     /// Null stays a way of saying "mine" because it is how every client has said it since
-    /// personal expenses had no group -- the CLI's <c>--personal</c>, the inbox's "Keep
-    /// personal" -- and the personal group's id is not one a client has to look up.
+    /// personal expenses had no group -- the inbox's "Keep personal" among them -- and the
+    /// personal group's id is not one a client has to look up.
     /// </remarks>
     private async Task<Group> GroupFor(Guid? groupId, CancellationToken ct)
     {

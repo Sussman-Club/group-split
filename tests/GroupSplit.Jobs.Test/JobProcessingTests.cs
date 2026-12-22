@@ -147,6 +147,52 @@ public class JobProcessingTests
         Assert.DoesNotContain(logs.Entries, log => log.Category.EndsWith("DefaultJobWorker") && log.Level >= LogLevel.Warning);
     }
 
+    /// <summary>
+    /// The nightly sweep queues a sync for every connection at once. A job somebody is
+    /// waiting on, dispatched after them, still runs before them (#336).
+    /// </summary>
+    [Fact]
+    public async Task Deferred_jobs_wait_behind_every_other_job()
+    {
+        using var host = CreateHost();
+        var dispatcher = host.Services.GetRequiredService<IJobDispatcher>();
+        var ran = new ConcurrentQueue<string>();
+        var handles = new List<IJobHandle>();
+        foreach (var name in new[] { "swept 1", "swept 2", "swept 3" })
+        {
+            handles.Add(await dispatcher.DispatchAsync(new OrderedJob(name, ran, Deferred: true), TestContext.Current.CancellationToken));
+        }
+        handles.Add(await dispatcher.DispatchAsync(new OrderedJob("webhook", ran, Deferred: false), TestContext.Current.CancellationToken));
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        foreach (var handle in handles)
+        {
+            await handle.WaitAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(["webhook", "swept 1", "swept 2", "swept 3"], ran);
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Shutdown_cancels_deferred_jobs_still_waiting()
+    {
+        using var host = CreateHost();
+        var dispatcher = host.Services.GetRequiredService<IJobDispatcher>();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = await dispatcher.DispatchAsync(new BlockingJob(started), TestContext.Current.CancellationToken);
+        var waiting = await dispatcher.DispatchAsync(new OrderedJob("swept", new ConcurrentQueue<string>(), Deferred: true),
+            TestContext.Current.CancellationToken);
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(TestContext.Current.CancellationToken).AsTask());
+        await Assert.ThrowsAsync<System.Threading.Channels.ChannelClosedException>(() => dispatcher.DispatchAsync(
+            new OrderedJob("late", new ConcurrentQueue<string>(), Deferred: true), TestContext.Current.CancellationToken));
+    }
+
     private static IHost CreateHost(CapturedLogs? logs = null)
     {
         var host = Host.CreateApplicationBuilder();
@@ -161,6 +207,7 @@ public class JobProcessingTests
         jobs.Handlers.AddJobHandler<ResultJob, string?, ResultHandler>();
         jobs.Handlers.AddJobHandler<VoidJob, VoidHandler>();
         jobs.Handlers.AddJobHandler<BlockingJob, BlockingHandler>();
+        jobs.Handlers.AddJobHandler<OrderedJob, OrderedHandler>();
         return host.Build();
     }
 
@@ -187,6 +234,16 @@ public class JobProcessingTests
         public ValueTask HandleAsync(VoidJob job, CancellationToken cancellationToken)
         {
             job.Ids.Add(identity.Id);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    public sealed record OrderedJob(string Name, ConcurrentQueue<string> Ran, bool Deferred) : IDeferrableJob;
+    public sealed class OrderedHandler : IJobHandler<OrderedJob>
+    {
+        public ValueTask HandleAsync(OrderedJob job, CancellationToken cancellationToken)
+        {
+            job.Ran.Enqueue(job.Name);
             return ValueTask.CompletedTask;
         }
     }

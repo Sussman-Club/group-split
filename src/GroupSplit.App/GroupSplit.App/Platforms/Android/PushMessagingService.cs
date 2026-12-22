@@ -42,7 +42,9 @@ public sealed class PushMessagingService : FirebaseMessagingService
         message.Data.TryGetValue("groupId", out var group);
         Guid.TryParse(group, out var groupId);
         message.Data.TryGetValue("requestToken", out var requestToken);
-        if (PushNotificationKinds.Route(kind, groupId, requestToken) is null)
+        Guid? expenseId = message.Data.TryGetValue("expenseId", out var expense) && Guid.TryParse(expense, out var parsed)
+            ? parsed : null;
+        if (PushNotificationKinds.Route(kind, groupId, requestToken, expenseId) is null)
         {
             return;
         }
@@ -54,6 +56,11 @@ public sealed class PushMessagingService : FirebaseMessagingService
         if (requestToken is not null)
         {
             intent.PutExtra("requestToken", requestToken);
+        }
+
+        if (expenseId is not null)
+        {
+            intent.PutExtra("expenseId", expenseId.ToString());
         }
 
         var id = HashCode.Combine(kind, groupId, requestToken);

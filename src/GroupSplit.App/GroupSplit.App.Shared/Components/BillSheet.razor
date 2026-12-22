@@ -45,7 +45,7 @@
 
                 @if (Receipt.PurchaseDate is { } purchaseDate)
                 {
-                    <p class="gs-slip-where">@purchaseDate.ToString("d")</p>
+                    <p class="gs-slip-where">@purchaseDate.ToString("d MMM yyyy")</p>
                 }
                 else if (!string.IsNullOrWhiteSpace(Where))
                 {

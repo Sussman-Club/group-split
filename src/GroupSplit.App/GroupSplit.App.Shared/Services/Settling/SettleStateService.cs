@@ -73,8 +73,26 @@ public sealed class SettleStateService : ISettleStateService, IDisposable
 
         // The plan is a view over every balance in every group, so anything that moves one
         // moves it: an expense recorded anywhere, a settlement, a member joining or leaving.
-        _changes.TransactionsChanged += RefreshAsync;
-        _changes.GroupsChanged += RefreshAsync;
+        _changes.TransactionsChanged += WrittenAsync;
+        _changes.GroupsChanged += WrittenAsync;
+    }
+
+    /// <summary>
+    /// Whether a write landed while nothing showing the plan was open. The next page to ask
+    /// for it reads it then, rather than every write reading it for nobody (#593).
+    /// </summary>
+    private bool _stale;
+
+    private Task WrittenAsync()
+    {
+        if (OnChanged is not null)
+        {
+            return RefreshAsync();
+        }
+
+        _stale = _loaded is not null;
+
+        return Task.CompletedTask;
     }
 
     public SettlementPlanResponse? Plan
@@ -104,6 +122,12 @@ public sealed class SettleStateService : ISettleStateService, IDisposable
             if (_loaded is null && Plan is not null)
             {
                 _loaded = Task.CompletedTask;
+            }
+
+            if (_stale && _loaded is not null)
+            {
+                _stale = false;
+                _loaded = RefreshAsync();
             }
 
             _loaded ??= ReadAsync(cancellationToken);
@@ -229,7 +253,7 @@ public sealed class SettleStateService : ISettleStateService, IDisposable
 
     public void Dispose()
     {
-        _changes.TransactionsChanged -= RefreshAsync;
-        _changes.GroupsChanged -= RefreshAsync;
+        _changes.TransactionsChanged -= WrittenAsync;
+        _changes.GroupsChanged -= WrittenAsync;
     }
 }

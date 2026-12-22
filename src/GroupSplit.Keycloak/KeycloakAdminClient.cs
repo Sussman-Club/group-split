@@ -111,6 +111,103 @@ public sealed class KeycloakAdminClient(
             $"update protocol mapper {mapper["name"]} of client {clientId} on realm {Realm}", ct);
     }
 
+    public Task DeleteClientAsync(string id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"admin/realms/{Realm}/clients/{id}", null,
+            $"delete client {id} on realm {Realm}", ct);
+
+    public Task<IReadOnlyList<JsonObject>> GetClientScopesAsync(CancellationToken ct = default) =>
+        ReadListAsync<JsonObject>($"admin/realms/{Realm}/client-scopes", $"read the client scopes of realm {Realm}", ct);
+
+    public Task CreateClientScopeAsync(JsonObject scope, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"admin/realms/{Realm}/client-scopes", scope,
+            $"create client scope {scope["name"]} on realm {Realm}", ct);
+
+    public Task UpdateClientScopeAsync(JsonObject scope, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"admin/realms/{Realm}/client-scopes/{IdOf(scope)}", scope,
+            $"update client scope {scope["name"]} on realm {Realm}", ct);
+
+    public Task CreateClientScopeProtocolMapperAsync(string scopeId, JsonObject mapper, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"admin/realms/{Realm}/client-scopes/{scopeId}/protocol-mappers/models", mapper,
+            $"add protocol mapper {mapper["name"]} to client scope {scopeId} on realm {Realm}", ct);
+
+    public Task UpdateClientScopeProtocolMapperAsync(string scopeId, JsonObject mapper, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put,
+            $"admin/realms/{Realm}/client-scopes/{scopeId}/protocol-mappers/models/{IdOf(mapper)}", mapper,
+            $"update protocol mapper {mapper["name"]} of client scope {scopeId} on realm {Realm}", ct);
+
+    public Task<IReadOnlyList<JsonObject>> GetRealmClientScopesAsync(string kind, CancellationToken ct = default) =>
+        ReadListAsync<JsonObject>(RealmClientScopes(kind), $"read the {kind} client scopes of realm {Realm}", ct);
+
+    public Task AddRealmClientScopeAsync(string kind, string scopeId, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"{RealmClientScopes(kind)}/{scopeId}", null,
+            $"make client scope {scopeId} a {kind} scope of realm {Realm}", ct);
+
+    public Task RemoveRealmClientScopeAsync(string kind, string scopeId, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"{RealmClientScopes(kind)}/{scopeId}", null,
+            $"remove client scope {scopeId} from the {kind} scopes of realm {Realm}", ct);
+
+    public async Task<IReadOnlyList<string>> GetClientScopeRealmRolesAsync(string scopeId, CancellationToken ct = default) =>
+        (await ReadListAsync<KeycloakRole>($"admin/realms/{Realm}/client-scopes/{scopeId}/scope-mappings/realm",
+            $"read the realm roles of client scope {scopeId} on realm {Realm}", ct))
+        .Select(role => role.Name)
+        .ToList();
+
+    public async Task AddClientScopeRealmRolesAsync(string scopeId, IReadOnlyList<string> roles, CancellationToken ct = default)
+    {
+        var representations = new List<KeycloakRole>();
+
+        foreach (var role in roles)
+        {
+            representations.Add(await ReadAsync<KeycloakRole>($"admin/realms/{Realm}/roles/{Uri.EscapeDataString(role)}",
+                $"read the realm role {role}", ct));
+        }
+
+        using var request = await AuthorizedAsync(HttpMethod.Post,
+            $"admin/realms/{Realm}/client-scopes/{scopeId}/scope-mappings/realm", ct);
+        request.Content = JsonContent.Create<IReadOnlyList<KeycloakRole>>(representations, options: Json);
+        using var response = await http.SendAsync(request, ct);
+
+        await ThrowOnFailure(response, $"map realm roles {string.Join(", ", roles)} on client scope {scopeId}", ct);
+    }
+
+    public Task<IReadOnlyList<JsonObject>> GetComponentsAsync(string type, CancellationToken ct = default) =>
+        ReadListAsync<JsonObject>($"admin/realms/{Realm}/components?type={Uri.EscapeDataString(type)}",
+            $"read the {type} components of realm {Realm}", ct);
+
+    public Task CreateComponentAsync(JsonObject component, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"admin/realms/{Realm}/components", component,
+            $"create component {component["name"]} on realm {Realm}", ct);
+
+    public Task UpdateComponentAsync(JsonObject component, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"admin/realms/{Realm}/components/{IdOf(component)}", component,
+            $"update component {component["name"]} on realm {Realm}", ct);
+
+    /// <summary>Where the realm keeps the client scopes a new client gets: <c>default</c> or <c>optional</c>.</summary>
+    private string RealmClientScopes(string kind) => kind switch
+    {
+        "default" => $"admin/realms/{Realm}/default-default-client-scopes",
+        "optional" => $"admin/realms/{Realm}/default-optional-client-scopes",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A realm client scope is 'default' or 'optional'.")
+    };
+
+    private static string IdOf(JsonObject representation) =>
+        representation["id"]?.GetValue<string>()
+        ?? throw new ArgumentException($"The representation of {representation["name"]} carries no id.", nameof(representation));
+
+    private async Task<T> ReadAsync<T>(string uri, string attempt, CancellationToken ct)
+    {
+        using var request = await AuthorizedAsync(HttpMethod.Get, uri, ct);
+        using var response = await http.SendAsync(request, ct);
+
+        await ThrowOnFailure(response, attempt, ct);
+
+        return await response.Content.ReadFromJsonAsync<T>(Json, ct)
+            ?? throw new InvalidOperationException($"Keycloak returned nothing when asked to {attempt}.");
+    }
+
+    private async Task<IReadOnlyList<T>> ReadListAsync<T>(string uri, string attempt, CancellationToken ct) =>
+        await ReadAsync<List<T>>(uri, attempt, ct);
+
     public async Task<string?> GetClientSecretAsync(string id, CancellationToken ct = default)
     {
         using var request = await AuthorizedAsync(HttpMethod.Get, $"admin/realms/{Realm}/clients/{id}/client-secret", ct);
@@ -502,6 +599,36 @@ public sealed class KeycloakAdminClient(
         using var grant = await http.SendAsync(request, ct);
 
         await ThrowOnFailure(grant, $"grant {defaultRole.Name} to user {id}", ct);
+
+        return true;
+    }
+
+    public async Task<bool> EnsureRealmRoleGrantedAsync(string id, string role, CancellationToken ct = default)
+    {
+        if (await HasRealmRoleAsync(id, role, ct))
+        {
+            return false;
+        }
+
+        KeycloakRole representation;
+
+        using (var read = await AuthorizedAsync(HttpMethod.Get,
+                   $"admin/realms/{Realm}/roles/{Uri.EscapeDataString(role)}", ct))
+        using (var response = await http.SendAsync(read, ct))
+        {
+            await ThrowOnFailure(response, $"read the realm role {role}", ct);
+
+            representation = await response.Content.ReadFromJsonAsync<KeycloakRole>(Json, ct)
+                ?? throw new InvalidOperationException($"Keycloak returned no representation for role {role}.");
+        }
+
+        using var request = await AuthorizedAsync(HttpMethod.Post,
+            $"admin/realms/{Realm}/users/{Uri.EscapeDataString(id)}/role-mappings/realm", ct);
+        request.Content = JsonContent.Create<IReadOnlyList<KeycloakRole>>([representation], options: Json);
+
+        using var grant = await http.SendAsync(request, ct);
+
+        await ThrowOnFailure(grant, $"grant {role} to user {id}", ct);
 
         return true;
     }

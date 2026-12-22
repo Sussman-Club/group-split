@@ -9,7 +9,8 @@ public interface IPushSender
 {
     // False means the token is permanently unregistered; other failures are retried.
     Task<bool> SendAsync(string token, Guid groupId, string groupName, Guid deliveryId, CancellationToken ct,
-        PushNotificationKind kind = PushNotificationKind.ExpenseCreated, string? requestToken = null);
+        PushNotificationKind kind = PushNotificationKind.ExpenseCreated, string? requestToken = null, Guid? expenseId = null,
+        int count = 1);
 }
 
 public sealed class FirebasePushSender(IConfiguration config, TimeProvider clock) : IPushSender, IDisposable
@@ -17,7 +18,8 @@ public sealed class FirebasePushSender(IConfiguration config, TimeProvider clock
     private FirebaseApp? app;
 
     public async Task<bool> SendAsync(string token, Guid groupId, string groupName, Guid deliveryId, CancellationToken ct,
-        PushNotificationKind kind = PushNotificationKind.ExpenseCreated, string? requestToken = null)
+        PushNotificationKind kind = PushNotificationKind.ExpenseCreated, string? requestToken = null, Guid? expenseId = null,
+        int count = 1)
     {
         if (!config.GetValue<bool>("Push:Enabled"))
         {
@@ -32,7 +34,7 @@ public sealed class FirebasePushSender(IConfiguration config, TimeProvider clock
         try
         {
             await FirebaseMessaging.GetMessaging(app).SendAsync(
-                CreateMessage(token, groupId, groupName, deliveryId, clock.GetUtcNow(), kind, requestToken, config["Push:WebBaseUrl"]), ct);
+                CreateMessage(token, groupId, groupName, deliveryId, clock.GetUtcNow(), kind, requestToken, config["Push:WebBaseUrl"], expenseId, count), ct);
             return true;
         }
         catch (FirebaseMessagingException error) when (error.MessagingErrorCode == MessagingErrorCode.Unregistered)
@@ -65,19 +67,22 @@ public sealed class FirebasePushSender(IConfiguration config, TimeProvider clock
 
     internal static Message CreateMessage(string token, Guid groupId, string groupName,
         Guid deliveryId, DateTimeOffset sentAt,
-        PushNotificationKind kind = PushNotificationKind.ExpenseCreated, string? requestToken = null, string? webBaseUrl = null) => new()
+        PushNotificationKind kind = PushNotificationKind.ExpenseCreated, string? requestToken = null, string? webBaseUrl = null,
+        Guid? expenseId = null, int count = 1) => new()
         {
             Token = token,
-            Notification = new Notification { Title = "Group Split", Body = PushNotificationKinds.Body(kind, groupName) },
-            Data = Data(kind, groupId, requestToken, deliveryId),
-            Webpush = Webpush(kind, groupId, requestToken, webBaseUrl),
+            Notification = new Notification { Title = "Group Split", Body = PushNotificationKinds.Body(kind, groupName, count) },
+            Data = Data(kind, groupId, requestToken, deliveryId, expenseId),
+            Webpush = Webpush(kind, groupId, requestToken, webBaseUrl, expenseId),
             Apns = new ApnsConfig
             {
                 Headers = new Dictionary<string, string>
                 {
                     ["apns-push-type"] = "alert",
                     ["apns-priority"] = "10",
-                    ["apns-expiration"] = sentAt.AddHours(1).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    ["apns-expiration"] = sentAt.AddHours(1).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    // Replaces the group's last one of this kind, like the Android tag below.
+                    ["apns-collapse-id"] = PushNotificationKinds.Tag(kind, groupId) ?? deliveryId.ToString()
                 },
                 Aps = new Aps { Sound = "default", ThreadId = groupId == Guid.Empty ? "account" : groupId.ToString() }
             },
@@ -87,7 +92,8 @@ public sealed class FirebasePushSender(IConfiguration config, TimeProvider clock
                 Notification = new AndroidNotification
                 {
                     ChannelId = PushNotificationKinds.Channel(kind),
-                    Tag = deliveryId.ToString(),
+                    // A grouped kind replaces the group's last one instead of stacking (#567).
+                    Tag = PushNotificationKinds.Tag(kind, groupId) ?? deliveryId.ToString(),
                     // FirebaseAdmin serializes an unset DateTime as year 1. Android then shows
                     // an age of thousands of years on notifications it displays in the background.
                     EventTimestamp = sentAt.UtcDateTime
@@ -95,9 +101,10 @@ public sealed class FirebasePushSender(IConfiguration config, TimeProvider clock
             }
         };
 
-    private static WebpushConfig? Webpush(PushNotificationKind kind, Guid groupId, string? requestToken, string? baseUrl)
+    private static WebpushConfig? Webpush(PushNotificationKind kind, Guid groupId, string? requestToken, string? baseUrl,
+        Guid? expenseId)
     {
-        var route = PushNotificationKinds.Route(kind, groupId, requestToken);
+        var route = PushNotificationKinds.Route(kind, groupId, requestToken, expenseId);
         if (route is null || !Uri.TryCreate(baseUrl, UriKind.Absolute, out var origin) || origin.Scheme != Uri.UriSchemeHttps)
         {
             return null;
@@ -106,14 +113,19 @@ public sealed class FirebasePushSender(IConfiguration config, TimeProvider clock
         return new WebpushConfig
         {
             FcmOptions = new WebpushFcmOptions { Link = new Uri(origin, route).AbsoluteUri },
-            Headers = new Dictionary<string, string> { ["TTL"] = "3600" }
+            Headers = new Dictionary<string, string> { ["TTL"] = "3600" },
+            // The browser replaces the group's last one too, and still alerts for the new one.
+            Notification = PushNotificationKinds.Tag(kind, groupId) is { } tag
+                ? new WebpushNotification { Tag = tag, Renotify = true }
+                : null
         };
     }
 
-    private static Dictionary<string, string> Data(PushNotificationKind kind, Guid groupId, string? requestToken, Guid deliveryId)
+    private static Dictionary<string, string> Data(PushNotificationKind kind, Guid groupId, string? requestToken, Guid deliveryId,
+        Guid? expenseId)
     {
         var data = new Dictionary<string, string> { ["notificationKind"] = kind.ToString(), ["deliveryId"] = deliveryId.ToString() };
-        if (PushNotificationKinds.Route(kind, groupId, requestToken) is { } route)
+        if (PushNotificationKinds.Route(kind, groupId, requestToken, expenseId) is { } route)
         {
             data["route"] = route;
         }
@@ -126,6 +138,11 @@ public sealed class FirebasePushSender(IConfiguration config, TimeProvider clock
         if (requestToken is not null)
         {
             data["requestToken"] = requestToken;
+        }
+
+        if (expenseId is { } expense)
+        {
+            data["expenseId"] = expense.ToString();
         }
 
         return data;

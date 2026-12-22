@@ -108,6 +108,9 @@ public class NotifierFailureTest
         _settling = new SettleStateService(_users.Object, new SettleTracker(), guard, _changes, presenter,
             _snackbar.Object);
 
+        // The Settle page, open: with nothing showing the plan, a write leaves it for later.
+        _settling.OnChanged += () => { };
+
         _inboxState = new InboxStateService(_inbox.Object, _connections.Object, guard, _changes,
             new LocalClock(Mock.Of<IJSRuntime>()));
 
