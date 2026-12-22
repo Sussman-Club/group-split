@@ -7,7 +7,7 @@ namespace GroupSplit.API.Test.Receipts;
 public sealed class EmailBodyDocumentTest
 {
     private static ReceivedEmail Email(string? html, string? text = null, string? subject = "Order 1234") =>
-        new("orders@shop.example", subject, new DateTimeOffset(2026, 12, 20, 18, 30, 0, TimeSpan.Zero), html, text);
+        new("orders@shop.example", subject, html, text);
 
     [Fact]
     public void Html_keeps_the_words_and_rows_and_drops_markup_styles_and_hidden_characters()
@@ -24,7 +24,6 @@ public sealed class EmailBodyDocumentTest
         Assert.Equal([
             "From: orders@shop.example",
             "Subject: Order 1234",
-            "Received: 2026-12-20 18:30 UTC",
             "",
             "Thanks",
             "",
@@ -39,11 +38,21 @@ public sealed class EmailBodyDocumentTest
     }
 
     [Fact]
-    public void The_plain_text_part_is_read_when_there_is_one()
+    public void The_html_is_read_first_and_the_plain_text_only_when_the_html_says_nothing()
     {
-        var lines = EmailBodyDocument.Lines(Email("<p>From the html</p>", "From the text\r\n\r\n\r\nTotal 5,00"));
+        const string text = "Open this email in a browser\r\n\r\n\r\nTotal 5,00";
 
-        Assert.Equal(["From the text", "", "Total 5,00"], lines.Skip(4));
+        Assert.Equal(["Total 5,00 €"], EmailBodyDocument.Lines(Email("<p>Total 5,00 €</p>", text)).Skip(3));
+        Assert.Equal(["Open this email in a browser", "", "Total 5,00"], EmailBodyDocument.Lines(Email("<img src=\"cid:logo\">", text)).Skip(3));
+    }
+
+    [Fact]
+    public void An_emoji_or_a_broken_character_prints_as_a_question_mark()
+    {
+        var pdf = Encoding.Latin1.GetString(EmailBodyDocument.Pdf(["Shipped \U0001F4E6 today", "Half a pair \uD83D and \uFFFE"]));
+
+        Assert.Contains("(Shipped ? today) Tj", pdf);
+        Assert.Contains("(Half a pair ? and ?) Tj", pdf);
     }
 
     [Fact]
@@ -80,6 +89,7 @@ public sealed class EmailBodyDocumentTest
 
     [Theory]
     [InlineData("Re: Your order \"1234\" / jacket?", "Re Your order 1234  jacket.pdf")]
+    [InlineData("\U0001F4E6 Your order", "Your order.pdf")]
     [InlineData("   ", "Forwarded email.pdf")]
     [InlineData(null, "Forwarded email.pdf")]
     public void The_file_is_named_after_the_subject(string? subject, string expected)

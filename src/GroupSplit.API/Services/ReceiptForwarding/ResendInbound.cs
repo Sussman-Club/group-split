@@ -18,7 +18,6 @@ public sealed record InboundAttachment(
 public sealed record ReceivedEmail(
     [property: JsonPropertyName("from")] string? From,
     [property: JsonPropertyName("subject")] string? Subject,
-    [property: JsonPropertyName("created_at")] DateTimeOffset? CreatedAt,
     [property: JsonPropertyName("html")] string? Html,
     [property: JsonPropertyName("text")] string? Text);
 
@@ -37,6 +36,9 @@ public interface IResendInbound
 internal sealed class ResendInbound(HttpClient http, IOptions<ReceiptForwardingOptions> options) : IResendInbound
 {
     public static readonly Uri BaseAddress = new("https://api.resend.com/");
+
+    /// <summary>The most of an answer kept in memory. A file is streamed and has its own limit.</summary>
+    public const long MaxResponseBytes = 10 * 1024 * 1024;
 
     private sealed record Page(
         [property: JsonPropertyName("data")] IReadOnlyList<InboundAttachment> Data,

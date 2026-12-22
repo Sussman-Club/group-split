@@ -3,6 +3,7 @@ using GroupSplit.API.Services.BackgroundJobs;
 using GroupSplit.API.Services.Banking;
 using GroupSplit.API.Services.ReceiptForwarding;
 using GroupSplit.Data;
+using GroupSplit.Jobs;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
@@ -72,6 +73,7 @@ public static class WebhooksApi
                     HttpContext httpContext,
                     IOptions<ReceiptForwardingOptions> options,
                     ReceiptForwardingService addresses,
+                    ForwardedReceiptLimiter limiter,
                     IBackgroundJobQueue jobs,
                     AppDbContext db,
                     TimeProvider clock,
@@ -115,7 +117,8 @@ public static class WebhooksApi
                         return Results.Ok();
                     }
 
-                    if (await addresses.Owner(email.Recipients, ct) is not { } owner)
+                    var owners = await addresses.Owners(email.Recipients, ct);
+                    if (owners.Count == 0)
                     {
                         // Sent to an address nobody has, or one since replaced. Acknowledged, so
                         // Resend does not keep retrying it.
@@ -123,25 +126,32 @@ public static class WebhooksApi
                         return Results.Ok();
                     }
 
-                    // Inline parts are logos and tracking pixels, not receipts.
                     var files = (email.Attachments ?? [])
-                        .Where(file => !string.Equals(file.ContentDisposition, "inline", StringComparison.OrdinalIgnoreCase))
+                        .Where(file => !file.IsDecoration)
                         .Where(file => ReceiptFileTypes.Resolve(file.FileName ?? "", file.ContentType) is not null)
                         .Select(file => Guid.TryParse(file.Id, out var id) ? id : (Guid?)null)
                         .OfType<Guid>()
                         .Distinct()
                         .Take(MaxForwardedFiles)
                         .ToList();
-                    foreach (var file in files)
+                    foreach (var owner in owners)
                     {
-                        jobs.Enqueue(new ImportForwardedReceipt(owner.Id, emailId, file));
-                    }
+                        // No file to read: the receipt is the email itself, as an online order
+                        // confirmation usually is.
+                        IEnumerable<IJob> imports = files.Count == 0
+                            ? [new ImportForwardedEmailBody(owner, emailId)]
+                            : files.Select(file => new ImportForwardedReceipt(owner, emailId, file));
+                        foreach (var import in imports)
+                        {
+                            if (!limiter.TryAcquire(owner))
+                            {
+                                // Acknowledged all the same: a retry would only meet the limit again.
+                                logger.LogWarning("Forwarded email {EmailId} is over its owner's daily limit.", emailId);
+                                break;
+                            }
 
-                    // No file to read: the receipt is the email itself, as an online order
-                    // confirmation usually is.
-                    if (files.Count == 0)
-                    {
-                        jobs.Enqueue(new ImportForwardedEmailBody(owner.Id, emailId));
+                            jobs.Enqueue(import);
+                        }
                     }
 
                     await db.SaveChangesAsync(ct);

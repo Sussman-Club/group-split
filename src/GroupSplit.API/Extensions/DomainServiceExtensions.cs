@@ -119,7 +119,12 @@ public static class DomainServiceExtensions
             services.AddScoped<ReceiptImportService>();
             services.AddOptions<ReceiptForwardingOptions>().BindConfiguration(ReceiptForwardingOptions.SectionName);
             services.AddScoped<ReceiptForwardingService>();
-            services.AddHttpClient<IResendInbound, ResendInbound>(client => client.BaseAddress = ResendInbound.BaseAddress);
+            services.AddSingleton<ForwardedReceiptLimiter>();
+            services.AddHttpClient<IResendInbound, ResendInbound>(client =>
+            {
+                client.BaseAddress = ResendInbound.BaseAddress;
+                client.MaxResponseContentBufferSize = ResendInbound.MaxResponseBytes;
+            });
 
             return services;
         }

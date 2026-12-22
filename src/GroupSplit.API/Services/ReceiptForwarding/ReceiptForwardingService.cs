@@ -28,7 +28,20 @@ public sealed class ReceiptForwardingService(AppDbContext db, ICurrentUser user,
         {
             address = new ReceiptForwardingAddress { UserId = user.User.Id, Token = NewToken(), CreatedAt = clock.GetUtcNow() };
             db.Add(address);
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                // Asked for twice at once, from two tabs: the other one made it.
+                db.Entry(address).State = EntityState.Detached;
+                address = await Find(ct);
+                if (address is null)
+                {
+                    throw;
+                }
+            }
         }
 
         return new(AddressFor(address.Token));
@@ -58,22 +71,23 @@ public sealed class ReceiptForwardingService(AppDbContext db, ICurrentUser user,
     }
 
     /// <summary>
-    /// The account the first of <paramref name="recipients"/> on the forwarding domain
-    /// belongs to, or null when none is a current address.
+    /// The accounts whose current address is among <paramref name="recipients"/>. More than one
+    /// when an email was sent to several people's.
     /// </summary>
-    public async Task<User?> Owner(IEnumerable<string> recipients, CancellationToken ct)
+    public async Task<List<Guid>> Owners(IEnumerable<string> recipients, CancellationToken ct)
     {
         var tokens = recipients.Select(TokenIn).OfType<string>().Distinct().ToArray();
         if (tokens.Length == 0)
         {
-            return null;
+            return [];
         }
 
-        var owner = await db.Set<ReceiptForwardingAddress>().AsNoTracking()
+        return await db.Set<ReceiptForwardingAddress>().AsNoTracking()
             .Where(address => tokens.Contains(address.Token))
             .Join(db.Set<User>(), address => address.UserId, account => account.Id, (_, account) => account)
-            .FirstOrDefaultAsync(ct);
-        return owner is { Kind: UserKind.Account } ? owner : null;
+            .Where(account => account.Kind == UserKind.Account)
+            .Select(account => account.Id)
+            .ToListAsync(ct);
     }
 
     private Task<ReceiptForwardingAddress?> Find(CancellationToken ct) =>

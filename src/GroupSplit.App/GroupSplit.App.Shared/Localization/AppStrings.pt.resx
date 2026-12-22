@@ -405,9 +405,6 @@
   <data name="Add" xml:space="preserve">
     <value>Adicionar</value>
   </data>
-  <data name="Archive" xml:space="preserve">
-    <value>Arquivar</value>
-  </data>
   <data name="Archived" xml:space="preserve">
     <value>Arquivados</value>
   </data>
@@ -4569,12 +4566,6 @@
   <data name="Add your first category" xml:space="preserve">
     <value>Adicione a sua primeira categoria</value>
   </data>
-  <data name="Show this group in your active groups again." xml:space="preserve">
-    <value>Volte a mostrar este grupo nos seus grupos ativos.</value>
-  </data>
-  <data name="Hide this group from your active list. You can restore it anytime." xml:space="preserve">
-    <value>Oculte este grupo da sua lista ativa. Pode restaurá-lo quando quiser.</value>
-  </data>
   <data name="Name, description and defaults" xml:space="preserve">
     <value>Altere o nome, a descrição e as opções predefinidas.</value>
   </data>
@@ -6243,23 +6234,35 @@
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>Não foi possível copiar. Selecione o endereço e copie à mão.</value>
   </data>
+  <data name="Everyone in the group can change these settings, and everyone sees the result." xml:space="preserve">
+    <value>Qualquer membro do grupo pode alterar estas definições, e todos veem o resultado.</value>
+  </data>
+  <data name="Only for you" xml:space="preserve">
+    <value>Só para si</value>
+  </data>
+  <data name="These change your own view of the group. The others keep it as it is." xml:space="preserve">
+    <value>Isto altera apenas a forma como vê o grupo. Os outros continuam a vê-lo igual.</value>
+  </data>
+  <data name="Puts it back in your groups list." xml:space="preserve">
+    <value>Volta a colocá-lo na sua lista de grupos.</value>
+  </data>
+  <data name="Moves it out of your groups list. Nothing is deleted, and you can restore it at any time." xml:space="preserve">
+    <value>Retira-o da sua lista de grupos. Nada é apagado e pode restaurá-lo quando quiser.</value>
+  </data>
+  <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
+    <value>Deixa de ver o grupo e já não o pode alterar. Primeiro tem de ter o seu saldo acertado.</value>
+  </data>
   <data name="Forward by email" xml:space="preserve">
     <value>Reencaminhar por email</value>
   </data>
   <data name="Forward receipt emails" xml:space="preserve">
     <value>Reencaminhar emails de recibos</value>
   </data>
-  <data name="Forward an order confirmation or receipt email to this address. Attached PDFs and photos appear in your receipt inbox, ready to check before you add them to an expense." xml:space="preserve">
-    <value>Reencaminhe para este endereço um email de confirmação de encomenda ou de recibo. Os PDF e as fotografias anexados aparecem na sua caixa de recibos, prontos a rever antes de os juntar a uma despesa.</value>
-  </data>
   <data name="Your forwarding address" xml:space="preserve">
     <value>O seu endereço de reencaminhamento</value>
   </data>
   <data name="Copy the forwarding address" xml:space="preserve">
     <value>Copiar o endereço de reencaminhamento</value>
-  </data>
-  <data name="Only files attached to the email are read. Anyone with this address can send you receipts, so keep it to yourself." xml:space="preserve">
-    <value>Só são lidos os ficheiros anexados ao email. Qualquer pessoa com este endereço lhe pode enviar recibos, por isso não o partilhe.</value>
   </data>
   <data name="Emails sent to the current address will be ignored. Change the address in any forwarding rules you set up." xml:space="preserve">
     <value>Os emails enviados para o endereço atual serão ignorados. Altere o endereço nas regras de reencaminhamento que tiver criado.</value>
@@ -6278,5 +6281,11 @@
   </data>
   <data name="You have a new forwarding address." xml:space="preserve">
     <value>Tem um novo endereço de reencaminhamento.</value>
+  </data>
+  <data name="Forward an order confirmation or receipt email to this address. The attached PDFs and photos, or the email itself when nothing is attached, appear in your receipt inbox, ready to check before you add them to an expense." xml:space="preserve">
+    <value>Reencaminhe para este endereço um email de confirmação de encomenda ou de recibo. Os PDF e as fotografias anexados, ou o próprio email quando não traz nada anexado, aparecem na sua caixa de recibos, prontos a rever antes de os juntar a uma despesa.</value>
+  </data>
+  <data name="Anyone with this address can send you receipts, so keep it to yourself." xml:space="preserve">
+    <value>Qualquer pessoa com este endereço lhe pode enviar recibos, por isso não o partilhe.</value>
   </data>
 </root>

@@ -21,14 +21,24 @@ internal static partial class EmailBodyDocument
     public static string FileName(ReceivedEmail email)
     {
         // The same characters on every platform, so the name opens wherever it is downloaded.
-        var subject = new string((email.Subject ?? "").Where(c => !char.IsControl(c) && !"\\/:*?\"<>|".Contains(c)).ToArray()).Trim();
+        var subject = new string((email.Subject ?? "").Where(c => !char.IsControl(c) && !char.IsSurrogate(c) && !"\\/:*?\"<>|".Contains(c)).ToArray()).Trim();
         return (subject.Length > 0 ? subject[..Math.Min(subject.Length, 80)].TrimEnd() : "Forwarded email") + ".pdf";
     }
 
-    /// <summary>The lines to print: who sent it and when, then the body. None when the body has no text.</summary>
+    /// <summary>
+    /// The lines to print: who sent it, then the body. None when the body has no text. When it
+    /// arrived is left out, so the same email forwarded twice makes the same file and is
+    /// recognised as a duplicate.
+    /// </summary>
     public static IReadOnlyList<string> Lines(ReceivedEmail email)
     {
-        var body = Clean(!string.IsNullOrWhiteSpace(email.Text) ? email.Text : FromHtml(email.Html ?? ""));
+        // The html first: the text part of an order email often only says to open it in a browser.
+        var body = Clean(FromHtml(email.Html ?? ""));
+        if (body.Count == 0)
+        {
+            body = Clean(email.Text ?? "");
+        }
+
         if (body.Count == 0)
         {
             return [];
@@ -45,11 +55,6 @@ internal static partial class EmailBodyDocument
             header.Add($"Subject: {email.Subject.Trim()}");
         }
 
-        if (email.CreatedAt is { } received)
-        {
-            header.Add($"Received: {received.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)}");
-        }
-
         var lines = new List<string>(header);
         if (header.Count > 0)
         {
@@ -57,7 +62,7 @@ internal static partial class EmailBodyDocument
         }
 
         lines.AddRange(body);
-        var wrapped = lines.SelectMany(Wrap).ToList();
+        var wrapped = lines.SelectMany(Wrap).Take(MaxLines + 1).ToList();
         if (wrapped.Count > MaxLines)
         {
             wrapped = [.. wrapped.Take(MaxLines - 1), "[The rest of this email was left out.]"];
@@ -73,10 +78,19 @@ internal static partial class EmailBodyDocument
             html = html[..MaxBodyLength];
         }
 
-        html = Hidden().Replace(html, "");
-        html = LineBreaks().Replace(html, "\n");
-        html = Cells().Replace(html, "\t");
-        html = Tags().Replace(html, "");
+        try
+        {
+            html = Hidden().Replace(html, "");
+            html = LineBreaks().Replace(html, "\n");
+            html = Cells().Replace(html, "\t");
+            html = Tags().Replace(html, "");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            // Markup made to be slow to read. It would be just as slow on every retry.
+            return "";
+        }
+
         return WebUtility.HtmlDecode(html);
     }
 
@@ -177,14 +191,11 @@ internal static partial class EmailBodyDocument
     /// </summary>
     private static string Encode(string line)
     {
-        var encoded = new StringBuilder(line.Length);
-        foreach (var c in line.Normalize(NormalizationForm.FormC))
+        // Emoji first: normalizing half of a surrogate pair, or U+FFFE, throws.
+        var printable = string.Concat(line.EnumerateRunes().Select(rune => rune.IsBmp && rune.Value != 0xFFFE ? rune.ToString() : "?"));
+        var encoded = new StringBuilder(printable.Length);
+        foreach (var c in printable.Normalize(NormalizationForm.FormC))
         {
-            if (char.IsLowSurrogate(c))
-            {
-                continue;
-            }
-
             var mapped = c switch
             {
                 '€' => '\x80',

@@ -9,12 +9,12 @@
 <MudDialog Class="gs-receipt-forwarding-dialog">
     <TitleContent><h2 class="gs-dialog-title">@Loc["Forward receipt emails"]</h2></TitleContent>
     <DialogContent>
-        <p>@Loc["Forward an order confirmation or receipt email to this address. Attached PDFs and photos appear in your receipt inbox, ready to check before you add them to an expense."]</p>
+        <p>@Loc["Forward an order confirmation or receipt email to this address. The attached PDFs and photos, or the email itself when nothing is attached, appear in your receipt inbox, ready to check before you add them to an expense."]</p>
         @* Read-only and selectable, so it can be copied by hand when the clipboard says no. *@
         <MudTextField T="string" Value="@Address" ReadOnly Variant="Variant.Outlined" Label="@Loc["Your forwarding address"]"
                       Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Rounded.ContentCopy"
                       AdornmentAriaLabel="@Loc["Copy the forwarding address"]" OnAdornmentClick="Copy" Class="gs-receipt-forwarding-address" />
-        <p class="gs-muted">@Loc["Only files attached to the email are read. Anyone with this address can send you receipts, so keep it to yourself."]</p>
+        <p class="gs-muted">@Loc["Anyone with this address can send you receipts, so keep it to yourself."]</p>
         @if (_confirmingRotation)
         {
             <div class="gs-receipt-forwarding-rotate" role="alert">
