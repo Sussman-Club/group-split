@@ -16,6 +16,9 @@ public sealed class TransactionTools
     [McpServerTool(Name = "get_expense", ReadOnly = true), Description("Get an accessible expense and its splits.")]
     public static Task<TransactionDetailsResponse> GetExpense(TransactionsClient client, Guid expenseId, CancellationToken ct = default) => client.GetTransactionAsync(expenseId, cancellationToken: ct);
 
+    [McpServerTool(Name = "expense_history", ReadOnly = true), Description("List who created, changed or deleted an expense or settlement, oldest first, with how it stood before and after each change. Still readable after deletion. A settlement entry is a recorded repayment, not a confirmed payment.")]
+    public static Task<ICollection<TransactionChangeResponse>> ExpenseHistory(TransactionsClient client, Guid transactionId, CancellationToken ct = default) => client.GetTransactionHistoryAsync(transactionId, ct);
+
     [McpServerTool(Name = "preview_expense", ReadOnly = true), Description("Preview how an expense would be split without saving it. Supply its name, amount, dateTime, and any group or split details in expense.")]
     public static Task<SplitPreviewResponse> PreviewExpense(TransactionsClient client, CreateTransactionRequest expense, CancellationToken ct = default) =>
         client.PreviewTransactionSplitsAsync(expense, ct);

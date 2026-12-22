@@ -32,6 +32,7 @@ public static class TransactionApi
             group.MapGetSharesSummary();
             group.MapGetMonthlyExposure();
             group.MapGetById();
+            group.MapGetHistory();
             group.MapBankMatches();
             group.MapCreate();
             group.MapPreviewSplits();
@@ -230,6 +231,16 @@ public static class TransactionApi
                 .WithName("GetTransaction")
                 .Produces<TransactionDetailsResponse>()
                 .ProducesValidationProblem()
+                .ProducesProblem(StatusCodes.Status404NotFound);
+        }
+
+        /// <summary>Who created, changed or deleted it, and how it stood each time (#457).</summary>
+        private RouteHandlerBuilder MapGetHistory()
+        {
+            return group.MapGet("{id:guid}/history", async (Guid id, ITransactionHistory history, CancellationToken ct) =>
+                    Results.Ok(await history.For(id, ct)))
+                .WithName("GetTransactionHistory")
+                .Produces<List<TransactionChangeResponse>>()
                 .ProducesProblem(StatusCodes.Status404NotFound);
         }
 

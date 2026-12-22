@@ -1720,6 +1720,49 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.TransactionChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("After")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Before")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsTransfer")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ByUserId");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("TransactionId", "At");
+
+                    b.ToTable("TransactionChange");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.TransactionSplit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2478,6 +2521,20 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Navigation("SplitRuleVersion");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.TransactionChange", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("GroupSplit.Data.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GroupSplit.Data.Entities.TransactionSplit", b =>

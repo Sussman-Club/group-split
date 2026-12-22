@@ -368,6 +368,8 @@
                                      DeleteRequested="DeleteAttachmentAsync"
                                      EditRequested="EditReceiptAsync" />
                 }
+
+                <TransactionHistoryList @key="_refreshes" TransactionId="@TransactionId" Me="@Me" />
             </div>
         }
         </ReceiptReadLock>
@@ -383,6 +385,7 @@
     [Parameter] public Guid TransactionId { get; set; }
 
     private TransactionDetailsResponse? details;
+    private int _refreshes;
     private ReceiptResponse? receipt;
     private IReadOnlyList<ReceiptAttachmentResponse> _attachments = [];
     private bool _uploading;
@@ -618,6 +621,7 @@
             && refreshed is not null)
         {
             details = refreshed;
+            _refreshes++;
             _failedMerchantLogoUrl = null;
         }
     }

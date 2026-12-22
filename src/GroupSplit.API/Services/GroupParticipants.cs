@@ -382,7 +382,9 @@ public sealed class GroupParticipants(
         context.RemoveRange(between.SelectMany(transfer => transfer.Splits));
         context.RemoveRange(between);
 
+        // With the whole of each transaction, so that its history can say how it was divided.
         var shares = await context.Set<TransactionSplit>()
+            .Include(split => split.Transaction).ThenInclude(transaction => transaction.Splits)
             .Where(split => split.Transaction.GroupId == groupId && split.UserId == fromUserId &&
                             !cancelled.Contains(split.TransactionId))
             .ToListAsync(ct);
@@ -413,6 +415,7 @@ public sealed class GroupParticipants(
         }
 
         var paid = await context.Set<Transaction>()
+            .Include(transaction => transaction.Splits)
             .Where(transaction => transaction.GroupId == groupId && transaction.UserId == fromUserId &&
                                   !cancelled.Contains(transaction.Id))
             .ToListAsync(ct);
