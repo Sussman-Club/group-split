@@ -112,6 +112,34 @@ public class HelpTest : ComponentTest
         Assert.Contains("It is still here", page.Find("#report-error").TextContent);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_typed_reply_is_not_dropped_without_asking(bool discard)
+    {
+        JSInterop.Setup<bool>("confirm", _ => true).SetResult(discard);
+        _reports.Setup(r => r.ListAsync()).ReturnsAsync([Report("Which card?", "WaitingForCustomer", Now), Report("All done", "Resolved", Now)]);
+        var page = Render<Help>();
+        await page.Find(".staff-message-compose textarea").ChangeAsync(new() { Value = "The blue one" });
+
+        await page.FindAll(".support-filter button")[1].ClickAsync();
+
+        JSInterop.VerifyInvoke("confirm");
+        Assert.Equal(discard ? 0 : 1, page.FindAll(".staff-message-compose").Count);
+    }
+
+    [Fact]
+    public async Task Sending_a_reply_says_so()
+    {
+        _reports.Setup(r => r.ListAsync()).ReturnsAsync([Report("Which card?", "WaitingForCustomer", Now)]);
+        var page = Render<Help>();
+        await page.Find(".staff-message-compose textarea").ChangeAsync(new() { Value = "The blue one" });
+
+        await page.Find(".staff-message-compose").SubmitAsync();
+
+        Assert.Equal("Reply sent.", page.Find(".staff-success").TextContent);
+    }
+
     private static SupportReportResponse Report(string title, string status, DateTimeOffset updated) =>
         new(Guid.NewGuid(), "Support", status, title, title, null, updated.AddDays(-1), updated);
 }

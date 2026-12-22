@@ -33,7 +33,7 @@
         <p class="support-intro">@Loc["Ask a question, tell us about a problem or share an idea. If something went wrong, say what you did just before."]</p>
         <div class="support-form">
             <label for="report-description">@Loc["How can we help?"]</label>
-            <textarea id="report-description" @bind="_report.Description" @bind:event="oninput" @bind:after="() => _invalid = false" maxlength="@MaximumLength" rows="5"
+            <textarea id="report-description" @bind="_report.Description" @bind:event="oninput" @bind:after="() => _invalid = false" maxlength="@MaximumLength" rows="5" disabled="@_saving"
                       placeholder="@Loc["Write your message"]" aria-invalid="@(_invalid ? "true" : null)"
                       aria-describedby="@($"report-privacy{(_invalid ? " report-error" : "")}{(NearLimit ? " report-count" : "")}")"></textarea>
             @if (NearLimit) { <small id="report-count" class="support-count">@Loc["{0} of {1} characters", _report.Description.Length.ToString("N0"), MaximumLength.ToString("N0")]</small> }
@@ -43,7 +43,7 @@
             {
                 <div role="status" class="support-success">
                     <span>@Loc["Message sent. Replies from the team appear in its conversation, under Your conversations."]</span>
-                    <button class="staff-button" type="button" @onclick="() => Show(sent)">@Loc["Open conversation"]</button>
+                    <button class="staff-button" type="button" @onclick="() => ShowAsync(sent)">@Loc["Open conversation"]</button>
                 </div>
             }
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="gs-btn-pill" Disabled="@_saving" OnClick="SendAsync">@(_saving ? Loc["Sending…"].Value : Loc["Send message"].Value)</MudButton>
@@ -64,8 +64,8 @@
             @if (_reports.Any(IsClosed))
             {
                 <div class="support-filter" role="group" aria-label="@Loc["Show conversations"]">
-                    <button type="button" aria-pressed="@(!_showClosed)" @onclick="() => _showClosed = false">@Loc["Open ({0})", _reports.Count(r => !IsClosed(r))]</button>
-                    <button type="button" aria-pressed="@_showClosed" @onclick="() => _showClosed = true">@Loc["Closed ({0})", _reports.Count(IsClosed)]</button>
+                    <button type="button" aria-pressed="@(!_showClosed)" @onclick="() => FilterAsync(false)">@Loc["Open ({0})", _reports.Count(r => !IsClosed(r))]</button>
+                    <button type="button" aria-pressed="@_showClosed" @onclick="() => FilterAsync(true)">@Loc["Closed ({0})", _reports.Count(IsClosed)]</button>
                 </div>
             }
             <div class="support-list">
@@ -76,8 +76,8 @@
                         <summary><span><strong>@report.Title</strong><small>@TypeLabel(report.Type) · @Loc["Updated {0}", Clock.Local(report.UpdatedAt).ToString("d MMM yyyy")]</small></span><span class="gs-tag @StatusTone(report.Status)">@StatusLabel(report.Status)</span></summary>
                         <p class="support-description">@report.Description</p>
                         <small class="gs-muted">@Loc["Report ID"]: @report.Id</small>
-                        @if (_opened == report.Id) { <SupportConversation TicketId="report.Id" ForReporter="true" OnPosted="LoadAsync" /> }
-                        else { <button class="staff-button" type="button" @onclick="() => _opened = report.Id">@(waiting ? Loc["Reply"] : Loc["Open conversation"])</button> }
+                        @if (_opened == report.Id) { <SupportConversation @ref="_conversation" TicketId="report.Id" ForReporter="true" OnPosted="LoadAsync" /> }
+                        else { <button class="staff-button" type="button" @onclick="() => ShowAsync(report.Id)">@(waiting ? Loc["Reply"] : Loc["Open conversation"])</button> }
                     </details>
                 }
                 @if (!Shown.Any()) { <p class="gs-muted">@Loc["No open conversations."]</p> }
@@ -89,6 +89,7 @@
 @code {
     private const int MaximumLength = 10000;
     private Guid? _opened, _sent;
+    private SupportConversation? _conversation;
     private CreateSupportReportRequest _report = new();
     private List<SupportReportResponse> _reports = [];
     private bool _loading = true, _loadFailed, _saving, _invalid, _showClosed;
@@ -108,7 +109,8 @@
 
     private async Task LoadAsync()
     {
-        _loading = true; _loadFailed = false;
+        // The open conversation stays on the page while the list behind it is read again.
+        _loading = _reports.Count == 0; _loadFailed = false;
         try { _reports = [.. await Reports.ListAsync()]; }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { _loadFailed = true; }
         finally { _loading = false; }
@@ -132,10 +134,27 @@
         finally { _saving = false; }
     }
 
-    private void Show(Guid id)
+    private async Task ShowAsync(Guid id)
     {
-        _showClosed = _reports.FirstOrDefault(r => r.Id == id) is { } report && IsClosed(report);
-        _opened = id;
+        var closed = _reports.FirstOrDefault(r => r.Id == id) is { } report && IsClosed(report);
+        if ((_opened != id || _showClosed != closed) && await LeavesConversationAsync())
+        {
+            _showClosed = closed;
+            _opened = id;
+        }
+    }
+
+    private async Task FilterAsync(bool closed)
+    {
+        if (_showClosed != closed && await LeavesConversationAsync()) _showClosed = closed;
+    }
+
+    /// <summary>Asks before the open conversation goes off the page with a reply still typed in it.</summary>
+    private async Task<bool> LeavesConversationAsync()
+    {
+        if (_conversation?.HasDraft == true && !await Browser.InvokeAsync<bool>("confirm", Loc["Discard your unsent message?"].Value)) return false;
+        _conversation = null;
+        return true;
     }
 
     private async Task BeforeNavigationAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
