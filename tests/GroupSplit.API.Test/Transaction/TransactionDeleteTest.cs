@@ -134,8 +134,8 @@ public class TransactionDeleteTest(ApiTestFixture fixture) : ApiUnitTest(fixture
     /// <remarks>
     /// The point of the feature rather than a restatement of the one above: a settlement
     /// means "this was paid", so removing one has to leave the balances reading exactly what
-    /// they read before it was recorded. Asserted through the same balance query the app and
-    /// the CLI show, not by counting rows -- rows can go and leave a total behind.
+    /// they read before it was recorded. Asserted through the same balance query the app
+    /// shows, not by counting rows -- rows can go and leave a total behind.
     /// </remarks>
     [Fact]
     public async Task DeleteTransaction_Transfer_PutsTheBalancesBack()

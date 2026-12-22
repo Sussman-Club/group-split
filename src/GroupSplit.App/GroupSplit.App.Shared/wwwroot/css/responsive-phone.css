@@ -201,10 +201,6 @@
         flex: 1 1 140px;
     }
 
-    .gs-group-setting-archive {
-        margin-left: 0;
-    }
-
     .gs-card .mud-button-label,
     .gs-hero-actions .mud-button-label,
     .mud-dialog-actions .mud-button-label {
