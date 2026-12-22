@@ -53,6 +53,16 @@ public sealed class StaffTools
     [McpServerTool(Name = "staff_user", ReadOnly = true), Description("Get staff support context for an account.")]
     public static Task<JsonElement?> User(IHttpClientFactory clients, Guid userId, CancellationToken ct = default) => Send(clients, HttpMethod.Get, $"staff/users/{userId:D}", null, ct);
 
+    [Authorize(Policy = "mcp:write")]
+    [McpServerTool(Name = "staff_grant_plan", ReadOnly = false, Destructive = false, Idempotent = true), Description("Give an account the Connected plan (bank sync and receipt reading) for free, after user approval: for friends and family, beta testers. until is when it ends (ISO 8601), or null to keep it until revoked; reason is a few words, kept in staff activity. Replaces any plan the account had. The account sees it as complimentary and is never asked to pay while it lasts.")]
+    public static Task<JsonElement?> GrantPlan(IHttpClientFactory clients, Guid userId, string reason, DateTimeOffset? until = null, CancellationToken ct = default) =>
+        Send(clients, HttpMethod.Put, $"staff/users/{userId:D}/plan", new GrantPlanRequest(until, reason), ct);
+
+    [Authorize(Policy = "mcp:write")]
+    [McpServerTool(Name = "staff_revoke_plan", ReadOnly = false, Destructive = true, Idempotent = true), Description("Put an account back on the Free plan after user confirmation. It can no longer link a new bank or read receipts; banks it already linked stay, and it can still sign in to them again or remove them.")]
+    public static Task<JsonElement?> RevokePlan(IHttpClientFactory clients, Guid userId, CancellationToken ct = default) =>
+        Send(clients, HttpMethod.Delete, $"staff/users/{userId:D}/plan", null, ct);
+
     [McpServerTool(Name = "staff_activity", ReadOnly = true), Description("Read staff activity history with optional resource filters.")]
     public static Task<JsonElement?> Activity(IHttpClientFactory clients, string? resource = null, Guid? resourceId = null, int page = 0, CancellationToken ct = default) => Send(clients, HttpMethod.Get, "staff/activity" + Query(("resource", resource), ("resourceId", resourceId?.ToString()), ("page", Math.Max(0, page).ToString())), null, ct);
 

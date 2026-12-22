@@ -103,6 +103,8 @@ public class AccountDeleteTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     public async Task A_settled_account_loses_its_name_address_and_login()
     {
         var user = GetService<ICurrentUser>().User;
+        user.Plan = new Data.Entities.AccountPlan { Kind = GroupSplit.Shared.PlanKind.Connected, Reason = "A friend of somebody" };
+        await DbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var outstanding = await Delete();
 
@@ -110,6 +112,7 @@ public class AccountDeleteTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         var stored = await Stored(user.Id);
 
+        Assert.Equal((GroupSplit.Shared.PlanKind.Free, null), (stored.Plan.Kind, stored.Plan.Reason));
         Assert.Null(stored.FirstName);
         Assert.Null(stored.LastName);
         Assert.Null(stored.Email);

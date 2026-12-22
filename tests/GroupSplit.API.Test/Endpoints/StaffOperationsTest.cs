@@ -159,7 +159,7 @@ public class StaffOperationsTest : IAsyncLifetime
         Assert.Equal(1, user.OpenTickets);
         Assert.Equal(HttpStatusCode.BadRequest, (await staff.GetAsync("/staff/users?search=a", Ct)).StatusCode);
         var json = System.Text.Json.JsonDocument.Parse(await userResponse.Content.ReadAsStringAsync(Ct));
-        Assert.Equal(new[] { "email", "groups", "id", "name", "openTickets", "status" }, json.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray());
+        Assert.Equal(new[] { "email", "groups", "id", "name", "openTickets", "plan", "planReason", "status" }, json.RootElement.EnumerateObject().Select(p => p.Name).Order().ToArray());
         var audit = (await staff.GetFromJsonAsync<DirectoryPage<StaffActivityResponse>>($"/staff/activity?resource=Users&resourceId={user.Id}", Ct))!;
         Assert.Empty(audit.Items);
     }

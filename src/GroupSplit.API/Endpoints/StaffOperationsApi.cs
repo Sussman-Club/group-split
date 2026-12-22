@@ -1,4 +1,5 @@
 using GroupSplit.API.Services;
+using GroupSplit.API.Services.Plans;
 using GroupSplit.Shared;
 
 namespace GroupSplit.API.Endpoints;
@@ -17,6 +18,11 @@ public static class StaffOperationsApi
         group.MapGet("/users", (string? search, SupportUserService users, CancellationToken ct) => users.SearchAsync(search, ct));
         group.MapGet("/users/directory", (string? search, int? page, SupportUserService users, CancellationToken ct) => users.ListAsync(search, page ?? 0, ct));
         group.MapGet("/users/{id:guid}", (Guid id, SupportUserService users, ICurrentUser current, CancellationToken ct) => users.GetAsync(id, current.User.Id, ct));
+        // A complimentary Connected plan, for friends and family (#454).
+        group.MapPut("/users/{id:guid}/plan", (Guid id, GrantPlanRequest request, PlanService plans, ICurrentUser current, CancellationToken ct) =>
+            plans.Grant(id, request, current.User.Id, ct));
+        group.MapDelete("/users/{id:guid}/plan", (Guid id, PlanService plans, ICurrentUser current, CancellationToken ct) =>
+            plans.Revoke(id, current.User.Id, ct));
         group.MapGet("/views", (string resource, StaffSavedViewService views, ICurrentUser current, CancellationToken ct) => views.ListAsync(current.User.Id, resource, ct));
         group.MapPost("/views", (SaveStaffViewRequest request, StaffSavedViewService views, ICurrentUser current, CancellationToken ct) => views.SaveAsync(current.User.Id, request, ct));
         group.MapDelete("/views/{id:guid}", async (Guid id, StaffSavedViewService views, ICurrentUser current, CancellationToken ct) =>

@@ -3,6 +3,7 @@ using System.Text.Json;
 using GroupSplit.API.Endpoints;
 using GroupSplit.API.Errors;
 using GroupSplit.API.Services.BackgroundJobs;
+using GroupSplit.API.Services.Plans;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
 using GroupSplit.Jobs;
@@ -129,6 +130,7 @@ public sealed class BankConnectionService(
     IAccountDataGuard accountData,
     TimeProvider clock,
     IOptions<BankingOptions> options,
+    PlanService plans,
     ILogger<BankConnectionService> logger) : IBankConnectionService
 {
     /// <summary>
@@ -163,6 +165,13 @@ public sealed class BankConnectionService(
     public async Task<LinkTokenResponse> CreateLinkToken(LinkTokenRequest request, string? redirectUri,
         CancellationToken ct = default)
     {
+        // A new bank needs Connected. Signing in again to one already linked does not, so an
+        // account back on Free can still repair what it has, or remove it.
+        if (request.ConnectionId is null)
+        {
+            plans.RequireConnected("Linking a bank");
+        }
+
         // Update mode is asked for by naming a connection, and it is that connection's
         // provider that has to open it -- not this deployment's current default.
         var connection = request.ConnectionId is { } id ? await Existing(id, ct) : null;

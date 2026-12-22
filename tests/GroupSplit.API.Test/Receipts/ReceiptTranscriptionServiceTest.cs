@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using GroupSplit.API.Errors;
 using GroupSplit.API.Services;
+using GroupSplit.API.Services.Plans;
 using GroupSplit.API.Services.ReceiptTranscription;
 using GroupSplit.API.Test.Base;
 using GroupSplit.Shared;
@@ -16,6 +17,13 @@ namespace GroupSplit.API.Test.Receipts;
 
 public class ReceiptTranscriptionServiceTest
 {
+    /// <summary>The caller on Connected, which every reading needs.</summary>
+    internal static PlanService ConnectedPlan()
+    {
+        var user = new Data.Entities.User { Plan = new Data.Entities.AccountPlan { Kind = PlanKind.Connected } };
+        return new PlanService(null!, Mock.Of<ICurrentUser>(current => current.User == user), TimeProvider.System);
+    }
+
     [Theory]
     [InlineData("receipt.png", "image/png", "image/png")]
     [InlineData("receipt.JPG", "image/jpeg", "image/jpeg")]
@@ -38,7 +46,7 @@ public class ReceiptTranscriptionServiceTest
             Headers = new HeaderDictionary(),
             ContentType = type
         };
-        await new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider)
+        await new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider, ConnectedPlan())
             .Transcribe(file, TestContext.Current.CancellationToken);
         Assert.Equal(expected, provider.Document!.ContentType);
         Assert.Equal(name, provider.Document.FileName);
@@ -60,7 +68,7 @@ public class ReceiptTranscriptionServiceTest
             ContentType = type
         };
         await Assert.ThrowsAsync<ValidationException>(() =>
-            new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider)
+            new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider, ConnectedPlan())
                 .Transcribe(file, TestContext.Current.CancellationToken));
         Assert.Null(provider.Document);
     }
@@ -87,7 +95,7 @@ public class ReceiptTranscriptionServiceTest
         };
 
         var refusal = await Assert.ThrowsAsync<ValidationException>(() =>
-            new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider)
+            new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider, ConnectedPlan())
                 .Transcribe(file, TestContext.Current.CancellationToken));
 
         Assert.Equal(ErrorCodes.ReceiptAttachmentInvalid, refusal.Code);
@@ -107,7 +115,7 @@ public class ReceiptTranscriptionServiceTest
             Headers = new HeaderDictionary(),
             ContentType = "image/jpeg"
         };
-        var result = await new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider)
+        var result = await new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider, ConnectedPlan())
             .Transcribe(file, TestContext.Current.CancellationToken);
         Assert.Equal([.30m, .22m, .23m], result.Receipt.Items.Select(item => item.TaxAmount));
         Assert.Equal(result.Receipt.Tax, result.Receipt.Items.Sum(item => item.TaxAmount));
@@ -125,7 +133,7 @@ public class ReceiptTranscriptionServiceTest
             [new TranscribedReceiptItem("Pizza, large", 18m, 1m, 18m, 1.5m)
                 { NormalizedName = "pizza large", Description = "PZA LG" }]));
 
-        var response = await new ReceiptTranscriptionService(attachments.Object, provider)
+        var response = await new ReceiptTranscriptionService(attachments.Object, provider, ConnectedPlan())
             .Transcribe(expenseId, attachmentId, TestContext.Current.CancellationToken);
 
         Assert.Equal(attachmentId, response.AttachmentId);
@@ -158,7 +166,7 @@ public class ReceiptTranscriptionServiceTest
             PurchaseDate = new DateOnly(2026, 9, 23),
         });
 
-        var response = await new ReceiptTranscriptionService(attachments.Object, provider)
+        var response = await new ReceiptTranscriptionService(attachments.Object, provider, ConnectedPlan())
             .Transcribe(Guid.Empty, attachmentId, TestContext.Current.CancellationToken);
 
         Assert.Equal("Corner Store", response.Receipt.MerchantName);
@@ -183,7 +191,7 @@ public class ReceiptTranscriptionServiceTest
         };
 
         var response = await new ReceiptTranscriptionService(
-                Mock.Of<IReceiptAttachmentService>(), provider)
+                Mock.Of<IReceiptAttachmentService>(), provider, ConnectedPlan())
             .Transcribe(file, TestContext.Current.CancellationToken);
 
         Assert.Equal("stub", response.Provider);
@@ -192,6 +200,39 @@ public class ReceiptTranscriptionServiceTest
         Assert.Equal("dinner.jpg", provider.Document.FileName);
         Assert.Equal("image/jpeg", provider.Document.ContentType);
         Assert.Equal(ReceiptFileBytes.Named("dinner.jpg", 1, 2, 3), provider.Document.Content);
+    }
+
+    [Theory]
+    [InlineData(PlanKind.Free, null)]
+    [InlineData(PlanKind.Connected, -1)]
+    public async Task An_account_without_connected_is_refused_before_anything_reaches_the_model(PlanKind kind, int? endedDaysAgo)
+    {
+        var provider = new StubProvider(new TranscribedReceipt(1m, 0m, 0m, 1m, []));
+        var user = new Data.Entities.User
+        {
+            Plan = new Data.Entities.AccountPlan
+            {
+                Kind = kind,
+                EndsAt = endedDaysAgo is { } days ? DateTimeOffset.UtcNow.AddDays(days) : null
+            }
+        };
+        var plans = new PlanService(null!, Mock.Of<ICurrentUser>(current => current.User == user), TimeProvider.System);
+        await using var content = new MemoryStream(ReceiptFileBytes.Named("receipt.png", 1, 2, 3));
+        var file = new FormFile(content, 0, content.Length, "receipt", "receipt.png")
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = "image/png"
+        };
+        var service = new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider, plans);
+
+        var fromFile = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.Transcribe(file, TestContext.Current.CancellationToken));
+        var fromAttachment = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            service.Transcribe(Guid.NewGuid(), Guid.NewGuid(), TestContext.Current.CancellationToken));
+
+        Assert.Equal(ErrorCodes.ConnectedPlanRequired, fromFile.Code);
+        Assert.Equal(ErrorCodes.ConnectedPlanRequired, fromAttachment.Code);
+        Assert.Null(provider.Document);
     }
 
     private sealed class StubProvider(TranscribedReceipt response) : IReceiptTranscriptionProvider

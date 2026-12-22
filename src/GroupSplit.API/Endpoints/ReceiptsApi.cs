@@ -151,6 +151,7 @@ public static class ReceiptsApi
                 .Accepts<IFormFile>("multipart/form-data")
                 .Produces<ReceiptDraftResponse>()
                 .ProducesProblem(StatusCodes.Status400BadRequest)
+                .ProducesProblem(StatusCodes.Status403Forbidden)
                 .ProducesProblem(StatusCodes.Status409Conflict)
                 .ProducesProblem(StatusCodes.Status502BadGateway)
                 .DisableAntiforgery()

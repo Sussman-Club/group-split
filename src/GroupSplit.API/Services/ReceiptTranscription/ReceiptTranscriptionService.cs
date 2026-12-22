@@ -1,4 +1,5 @@
 using GroupSplit.API.Errors;
+using GroupSplit.API.Services.Plans;
 using GroupSplit.Shared;
 using GroupSplit.Shared.Errors;
 
@@ -59,11 +60,15 @@ public sealed record TranscribedReceiptItem(
 
 public sealed class ReceiptTranscriptionService(
     IReceiptAttachmentService attachments,
-    IReceiptTranscriptionProvider provider) : IReceiptTranscriptionService
+    IReceiptTranscriptionProvider provider,
+    PlanService plans) : IReceiptTranscriptionService
 {
+    private const string Feature = "Reading a receipt";
+
     public async Task<ReceiptTranscriptionResponse> Transcribe(
         Guid expenseId, Guid attachmentId, CancellationToken ct = default)
     {
+        plans.RequireConnected(Feature);
         var source = await attachments.Download(expenseId, attachmentId, ct);
         return await Transcribe(source, attachmentId, ct);
     }
@@ -80,6 +85,7 @@ public sealed class ReceiptTranscriptionService(
     public async Task<ReceiptDraftResponse> Transcribe(IFormFile file, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(file);
+        plans.RequireConnected(Feature);
 
         // The same check an upload gets, so a file is not sent to the model on terms the
         // inbox would have refused.

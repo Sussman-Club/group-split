@@ -200,6 +200,8 @@ public static class ErrorMessages
         // client that did. Says why, since "not allowed" alone reads like a permissions bug.
         [ErrorCodes.MerchantEditForbidden] =
             "Places are shared with everyone who has spent there, so they cannot be renamed or deleted.",
+        [ErrorCodes.ConnectedPlanRequired] =
+            "Linking a bank and reading receipts come with the Connected plan. You can still add expenses by hand.",
         [ErrorCodes.MerchantLogoNotAllowed] = "A logo can only come from your bank's provider.",
         [ErrorCodes.MerchantSearchTooShort] = "Type at least two letters to search.",
 

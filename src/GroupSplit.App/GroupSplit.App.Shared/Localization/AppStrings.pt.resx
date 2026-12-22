@@ -6252,4 +6252,40 @@
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>Deixa de ver o grupo e já não o pode alterar. Primeiro tem de ter o seu saldo acertado.</value>
   </data>
+  <data name="Your plan" xml:space="preserve">
+    <value>Seu plano</value>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Free" xml:space="preserve">
+    <value>Grátis</value>
+  </data>
+  <data name="Bank sync and receipt reading are included, free of charge." xml:space="preserve">
+    <value>A sincronização com o banco e a leitura de recibos estão incluídas, sem custo.</value>
+  </data>
+  <data name="Bank sync and receipt reading are included." xml:space="preserve">
+    <value>A sincronização com o banco e a leitura de recibos estão incluídas.</value>
+  </data>
+  <data name="Included until {0}." xml:space="preserve">
+    <value>Incluído até {0}.</value>
+  </data>
+  <data name="Groups, expenses and settling up are free. Linking a bank and reading receipts come with the Connected plan." xml:space="preserve">
+    <value>Grupos, despesas e acertar contas são grátis. Conectar um banco e ler recibos vêm com o plano Connected.</value>
+  </data>
+  <data name="Linking a bank and reading receipts come with the Connected plan. You can still add expenses by hand." xml:space="preserve">
+    <value>Conectar um banco e ler recibos vêm com o plano Connected. Você ainda pode adicionar despesas à mão.</value>
+  </data>
+  <data name="Plan granted" xml:space="preserve">
+    <value>Plano concedido</value>
+  </data>
+  <data name="Plan revoked" xml:space="preserve">
+    <value>Plano retirado</value>
+  </data>
+  <data name="Plan" xml:space="preserve">
+    <value>Plano</value>
+  </data>
+  <data name="Reason" xml:space="preserve">
+    <value>Motivo</value>
+  </data>
 </root>

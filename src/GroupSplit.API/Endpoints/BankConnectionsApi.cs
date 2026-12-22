@@ -72,6 +72,7 @@ public static class BankConnectionsApi
                 })
                 .WithName("CreateLinkToken")
                 .Produces<LinkTokenResponse>()
+                .ProducesProblem(StatusCodes.Status403Forbidden)
                 .ProducesProblem(StatusCodes.Status404NotFound)
                 .ProducesProblem(StatusCodes.Status409Conflict)
                 .ProducesProblem(StatusCodes.Status502BadGateway)
