@@ -1,0 +1,163 @@
+@using GroupSplit.Shared
+@using GroupSplit.App.Shared.Extensions
+@implements IDisposable
+@inject IGroupsClient GroupsClient
+@inject DataChangeNotifier Changes
+@inject LocalClock Clock
+
+@*
+    The group's month so far and what is still to come in it (#566): spending against the
+    same point of a usual month, the repeating expenses still due, and where the balances
+    land once they are recorded. Everything here is an estimate and is labelled as one.
+    Quiet when it has nothing to say, and quiet when it cannot be read: the balances above
+    are what this page is for.
+*@
+
+@if (_forecast is { } forecast && Worth(forecast))
+{
+    <section class="gs-card gs-card-pad gs-reveal gs-forecast" style="--i: 2" aria-labelledby="group-forecast-title">
+        <div class="gs-card-title">
+            <h2 id="group-forecast-title">@Loc["This month"]</h2>
+            <span class="gs-tag neutral">@Loc["estimate"]</span>
+        </div>
+
+        <div class="gs-forecast-figures">
+            <div>
+                <span class="gs-forecast-label">@Loc["Spent so far"]</span>
+                <Money Value="forecast.Spent.Total" Currency="@forecast.Currency" Class="gs-forecast-amount" />
+                @if (forecast.Usual is { } usual)
+                {
+                    <span class="gs-forecast-meta">@Pace(forecast.Spent.Total, usual.SoFar, forecast.Currency)</span>
+                }
+            </div>
+            @if (forecast.Usual is { } projected)
+            {
+                <div>
+                    <span class="gs-forecast-label">@Loc["On track for"]</span>
+                    <Money Value="projected.Projected" Currency="@forecast.Currency" Class="gs-forecast-amount" />
+                    <span class="gs-forecast-meta">@(projected.MonthsCompared == 1
+                        ? Loc["last month came to {0}", projected.WholeMonth.ToMoney(forecast.Currency)].Value
+                        : Loc["a usual month comes to {0}", projected.WholeMonth.ToMoney(forecast.Currency)].Value)</span>
+                </div>
+            }
+        </div>
+
+        @if (forecast.Usual is null)
+        {
+            <p class="gs-forecast-note">@Loc["A projection appears once the group has a full month of expenses behind it."]</p>
+        }
+
+        @if (forecast.Due.Count > 0)
+        {
+            <h3 class="gs-forecast-heading">@Loc["Still due this month"]</h3>
+            <div class="gs-list">
+                @foreach (var due in forecast.Due)
+                {
+                    <div class="gs-row" @key="(due.RecurringExpenseId, due.On)">
+                        <span style="min-width: 0">
+                            <span class="title"><span>@due.Name</span></span>
+                            <span class="meta">@due.On.ToString("d MMM") · @(due.PaidByUserId == UserId ? Loc["Paid by you"].Value : Loc["Paid by {0}", due.PaidByUserName].Value)@(due.FromBank ? " · " + Loc["from the bank"].Value : "")</span>
+                        </span>
+                        <span class="gs-forecast-due-amount">
+                            @if (due.AmountVaries)
+                            {
+                                <span class="gs-muted">@Loc["about"]</span>
+                            }
+                            <Money Value="due.Amount" Currency="@forecast.Currency" />
+                        </span>
+                    </div>
+                }
+            </div>
+
+            @if (forecast.Balances.Count > 1)
+            {
+                <h3 class="gs-forecast-heading">@Loc["Once they're recorded"]</h3>
+                <div class="gs-list">
+                    @foreach (var person in forecast.Balances)
+                    {
+                        <div class="gs-row" @key="person.UserId">
+                            <Avatar Name="@person.UserName" Size="sm" />
+                            <span style="min-width: 0">
+                                <span class="title"><span>@(person.UserId == UserId ? Loc["You"].Value : person.IsGuest ? ParticipantCopy.Guest(person.UserName) : person.UserName)</span></span>
+                                <span class="meta">@Loc["now {0}", person.Balance.ToMoney(forecast.Currency)]</span>
+                            </span>
+                            <Money Value="person.Expected" Currency="@forecast.Currency" Signed="true" />
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+
+    /// <summary>Who is reading, so their own lines say "you".</summary>
+    [Parameter] public Guid? UserId { get; set; }
+
+    private GroupForecastResponse? _forecast;
+    private Guid _loadedFor;
+    private int _version;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!RendererInfo.IsInteractive || _loadedFor == GroupId) return;
+
+        _loadedFor = GroupId;
+        _forecast = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var version = ++_version;
+        var groupId = GroupId;
+        GroupForecastResponse? forecast = null;
+        try
+        {
+            forecast = await GroupsClient.GetGroupForecastAsync(groupId, Clock.ZoneId ?? "UTC");
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // An estimate that cannot be read is left out rather than reported: nothing on
+            // this page depends on it.
+        }
+
+        if (version != _version || groupId != GroupId) return;
+        _forecast = forecast;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private Task ReloadAsync() => _loadedFor == Guid.Empty ? Task.CompletedTask : LoadAsync();
+
+    /// <summary>Something to say: spending this month, a usual month to compare with, or something due.</summary>
+    private static bool Worth(GroupForecastResponse forecast) =>
+        forecast.Spent.Count > 0 || forecast.Usual is not null || forecast.Due.Count > 0;
+
+    /// <summary>How this month compares so far, in words, within a tenth either way counted as usual.</summary>
+    private string Pace(decimal spent, decimal usual, string currency)
+    {
+        var difference = spent - usual;
+        if (Math.Abs(difference) <= Math.Abs(usual) / 10m)
+        {
+            return Loc["about usual for this point of the month"].Value;
+        }
+
+        return difference > 0
+            ? Loc["{0} more than usual by now", difference.ToMoney(currency)].Value
+            : Loc["{0} less than usual by now", (-difference).ToMoney(currency)].Value;
+    }
+
+    protected override void OnInitialized()
+    {
+        Changes.TransactionsChanged += ReloadAsync;
+        Changes.GroupsChanged += ReloadAsync;
+    }
+
+    public void Dispose()
+    {
+        Changes.TransactionsChanged -= ReloadAsync;
+        Changes.GroupsChanged -= ReloadAsync;
+    }
+}

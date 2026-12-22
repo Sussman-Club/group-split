@@ -17,26 +17,16 @@ public static class HouseholdMonthApi
                 return Results.BadRequest("Provide a valid year, month and time zone.");
             }
 
-            TimeZoneInfo zone;
-            try
-            {
-                zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
-            }
-            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
+            if (LocalMonth.Zone(timeZone) is not { } zone)
             {
                 return Results.BadRequest("The time zone is not available.");
             }
 
-            var localStart = new DateTime(year, month, 1);
-            var localEnd = localStart.AddMonths(1);
-            if (zone.IsInvalidTime(localStart) || zone.IsAmbiguousTime(localStart) ||
-                zone.IsInvalidTime(localEnd) || zone.IsAmbiguousTime(localEnd))
+            if (LocalMonth.In(zone, year, month) is not { From: var from, Until: var until })
             {
                 return Results.BadRequest("A month boundary is ambiguous or invalid in this time zone.");
             }
 
-            var from = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localStart, zone));
-            var until = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localEnd, zone));
             if (!await (await groups.GetGroupById(id, ct)).AnyAsync(ct))
             {
                 return Problems.NotFound(ErrorCodes.GroupNotFound, "Group was not found.");
