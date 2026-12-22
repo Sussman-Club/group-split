@@ -225,7 +225,6 @@ public class DebtCalculationService(ICurrentUser currentUser) : IDebtCalculation
         // given member may actually record are the ones with them on an end.
         var plan = new List<SettlementPayment>();
 
-        // Perform the settlement
         while (i < creditors.Count && j < debtors.Count)
         {
             var creditor = creditors[i];
