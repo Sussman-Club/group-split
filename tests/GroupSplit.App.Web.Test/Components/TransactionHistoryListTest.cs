@@ -87,6 +87,21 @@ public class TransactionHistoryListTest : ComponentTest
         Assert.Equal("Loraine Monteagudo recorded this repayment", list.Find(".gs-history-who").TextContent);
     }
 
+    [Fact]
+    public void A_deleted_account_and_a_move_from_another_group_still_read_as_sentences()
+    {
+        var before = State(40m, Me, (Me, "Ana Benitez", 20m), (Loraine, "", 20m));
+        var after = State(50m, Me, (Me, "Ana Benitez", 25m), (Loraine, "", 25m));
+
+        var entries = Show(
+            Change(TransactionChangeKind.Edited, Me, "Ana Benitez", null, before, 0),
+            Change(TransactionChangeKind.Edited, Loraine, "", before, after, 5)).FindAll(".gs-history-entry");
+
+        Assert.Contains("Deleted account changed this", entries[0].TextContent);
+        Assert.Contains("Deleted account's share", entries[0].TextContent);
+        Assert.Contains("You moved this here from another group", entries[1].TextContent);
+    }
+
     /// <summary>Recorded before histories were kept, or not readable: no section at all.</summary>
     [Fact]
     public void Nothing_to_show_shows_nothing()

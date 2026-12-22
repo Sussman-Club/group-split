@@ -75,13 +75,14 @@
     private string Headline(TransactionChangeResponse change)
     {
         var mine = change.ByUserId is { } by && by == Me;
-        var name = change.ByUserName;
+        var name = Named(change.ByUserName);
+        if (change is { Kind: TransactionChangeKind.Edited, Before: null })
+            return mine ? Loc["You moved this here from another group"].Value : Loc["{0} moved this here from another group", name].Value;
         return (change.Kind, change.ByUserId is null) switch
         {
             (TransactionChangeKind.Created, true) => change.Source switch
             {
                 TransactionSource.Schedule => Loc["Added on its day by a repeating expense"].Value,
-                TransactionSource.Bank => Loc["Filed from the bank"].Value,
                 _ => Loc["Added automatically"].Value
             },
             (TransactionChangeKind.Created, _) when change.IsTransfer => mine
@@ -138,7 +139,7 @@
                 var was = from.FirstOrDefault(split => split.UserId == person.UserId)?.Amount;
                 var now = to.FirstOrDefault(split => split.UserId == person.UserId)?.Amount;
                 if (was != now)
-                    lines.Add(new(person.UserId == Me ? Loc["Your share"].Value : Loc["{0}'s share", person.UserName].Value,
+                    lines.Add(new(person.UserId == Me ? Loc["Your share"].Value : Loc["{0}'s share", Named(person.UserName)].Value,
                         was?.ToMoney(before.Currency) ?? "—", now?.ToMoney(after.Currency) ?? "—"));
             }
         }
@@ -146,5 +147,8 @@
         return lines;
     }
 
-    private string Who(Guid userId, string name) => userId == Me ? Loc["You"].Value : name;
+    private string Who(Guid userId, string name) => userId == Me ? Loc["You"].Value : Named(name);
+
+    /// <summary>A deleted account has no name left, and here the name is the sentence.</summary>
+    private string Named(string? name) => string.IsNullOrEmpty(name) ? Loc["Deleted account"].Value : name;
 }

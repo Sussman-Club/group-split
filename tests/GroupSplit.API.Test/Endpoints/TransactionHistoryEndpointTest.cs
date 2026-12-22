@@ -121,6 +121,46 @@ public class TransactionHistoryEndpointTest(SharedApiEndpointHost shared) : ICla
         Assert.Equal(me, Assert.Single(created.After.Splits!).UserId);
     }
 
+    /// <summary>What an expense was in another group is that group's: who shared it, and its name.</summary>
+    [Fact]
+    public async Task An_expense_moved_from_another_group_starts_its_history_at_the_move()
+    {
+        var (flat, me, _) = await AGroupOfTwo();
+        var expense = await AnExpenseAsync(flat, 40m);
+        var trip = await AGroupAsync("Trip");
+
+        await PatchAsync(expense, new { op = "replace", path = "/groupId", value = trip });
+
+        var moved = Assert.Single(await HistoryAsync(expense));
+        Assert.Equal((TransactionChangeKind.Edited, (Guid?)me), (moved.Kind, moved.ByUserId));
+        Assert.Null(moved.Before);
+        Assert.Equal("Trip", moved.After!.GroupName);
+        Assert.DoesNotContain("Flat", await Client.GetStringAsync($"/transactions/{expense}/history", Ct));
+    }
+
+    [Fact]
+    public async Task Claiming_a_guest_records_the_whole_division_it_moved()
+    {
+        var group = await AGroupAsync("Flat");
+        var token = await InviteAsync(group);
+        var shared = await AnExpenseAsync(group, 40m);
+        var guest = Assert.Single(Assert.Single(await HistoryAsync(shared)).After!.Splits!, split => split.IsGuest).UserId;
+        var paid = await AnExpenseAsync(group, 60m, guest);
+        using var otherClient = _host.ClientForAnotherUser();
+        var other = (await otherClient.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!.Id;
+
+        (await otherClient.PostAsync($"/invitations/claims/{token}", null, Ct)).EnsureSuccessStatusCode();
+
+        foreach (var (expense, amount) in new[] { (shared, 40m), (paid, 60m) })
+        {
+            var claimed = (await HistoryAsync(expense))[^1];
+            Assert.Equal((TransactionChangeKind.Edited, (Guid?)other), (claimed.Kind, claimed.ByUserId));
+            Assert.Equal((amount, amount), (claimed.Before!.Splits!.Sum(split => split.Amount), claimed.After!.Splits!.Sum(split => split.Amount)));
+            Assert.Contains(claimed.Before.Splits!, split => split.UserId == guest);
+            Assert.Contains(claimed.After.Splits!, split => split.UserId == other);
+        }
+    }
+
     private async Task<List<TransactionChangeResponse>> HistoryAsync(Guid transaction)
     {
         var response = await Client.GetAsync($"/transactions/{transaction}/history", Ct);
@@ -134,14 +174,15 @@ public class TransactionHistoryEndpointTest(SharedApiEndpointHost shared) : ICla
     private static StringContent Patch(params object[] operations) =>
         new(JsonSerializer.Serialize(operations), Encoding.UTF8, "application/json-patch+json");
 
-    private async Task<Guid> AnExpenseAsync(Guid group, decimal amount)
+    private async Task<Guid> AnExpenseAsync(Guid group, decimal amount, Guid? paidBy = null)
     {
         var created = await Client.PostAsJsonAsync("/transactions", new CreateTransactionRequest
         {
             Name = "Dinner",
             Amount = amount,
             DateTime = DateTimeOffset.UtcNow.AddDays(-1),
-            GroupId = group
+            GroupId = group,
+            PaidByUserId = paidBy
         }, Json, Ct);
         created.EnsureSuccessStatusCode();
         return (await created.Content.ReadFromJsonAsync<TransactionResponse>(Json, Ct))!.Id;
@@ -154,16 +195,24 @@ public class TransactionHistoryEndpointTest(SharedApiEndpointHost shared) : ICla
         using var otherClient = _host.ClientForAnotherUser();
         var other = (await otherClient.GetFromJsonAsync<UserInfo>("/users/me", Json, Ct))!;
 
-        var groupResponse = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = "Flat" }, Json, Ct);
-        groupResponse.EnsureSuccessStatusCode();
-        var groupId = (await groupResponse.Content.ReadFromJsonAsync<GroupResponse>(Json, Ct))!.Id;
-
-        var invited = await Client.PostAsJsonAsync($"/groups/{groupId}/invitations",
-            new InviteToGroupRequest { Names = ["Other"] }, Json, Ct);
-        invited.EnsureSuccessStatusCode();
-        var pending = (await invited.Content.ReadFromJsonAsync<GroupInvitationResponse[]>(Json, Ct))!;
-        (await otherClient.PostAsync($"/invitations/claims/{pending[0].Token}", null, Ct)).EnsureSuccessStatusCode();
+        var groupId = await AGroupAsync("Flat");
+        (await otherClient.PostAsync($"/invitations/claims/{await InviteAsync(groupId)}", null, Ct)).EnsureSuccessStatusCode();
 
         return (groupId, me.Id, other.Id);
+    }
+
+    private async Task<Guid> AGroupAsync(string name)
+    {
+        var response = await Client.PostAsJsonAsync("/groups", new CreateGroupRequest { Name = name }, Json, Ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<GroupResponse>(Json, Ct))!.Id;
+    }
+
+    private async Task<string> InviteAsync(Guid group)
+    {
+        var invited = await Client.PostAsJsonAsync($"/groups/{group}/invitations",
+            new InviteToGroupRequest { Names = ["Other"] }, Json, Ct);
+        invited.EnsureSuccessStatusCode();
+        return Assert.Single((await invited.Content.ReadFromJsonAsync<GroupInvitationResponse[]>(Json, Ct))!).Token!;
     }
 }

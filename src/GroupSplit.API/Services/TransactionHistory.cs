@@ -18,7 +18,7 @@ namespace GroupSplit.API.Services;
 public interface ITransactionHistory
 {
     /// <summary>
-    /// Oldest first. Readable by the members of the group it is in, or was last in once it
+    /// Oldest first, from when it was added to its group or moved into it. Readable by the members of the group it is in, or was last in once it
     /// has been deleted; anybody else is told it does not exist. A transaction recorded before
     /// histories were kept has none, and reads as an empty list.
     /// </summary>
@@ -45,6 +45,14 @@ internal sealed class TransactionHistory(ICurrentUser currentUser, AppDbContext 
                 .AnyAsync(group => group.Id == groupId && group.Users.Any(user => user.Id == callerId), ct))
         {
             throw new NotFoundException(ErrorCodes.TransactionNotFound, "Transaction not found.");
+        }
+
+        // Only what happened in this group. An expense moved here from another one brings its
+        // balances, not who shared it there, and the state it arrived from is that group's too.
+        rows = rows.Where(row => row.GroupId == groupId).ToList();
+        foreach (var row in rows.Where(row => Read(row.Before)?.GroupId != groupId))
+        {
+            row.Before = null;
         }
 
         var states = rows.SelectMany(row => new[] { Read(row.Before), Read(row.After) }).OfType<TransactionState>().ToList();
@@ -195,7 +203,8 @@ public sealed class TransactionHistoryInterceptor(IHttpContextAccessor http) : S
         foreach (var entry in context.ChangeTracker.Entries<Transaction>().Where(entry => touched.Contains(entry.Entity.Id)).ToList())
         {
             var own = splits.Where(split => split.Entity.TransactionId == entry.Entity.Id).ToList();
-            var known = own.Count > 0 || entry.Collection(transaction => transaction.Splits).IsLoaded;
+            // One share alone in the context is not the division, so the rest has to be known loaded.
+            var known = entry.State == EntityState.Added || entry.Collection(transaction => transaction.Splits).IsLoaded;
             var before = State(entry, original: true,
                 known ? own.Where(split => split.State != EntityState.Added).Select(split => Share(split, original: true)).ToList() : null);
             var after = State(entry, original: false,

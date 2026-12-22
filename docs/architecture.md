@@ -395,7 +395,8 @@ date, payer, group, category and shares. A `SaveChangesInterceptor`
 so no write path has to remember to. An edit that moves none of those fields, such as a
 description, writes nothing. The rows have no foreign key to the transaction, so the history
 outlives a deletion; they keep the group's id, and the current members of the group can read
-them at `GET /transactions/{id}/history`. People are stored as ids and named when read.
+them at `GET /transactions/{id}/history`. An expense moved from another group is shown from
+the move on: what it was there stays that group's. People are stored as ids and named when read.
 
 ### Categories, split rules and versions
 
