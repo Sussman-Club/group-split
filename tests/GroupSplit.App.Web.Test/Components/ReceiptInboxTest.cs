@@ -662,6 +662,29 @@ public class ReceiptInboxTest : ComponentTest
         Assert.DoesNotContain("/inbox/receipts/", Services.GetRequiredService<NavigationManager>().Uri);
     }
 
+    /// <summary>No dialog covers a shared import, so the page says how it goes, and that it failed.</summary>
+    [Fact]
+    public async Task A_shared_import_shows_its_progress_and_frees_the_page_when_it_fails()
+    {
+        var import = new TaskCompletionSource<ReceiptImportResponse>();
+        var client = new Mock<IReceiptsClient>();
+        client.SetupSequence(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]).ThrowsAsync(new HttpRequestException("Offline"));
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>())).Returns(import.Task);
+        Services.AddSingleton(client.Object);
+        var shared = new GroupSplit.App.Shared.Services.SharedReceipts();
+        shared.Offer(new(new[] { Shared("photo.jpg") }, Refused: 0));
+        Services.AddSingleton(shared);
+
+        var page = Render<ReceiptInbox>(parameters => parameters.AddCascadingValue(Reader));
+
+        page.WaitForAssertion(() => Assert.Contains("Reading receipt…", page.Markup));
+        Assert.True(page.Find(".gs-receipt-filters button").HasAttribute("disabled"));
+        await page.InvokeAsync(() => import.SetException(new HttpRequestException("Offline")));
+        page.WaitForAssertion(() => Assert.Contains("1 failed", page.Markup));
+        page.WaitForAssertion(() => Assert.False(page.Find(".gs-receipt-filters button").HasAttribute("disabled")));
+    }
+
     /// <summary>Signed out, the files wait for the sign-in, which comes back to the inbox.</summary>
     [Fact]
     public void A_receipt_shared_while_signed_out_waits_for_the_sign_in()

@@ -22,7 +22,7 @@ internal static class SharedReceiptIntent
 
     public static async Task ReceiveAsync(Context context, Intent intent)
     {
-        var uris = Streams(intent).Take(SharedReceipts.MaximumFiles + 1).ToList();
+        var uris = Streams(intent).ToList();
         var files = new List<IBrowserFile>();
         var refused = Math.Max(0, uris.Count - SharedReceipts.MaximumFiles);
 

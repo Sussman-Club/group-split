@@ -12,8 +12,11 @@ public sealed class SharedReceipts
     /// <summary>The upload limit the inbox applies to a chosen file.</summary>
     public const long MaximumLength = 10 * 1024 * 1024;
 
-    /// <summary>The most files one share hands over, as for one pick with Add receipt.</summary>
-    public const int MaximumFiles = 100;
+    /// <summary>
+    /// The most files one share hands over. Fewer than one pick with Add receipt, because
+    /// these are all held in memory from the start.
+    /// </summary>
+    public const int MaximumFiles = 20;
 
     /// <summary>What the receipt reader takes: photos and PDFs.</summary>
     public static readonly IReadOnlySet<string> ContentTypes =
@@ -23,7 +26,7 @@ public sealed class SharedReceipts
     private Share? _pending;
 
     /// <param name="Files">The files that can be read as receipts.</param>
-    /// <param name="Refused">How many were left out: not a photo or a PDF, or over the limit.</param>
+    /// <param name="Refused">How many were left out: not a photo or a PDF, too large, or past <see cref="MaximumFiles"/>.</param>
     public sealed record Share(IReadOnlyList<IBrowserFile> Files, int Refused);
 
     public bool HasPending

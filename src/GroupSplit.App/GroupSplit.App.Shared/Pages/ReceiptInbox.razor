@@ -54,7 +54,7 @@
     </div>
 }
 @if (!_selectMode) { <ExtendedFab Label="@Loc["Add receipt"]" AlwaysExtended="true" OnClick="OpenUpload" /> }
-@if (!_uploading && _uploadProgress is not null) { <p role="status">@_uploadProgress</p> }
+@if ((!_uploading || _importingShare) && _uploadProgress is not null) { <p role="status">@_uploadProgress</p> }
 <nav class="gs-inline gs-receipt-filters" aria-label="@Loc["Receipt status"]">
     @foreach (var status in Enum.GetValues<ReceiptFilter>())
     {
@@ -216,13 +216,13 @@ else if (_rows is not null)
     {
         if (!firstRender) return;
         Changes.ReceiptsChanged += ReloadAfterChange;
+        try { _selectionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/GroupSplit.App.Shared/js/inbox-selection.js"); _selectionReference = DotNetObjectReference.Create(this); _selectionBinding = await _selectionModule.InvokeAsync<IJSObjectReference>("attach", _selectionRoot, _selectionReference); }
+        catch (JSException) { }
         if (Shared is { } shared)
         {
             shared.Offered += OnShared;
             await TakeSharedAsync();
         }
-        try { _selectionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/GroupSplit.App.Shared/js/inbox-selection.js"); _selectionReference = DotNetObjectReference.Create(this); _selectionBinding = await _selectionModule.InvokeAsync<IJSObjectReference>("attach", _selectionRoot, _selectionReference); }
-        catch (JSException) { }
     }
     private async Task BulkDelete()
     {
@@ -673,12 +673,13 @@ else if (_rows is not null)
     }
     private async Task Upload(InputFileChangeEventArgs args)
     {
-        if (args.FileCount > SharedReceipts.MaximumFiles)
+        const int maximumFiles = 100;
+        if (args.FileCount > maximumFiles)
         {
             _uploadProgress = Loc["Choose no more than 100 receipts at a time."].Value;
             return;
         }
-        await Import(args.GetMultipleFiles(SharedReceipts.MaximumFiles), refused: 0);
+        await Import(args.GetMultipleFiles(maximumFiles), refused: 0);
     }
     /// <summary>
     /// Imports each file into the inbox, and opens the receipt when there was only one. Files
@@ -734,6 +735,7 @@ else if (_rows is not null)
         // A share that arrived while this import ran waited for it.
         if (Shared is { HasPending: true }) await TakeSharedAsync();
     }
+    private bool _importingShare;
     private SharedReceipts? Shared => ServiceProvider.GetService(typeof(SharedReceipts)) as SharedReceipts;
     private void OnShared() => _ = InvokeAsync(TakeSharedAsync);
     /// <summary>
@@ -755,9 +757,13 @@ else if (_rows is not null)
             StateHasChanged();
             return;
         }
-        await Import(share.Files, share.Refused);
+        // No dialog shows how a share is going, so the page does, and nothing renders it again
+        // when the import ends: this runs after a render or from the share itself.
+        _importingShare = true;
+        try { await Import(share.Files, share.Refused); }
+        finally { _importingShare = false; StateHasChanged(); }
     }
     private string RefusedSentence(int refused) => refused == 1
-        ? Loc["1 file was left out: only photos and PDFs up to 10 MB can be read as receipts."].Value
-        : Loc["{0} files were left out: only photos and PDFs up to 10 MB can be read as receipts.", refused].Value;
+        ? Loc["1 file was left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time."].Value
+        : Loc["{0} files were left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time.", refused].Value;
 }

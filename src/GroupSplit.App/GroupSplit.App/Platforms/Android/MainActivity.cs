@@ -18,7 +18,12 @@ public class MainActivity : MauiAppCompatActivity
     {
         base.OnCreate(savedInstanceState);
         OpenLink(Intent);
-        ReceiveShare(Intent);
+        // Android starts the activity again with the same intent after it reclaimed the app, or
+        // from the list of recent apps. That share was already taken.
+        if (savedInstanceState is null && Intent?.Flags.HasFlag(ActivityFlags.LaunchedFromHistory) != true)
+        {
+            ReceiveShare(Intent);
+        }
     }
 
     protected override void OnNewIntent(Intent? intent)

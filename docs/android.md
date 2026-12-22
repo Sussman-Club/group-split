@@ -216,7 +216,8 @@ several at a time. The app copies the shared files into memory while it still ho
 read permission the share granted, then opens the receipt inbox, which imports them as if
 they had been chosen with Add receipt: one file opens its receipt to review and file,
 several stay in the inbox. Nothing becomes an expense until somebody files it. A file
-of another type, over 10 MB or unreadable is left out, and the inbox says how many were.
+of another type, over 10 MB or unreadable is left out, and so are the ones past the first
+20, which would all be held in memory at once. The inbox says how many were.
 Signed out, the files wait in memory for the sign-in, which returns to the inbox.
 
 The installed web app is not a share target yet: a share target that receives files is a
