@@ -4679,7 +4679,6 @@
   <data name="Choose where it belongs" xml:space="preserve"><value>Elige dónde registrarlo</value></data>
   <data name="If you already recorded this payment, attach it to that expense to avoid counting it twice." xml:space="preserve"><value>Si ya registraste este pago, vincúlalo al gasto existente para no contarlo dos veces.</value></data>
   <data name="For a new expense, choose a group or Personal. In a shared group, check the category and each person’s share before adding it." xml:space="preserve"><value>Para un gasto nuevo, elige un grupo o Personal. Si es compartido, revisa la categoría y la parte de cada persona antes de añadirlo.</value></data>
-  <data name="Describe what happened, your suggestion, or your question. If something went wrong, include what you did before it happened." xml:space="preserve"><value>Describe lo que pasó, tu sugerencia o tu pregunta. Si algo salió mal, incluye lo que hiciste antes de que ocurriera.</value></data>
   <data name="A selected ticket changed. Refresh the queue and review your selection; no tickets were updated." xml:space="preserve">
     <value>Un ticket seleccionado cambió. Actualiza la lista y revisa tu selección; no se actualizó ningún ticket.</value>
   </data>
@@ -4709,9 +4708,6 @@
   </data>
   <data name="Activity is kept for seven days. Ticket conversations and status history are stored separately." xml:space="preserve">
     <value>La actividad se conserva durante siete días. Las conversaciones y el historial de estado de los tickets se guardan por separado.</value>
-  </data>
-  <data name="Add a description before sending." xml:space="preserve">
-    <value>Añade una descripción antes de enviar.</value>
   </data>
   <data name="Add a name used by this merchant" xml:space="preserve">
     <value>Añadir un nombre que use este comercio</value>
@@ -4869,9 +4865,6 @@
   <data name="Couldn&#x27;t load your reports." xml:space="preserve">
     <value>No se pudieron cargar tus informes.</value>
   </data>
-  <data name="Couldn&#x27;t send your report. Please try again." xml:space="preserve">
-    <value>No se pudo enviar tu informe. Inténtalo de nuevo.</value>
-  </data>
   <data name="Current image" xml:space="preserve">
     <value>Imagen actual</value>
   </data>
@@ -4886,9 +4879,6 @@
   </data>
   <data name="Delete saved view" xml:space="preserve">
     <value>Eliminar vista guardada</value>
-  </data>
-  <data name="Describe the problem, suggestion, or question" xml:space="preserve">
-    <value>Describe el problema, la sugerencia o la pregunta</value>
   </data>
   <data name="Directory impact" xml:space="preserve">
     <value>Impacto en el directorio</value>
@@ -5052,9 +5042,6 @@
   <data name="Move this merchant&#x27;s expenses, imported bank rows and aliases to an existing merchant. The destination keeps its name and image. Review before confirming." xml:space="preserve">
     <value>Mueve los gastos, las transacciones bancarias importadas y los alias de este comercio a uno existente. El destino conserva su nombre e imagen. Revisa antes de confirmar.</value>
   </data>
-  <data name="My reports" xml:space="preserve">
-    <value>Mis informes</value>
-  </data>
   <data name="My tickets" xml:space="preserve">
     <value>Mis tickets</value>
   </data>
@@ -5099,9 +5086,6 @@
   </data>
   <data name="No recorded changes yet." xml:space="preserve">
     <value>Todavía no hay cambios registrados.</value>
-  </data>
-  <data name="No reports yet" xml:space="preserve">
-    <value>Todavía no hay informes</value>
   </data>
   <data name="No tickets in this view" xml:space="preserve">
     <value>No hay tickets en esta vista</value>
@@ -5190,9 +5174,6 @@
   <data name="Report details" xml:space="preserve">
     <value>Detalles del informe</value>
   </data>
-  <data name="Report sent. You can follow its status below." xml:space="preserve">
-    <value>Informe enviado. Puedes seguir su estado más abajo.</value>
-  </data>
   <data name="Report submitted" xml:space="preserve">
     <value>Informe enviado</value>
   </data>
@@ -5241,9 +5222,6 @@
   <data name="Search tickets" xml:space="preserve">
     <value>Buscar tickets</value>
   </data>
-  <data name="See the status of the reports you&#x27;ve sent." xml:space="preserve">
-    <value>Consulta el estado de los informes que has enviado.</value>
-  </data>
   <data name="Select this page" xml:space="preserve">
     <value>Seleccionar esta página</value>
   </data>
@@ -5253,14 +5231,8 @@
   <data name="Selected merchant image" xml:space="preserve">
     <value>Imagen del comercio seleccionada</value>
   </data>
-  <data name="Send a report" xml:space="preserve">
-    <value>Enviar un informe</value>
-  </data>
   <data name="Send reply" xml:space="preserve">
     <value>Enviar respuesta</value>
-  </data>
-  <data name="Send report" xml:space="preserve">
-    <value>Enviar informe</value>
   </data>
   <data name="Sending…" xml:space="preserve">
     <value>Enviando…</value>
@@ -5300,9 +5272,6 @@
   </data>
   <data name="Support" xml:space="preserve">
     <value>Soporte</value>
-  </data>
-  <data name="Tell us what happened, suggest an improvement, or ask for help." xml:space="preserve">
-    <value>Cuéntanos qué pasó, sugiere una mejora o pide ayuda.</value>
   </data>
   <data name="The reporter can see this reply in their support conversation." xml:space="preserve">
     <value>El usuario puede ver esta respuesta en su conversación de soporte.</value>
@@ -5429,12 +5398,6 @@
   </data>
   <data name="Waiting for your reply" xml:space="preserve">
     <value>Esperando tu respuesta</value>
-  </data>
-  <data name="What happened?" xml:space="preserve">
-    <value>¿Qué pasó?</value>
-  </data>
-  <data name="When you send a report, you can check its status here." xml:space="preserve">
-    <value>Cuando envíes un informe, podrás consultar su estado aquí.</value>
   </data>
   <data name="You&#x27;re up to date here. Try another status or clear the filters." xml:space="preserve">
     <value>No hay nada pendiente aquí. Prueba con otro estado o quita los filtros.</value>
@@ -6251,5 +6214,98 @@
   </data>
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>Dejas de ver el grupo y ya no puedes cambiarlo. Antes tienes que tener tu balance saldado.</value>
+  </data>
+  <data name="How can we help? Ask a question, report a problem or share an idea." xml:space="preserve">
+    <value>¿En qué podemos ayudarte? Haz una pregunta, cuéntanos un problema o comparte una idea.</value>
+  </data>
+  <data name="Quick answers" xml:space="preserve">
+    <value>Respuestas rápidas</value>
+  </data>
+  <data name="How are balances worked out?" xml:space="preserve">
+    <value>¿Cómo se calculan los balances?</value>
+  </data>
+  <data name="Every expense records who paid and each person's share. A group's Balances tab adds them up, takes off repayments and shows who owes whom." xml:space="preserve">
+    <value>Cada gasto guarda quién pagó y la parte de cada persona. La pestaña Balances del grupo los suma, descuenta los pagos y muestra quién debe a quién.</value>
+  </data>
+  <data name="Open your groups" xml:space="preserve">
+    <value>Abrir tus grupos</value>
+  </data>
+  <data name="How do I settle up?" xml:space="preserve">
+    <value>¿Cómo salgo de deudas?</value>
+  </data>
+  <data name="Settle up lists what you owe and are owed across all your groups. Pay the person the way you usually do, then record the payment so the balance clears." xml:space="preserve">
+    <value>Saldar deudas muestra lo que debes y te deben en todos tus grupos. Paga a la persona como lo hagas siempre y luego registra el pago para que el balance quede a cero.</value>
+  </data>
+  <data name="Go to Settle up" xml:space="preserve">
+    <value>Ir a Saldar deudas</value>
+  </data>
+  <data name="How do I change or delete an expense?" xml:space="preserve">
+    <value>¿Cómo cambio o borro un gasto?</value>
+  </data>
+  <data name="Open the group's Activity tab and use the menu on the expense to edit or delete it. Everyone in the group sees the new amounts." xml:space="preserve">
+    <value>Abre la pestaña Actividad del grupo y usa el menú del gasto para editarlo o borrarlo. Todo el grupo ve los nuevos importes.</value>
+  </data>
+  <data name="Contact us" xml:space="preserve">
+    <value>Contáctanos</value>
+  </data>
+  <data name="Ask a question, tell us about a problem or share an idea. If something went wrong, say what you did just before." xml:space="preserve">
+    <value>Haz una pregunta, cuéntanos un problema o comparte una idea. Si algo salió mal, di qué hiciste justo antes.</value>
+  </data>
+  <data name="How can we help?" xml:space="preserve">
+    <value>¿En qué podemos ayudarte?</value>
+  </data>
+  <data name="Write your message" xml:space="preserve">
+    <value>Escribe tu mensaje</value>
+  </data>
+  <data name="{0} of {1} characters" xml:space="preserve">
+    <value>{0} de {1} caracteres</value>
+  </data>
+  <data name="Message sent. Replies from the team appear in its conversation, under Your conversations." xml:space="preserve">
+    <value>Mensaje enviado. Las respuestas del equipo aparecen en su conversación, en Tus conversaciones.</value>
+  </data>
+  <data name="Send message" xml:space="preserve">
+    <value>Enviar mensaje</value>
+  </data>
+  <data name="Your conversations" xml:space="preserve">
+    <value>Tus conversaciones</value>
+  </data>
+  <data name="Replies from the team appear here." xml:space="preserve">
+    <value>Las respuestas del equipo aparecen aquí.</value>
+  </data>
+  <data name="No conversations yet" xml:space="preserve">
+    <value>Aún no hay conversaciones</value>
+  </data>
+  <data name="When you write to us, replies from the team appear here." xml:space="preserve">
+    <value>Cuando nos escribas, las respuestas del equipo aparecerán aquí.</value>
+  </data>
+  <data name="1 conversation needs your reply." xml:space="preserve">
+    <value>1 conversación necesita tu respuesta.</value>
+  </data>
+  <data name="{0} conversations need your reply." xml:space="preserve">
+    <value>{0} conversaciones necesitan tu respuesta.</value>
+  </data>
+  <data name="Show conversations" xml:space="preserve">
+    <value>Mostrar conversaciones</value>
+  </data>
+  <data name="Open ({0})" xml:space="preserve">
+    <value>Abiertas ({0})</value>
+  </data>
+  <data name="Closed ({0})" xml:space="preserve">
+    <value>Cerradas ({0})</value>
+  </data>
+  <data name="Updated {0}" xml:space="preserve">
+    <value>Actualizada el {0}</value>
+  </data>
+  <data name="Reply" xml:space="preserve">
+    <value>Responder</value>
+  </data>
+  <data name="No open conversations." xml:space="preserve">
+    <value>No hay conversaciones abiertas.</value>
+  </data>
+  <data name="Write a message before sending." xml:space="preserve">
+    <value>Escribe un mensaje antes de enviarlo.</value>
+  </data>
+  <data name="Couldn't send your message. It is still here, so you can try again." xml:space="preserve">
+    <value>No se pudo enviar tu mensaje. Sigue aquí, así que puedes volver a intentarlo.</value>
   </data>
 </root>

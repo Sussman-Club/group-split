@@ -3,79 +3,166 @@
 @using GroupSplit.Shared
 @inject ISupportReportsClient Reports
 @inject LocalClock Clock
+@inject IJSRuntime Browser
 
 <PageTitle>@Loc["Help & feedback - Group Split"]</PageTitle>
+<NavigationLock ConfirmExternalNavigation="@HasDraft" OnBeforeInternalNavigation="BeforeNavigationAsync" />
 <div class="gs-page-head">
-    <div><h1>@Loc["Help & feedback"]</h1><p>@Loc["Tell us what happened, suggest an improvement, or ask for help."]</p></div>
+    <div><h1>@Loc["Help & feedback"]</h1><p>@Loc["How can we help? Ask a question, report a problem or share an idea."]</p></div>
 </div>
-<div class="support-layout">
+<section class="gs-card gs-card-pad support-answers" aria-labelledby="answers-heading">
+    <h2 id="answers-heading">@Loc["Quick answers"]</h2>
+    <details>
+        <summary>@Loc["How are balances worked out?"]</summary>
+        <p>@Loc["Every expense records who paid and each person's share. A group's Balances tab adds them up, takes off repayments and shows who owes whom."]</p>
+        <a href="/groups">@Loc["Open your groups"]</a>
+    </details>
+    <details>
+        <summary>@Loc["How do I settle up?"]</summary>
+        <p>@Loc["Settle up lists what you owe and are owed across all your groups. Pay the person the way you usually do, then record the payment so the balance clears."]</p>
+        <a href="/settle">@Loc["Go to Settle up"]</a>
+    </details>
+    <details>
+        <summary>@Loc["How do I change or delete an expense?"]</summary>
+        <p>@Loc["Open the group's Activity tab and use the menu on the expense to edit or delete it. Everyone in the group sees the new amounts."]</p>
+    </details>
+</section>
+<div class="support-layout @(Waiting.Count > 0 ? "needs-reply" : "")">
     <section class="gs-card gs-card-pad support-compose" aria-labelledby="report-heading">
-        <h2 id="report-heading">@Loc["Send a report"]</h2>
-        <p class="support-intro">@Loc["Describe what happened, your suggestion, or your question. If something went wrong, include what you did before it happened."]</p>
+        <h2 id="report-heading">@Loc["Contact us"]</h2>
+        <p class="support-intro">@Loc["Ask a question, tell us about a problem or share an idea. If something went wrong, say what you did just before."]</p>
         <div class="support-form">
-            <label for="report-description">@Loc["What happened?"]</label>
-            <textarea id="report-description" @bind="_report.Description" maxlength="10000" rows="5" placeholder="@Loc["Describe the problem, suggestion, or question"]"></textarea>
-            <div class="support-privacy"><MudIcon Icon="@Icons.Material.Rounded.Lock" Size="Size.Small" /><span>@Loc["Please leave out passwords and payment details. Device details and diagnostics are not collected."]</span></div>
-            @if (_error is not null) { <div role="alert" class="support-error">@_error</div> }
-            @if (_sent) { <div role="status" class="support-success">@Loc["Report sent. You can follow its status below."]</div> }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="gs-btn-pill" Disabled="@_saving" OnClick="SendAsync">@(_saving ? Loc["Sending…"].Value : Loc["Send report"].Value)</MudButton>
+            <label for="report-description">@Loc["How can we help?"]</label>
+            <textarea id="report-description" @bind="_report.Description" @bind:event="oninput" @bind:after="() => _invalid = false" maxlength="@MaximumLength" rows="5" disabled="@_saving"
+                      placeholder="@Loc["Write your message"]" aria-invalid="@(_invalid ? "true" : null)"
+                      aria-describedby="@($"report-privacy{(_invalid ? " report-error" : "")}{(NearLimit ? " report-count" : "")}")"></textarea>
+            @if (NearLimit) { <small id="report-count" class="support-count">@Loc["{0} of {1} characters", _report.Description.Length.ToString("N0"), MaximumLength.ToString("N0")]</small> }
+            <div id="report-privacy" class="support-privacy"><MudIcon Icon="@Icons.Material.Rounded.Lock" Size="Size.Small" /><span>@Loc["Please leave out passwords and payment details. Device details and diagnostics are not collected."]</span></div>
+            @if (_error is not null) { <div id="report-error" role="alert" class="support-error">@_error</div> }
+            @if (_sent is { } sent)
+            {
+                <div role="status" class="support-success">
+                    <span>@Loc["Message sent. Replies from the team appear in its conversation, under Your conversations."]</span>
+                    <button class="staff-button" type="button" @onclick="() => ShowAsync(sent)">@Loc["Open conversation"]</button>
+                </div>
+            }
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="gs-btn-pill" Disabled="@_saving" OnClick="SendAsync">@(_saving ? Loc["Sending…"].Value : Loc["Send message"].Value)</MudButton>
         </div>
     </section>
     <section class="gs-card gs-card-pad support-inbox" aria-labelledby="reports-heading">
-        <h2 id="reports-heading">@Loc["My reports"]</h2>
-        <p class="gs-muted">@Loc["See the status of the reports you've sent."]</p>
+        <h2 id="reports-heading">@Loc["Your conversations"]</h2>
+        <p class="gs-muted">@Loc["Replies from the team appear here."]</p>
         @if (_loading) { <p role="status">@Loc["Loading reports…"]</p> }
         else if (_loadFailed) { <p role="alert">@Loc["Couldn't load your reports."]</p><MudButton OnClick="LoadAsync">@Loc["Try again"]</MudButton> }
-        else if (_reports.Count == 0) { <div class="support-empty"><span class="support-empty-icon"><MudIcon Icon="@Icons.Material.Rounded.Forum" /></span><h3>@Loc["No reports yet"]</h3><p>@Loc["When you send a report, you can check its status here."]</p></div> }
+        else if (_reports.Count == 0) { <div class="support-empty"><span class="support-empty-icon"><MudIcon Icon="@Icons.Material.Rounded.Forum" /></span><h3>@Loc["No conversations yet"]</h3><p>@Loc["When you write to us, replies from the team appear here."]</p></div> }
         else
         {
+            @if (Waiting.Count > 0)
+            {
+                <p class="support-waiting" role="status">@(Waiting.Count == 1 ? Loc["1 conversation needs your reply."] : Loc["{0} conversations need your reply.", Waiting.Count])</p>
+            }
+            @if (_reports.Any(IsClosed))
+            {
+                <div class="support-filter" role="group" aria-label="@Loc["Show conversations"]">
+                    <button type="button" aria-pressed="@(!_showClosed)" @onclick="() => FilterAsync(false)">@Loc["Open ({0})", _reports.Count(r => !IsClosed(r))]</button>
+                    <button type="button" aria-pressed="@_showClosed" @onclick="() => FilterAsync(true)">@Loc["Closed ({0})", _reports.Count(IsClosed)]</button>
+                </div>
+            }
             <div class="support-list">
-                @foreach (var report in _reports)
+                @foreach (var report in Shown)
                 {
-                    <details class="support-report" @key="report.Id">
-                        <summary><span><strong>@report.Title</strong><small>@TypeLabel(report.Type) · @Clock.Local(report.CreatedAt).ToString("d MMM yyyy")</small></span><span class="gs-tag neutral">@StatusLabel(report.Status)</span></summary>
+                    var waiting = report.Status == "WaitingForCustomer";
+                    <details class="support-report @(waiting ? "needs-reply" : "")" open="@(_opened == report.Id)" @key="report.Id">
+                        <summary><span><strong>@report.Title</strong><small>@TypeLabel(report.Type) · @Loc["Updated {0}", Clock.Local(report.UpdatedAt).ToString("d MMM yyyy")]</small></span><span class="gs-tag @StatusTone(report.Status)">@StatusLabel(report.Status)</span></summary>
                         <p class="support-description">@report.Description</p>
                         <small class="gs-muted">@Loc["Report ID"]: @report.Id</small>
-                        <button class="staff-button" type="button" @onclick="() => _opened = report.Id">@Loc["Open conversation"]</button>
-                        @if (_opened == report.Id) { <SupportConversation TicketId="report.Id" ForReporter="true" OnPosted="LoadAsync" /> }
+                        @if (_opened == report.Id) { <SupportConversation @ref="_conversation" TicketId="report.Id" ForReporter="true" OnPosted="LoadAsync" /> }
+                        else { <button class="staff-button" type="button" @onclick="() => ShowAsync(report.Id)">@(waiting ? Loc["Reply"] : Loc["Open conversation"])</button> }
                     </details>
                 }
+                @if (!Shown.Any()) { <p class="gs-muted">@Loc["No open conversations."]</p> }
             </div>
         }
     </section>
 </div>
 
 @code {
-    private Guid? _opened;
+    private const int MaximumLength = 10000;
+    private Guid? _opened, _sent;
+    private SupportConversation? _conversation;
     private CreateSupportReportRequest _report = new();
     private List<SupportReportResponse> _reports = [];
-    private bool _loading = true, _loadFailed, _saving, _sent;
+    private bool _loading = true, _loadFailed, _saving, _invalid, _showClosed;
     private string? _error;
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private bool HasDraft => !string.IsNullOrWhiteSpace(_report.Description);
+    private bool NearLimit => _report.Description.Length >= MaximumLength * 9 / 10;
+    private List<SupportReportResponse> Waiting => _reports.Where(r => r.Status == "WaitingForCustomer").ToList();
+    private IEnumerable<SupportReportResponse> Shown => _reports.Where(r => IsClosed(r) == _showClosed)
+        .OrderByDescending(r => r.Status == "WaitingForCustomer").ThenByDescending(r => r.UpdatedAt);
+    private static bool IsClosed(SupportReportResponse report) => report.Status is "Resolved" or "Closed";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _opened = Waiting.OrderByDescending(r => r.UpdatedAt).FirstOrDefault()?.Id;
+    }
+
     private async Task LoadAsync()
     {
-        _loading = true; _loadFailed = false;
-        try { _reports = await Reports.ListAsync(); }
+        // The open conversation stays on the page while the list behind it is read again.
+        _loading = _reports.Count == 0; _loadFailed = false;
+        try { _reports = [.. await Reports.ListAsync()]; }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { _loadFailed = true; }
         finally { _loading = false; }
     }
+
     private async Task SendAsync()
     {
         if (_saving) return;
-        _sent = false;
-        if (string.IsNullOrWhiteSpace(_report.Description))
-        { _error = Loc["Add a description before sending."]; return; }
-        _saving = true; _error = null;
+        _sent = null;
+        if (!HasDraft)
+        { _error = Loc["Write a message before sending."]; _invalid = true; return; }
+        _saving = true; _error = null; _invalid = false;
         try
         {
-            await Reports.CreateAsync(_report);
-            _report = new(); _sent = true;
+            var created = await Reports.CreateAsync(_report);
+            _report = new(); _sent = created.Id;
             await LoadAsync();
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-        { _error = Loc["Couldn't send your report. Please try again."]; }
+        { _error = Loc["Couldn't send your message. It is still here, so you can try again."]; }
         finally { _saving = false; }
     }
+
+    private async Task ShowAsync(Guid id)
+    {
+        var closed = _reports.FirstOrDefault(r => r.Id == id) is { } report && IsClosed(report);
+        if ((_opened != id || _showClosed != closed) && await LeavesConversationAsync())
+        {
+            _showClosed = closed;
+            _opened = id;
+        }
+    }
+
+    private async Task FilterAsync(bool closed)
+    {
+        if (_showClosed != closed && await LeavesConversationAsync()) _showClosed = closed;
+    }
+
+    /// <summary>Asks before the open conversation goes off the page with a reply still typed in it.</summary>
+    private async Task<bool> LeavesConversationAsync()
+    {
+        if (_conversation?.HasDraft == true && !await Browser.InvokeAsync<bool>("confirm", Loc["Discard your unsent message?"].Value)) return false;
+        _conversation = null;
+        return true;
+    }
+
+    private async Task BeforeNavigationAsync(Microsoft.AspNetCore.Components.Routing.LocationChangingContext context)
+    {
+        if (_saving || HasDraft && !await Browser.InvokeAsync<bool>("confirm", Loc["Discard your unsent message?"].Value)) context.PreventNavigation();
+    }
+
     private string TypeLabel(string type) => type switch { "Bug" => Loc["Problem"], "FeatureRequest" => Loc["Suggestion"], _ => Loc["Help"] };
+    private static string StatusTone(string status) => status switch { "WaitingForCustomer" => "clay", "Resolved" or "Closed" => "neutral", _ => "" };
     private string StatusLabel(string status) => status switch { "New" => Loc["New"], "UnderReview" => Loc["Under review"], "InProgress" => Loc["In progress"], "WaitingForCustomer" => Loc["Waiting for your reply"], "Resolved" => Loc["Resolved"], "Closed" => Loc["Closed"], _ => status };
 }

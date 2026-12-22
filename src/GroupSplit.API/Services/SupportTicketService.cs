@@ -24,10 +24,23 @@ public sealed partial class SupportTicketService(AppDbContext db, TimeProvider c
     {
         var tickets = await db.Set<SupportTicket>().AsNoTracking()
             .Where(t => t.ReporterUserId == reporterUserId)
-            .OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
-            .Take(100).ToListAsync(ct);
-        return tickets.Select(t => new SupportReportResponse(t.Id, t.Type.ToString(), t.Status.ToString(),
-            t.Title, t.Description, t.ReproductionSteps, t.CreatedAt)).ToList();
+            .OrderByDescending(t => t.UpdatedAt).ThenByDescending(t => t.Id)
+            .Take(100)
+            .Select(t => new
+            {
+                Ticket = t,
+                Message = db.Set<SupportTicketMessage>()
+                    .Where(m => m.TicketId == t.Id && m.Visibility == SupportMessageVisibility.Public)
+                    .Max(m => (DateTimeOffset?)m.CreatedAt),
+                Status = db.Set<SupportTicketStatusChange>()
+                    .Where(c => c.TicketId == t.Id)
+                    .Max(c => (DateTimeOffset?)c.ChangedAt)
+            }).ToListAsync(ct);
+        // Dated by what the reporter can see: a staff note or a new priority is not news to them.
+        return tickets.Select(row => (row.Ticket, At: new[] { row.Ticket.CreatedAt, row.Message ?? default, row.Status ?? default }.Max()))
+            .OrderByDescending(row => row.At)
+            .Select(row => new SupportReportResponse(row.Ticket.Id, row.Ticket.Type.ToString(), row.Ticket.Status.ToString(),
+                row.Ticket.Title, row.Ticket.Description, row.Ticket.ReproductionSteps, row.Ticket.CreatedAt, row.At)).ToList();
     }
 
     public async Task<SupportReportResponse> CreateAsync(CreateSupportReportRequest request, Guid reporterUserId, CancellationToken ct)
@@ -73,7 +86,7 @@ public sealed partial class SupportTicketService(AppDbContext db, TimeProvider c
         await push.ForStaff(PushNotificationKind.StaffTicketCreated, ticket.Id, reporterUserId, ct);
         await db.SaveChangesAsync(ct);
         return new SupportReportResponse(ticket.Id, ticket.Type.ToString(), ticket.Status.ToString(),
-            ticket.Title, ticket.Description, ticket.ReproductionSteps, ticket.CreatedAt);
+            ticket.Title, ticket.Description, ticket.ReproductionSteps, ticket.CreatedAt, ticket.UpdatedAt);
     }
 
 
