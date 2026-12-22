@@ -397,6 +397,6 @@ public class ApiErrorsTest
 
         Assert.Equal(-12.5m, error.Extension<decimal?>("balance"));
         Assert.Equal("Dani still owes $12.50 in this group. Record what they paid back, then remove them.",
-            ErrorMessages.NotSquare("Dani", -12.5m));
+            ErrorMessages.NotSquare("Dani", -12.5m, "USD"));
     }
 }

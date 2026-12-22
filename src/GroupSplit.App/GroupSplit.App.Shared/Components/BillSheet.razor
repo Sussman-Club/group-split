@@ -90,7 +90,7 @@
                        at all: a column of markers on a receipt with no tax explains nothing. *@
                     <span class="gs-slip-mark">@(row.Total > 0 && row.Tax == 0 && Receipt.Tax != 0 ? "N" : "")</span>
 
-                    <span class="gs-slip-price">@row.Total.ToMoney()</span>
+                    <span class="gs-slip-price">@row.Total.ToMoney(Currency)</span>
 
                     @* How many at what each, and what tax this line carried -- the working
                        printed under a line the way a till prints it, rather than a second
@@ -102,7 +102,7 @@
                         <span class="gs-slip-count">
                             @if (row.Count != 1)
                             {
-                                @($"{Trimmed(row.Count)} @ {row.Each.ToMoney()}")
+                                @($"{Trimmed(row.Count)} @ {row.Each.ToMoney(Currency)}")
                             }
                             @if (row.Count != 1 && row.Tax != 0)
                             {
@@ -110,7 +110,7 @@
                             }
                             @if (row.Tax != 0)
                             {
-                                @(Loc["tax {0}", row.Tax.ToMoney()].Value)
+                                @(Loc["tax {0}", row.Tax.ToMoney(Currency)].Value)
                             }
                             @if (row.IsTaxable != false && row.TaxRate is { } rate)
                             {
@@ -139,7 +139,7 @@
         <dl class="gs-slip-totals">
             <div>
                 <dt>@Loc["Copy.Sentence.Items"]</dt>
-                <dd>@Receipt.Subtotal.ToMoney()</dd>
+                <dd>@Receipt.Subtotal.ToMoney(Currency)</dd>
             </div>
 
             @* Tax and tip only where there are any: a supermarket receipt has neither, and
@@ -148,7 +148,7 @@
             {
                 <div>
                     <dt>@Loc["Tax"]</dt>
-                    <dd>@Receipt.Tax.ToMoney()</dd>
+                    <dd>@Receipt.Tax.ToMoney(Currency)</dd>
                 </div>
             }
 
@@ -156,13 +156,13 @@
             {
                 <div>
                     <dt>@Loc["Tip"]</dt>
-                    <dd>@Receipt.Tip.ToMoney()</dd>
+                    <dd>@Receipt.Tip.ToMoney(Currency)</dd>
                 </div>
             }
 
             <div class="is-total">
                 <dt>@Loc["Total"]</dt>
-                <dd>@Receipt.Total.ToMoney()</dd>
+                <dd>@Receipt.Total.ToMoney(Currency)</dd>
             </div>
         </dl>
 
@@ -205,6 +205,9 @@
     internal const int Long = 12;
 
     [Parameter, EditorRequired] public ReceiptResponse Receipt { get; set; } = null!;
+
+    /// <summary>What the bill is in: its expense's or inbox receipt's currency.</summary>
+    [Parameter, EditorRequired] public string? Currency { get; set; }
 
     /// <summary>What is printed across the top of the paper: where the money went.</summary>
     [Parameter] public string? Title { get; set; }

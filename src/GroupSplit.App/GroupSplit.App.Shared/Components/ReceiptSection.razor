@@ -104,7 +104,7 @@
                     <div class="gs-receipt-file-copy">
                         <span class="gs-receipt-file-kind">@Loc["Itemized receipt"]</span>
                         <strong class="gs-receipt-file-name">
-                            @bill.Items.Count @(bill.Items.Count == 1 ? Loc["item"].Value : Loc["items"].Value) · @bill.Total.ToMoney()
+                            @bill.Items.Count @(bill.Items.Count == 1 ? Loc["item"].Value : Loc["items"].Value) · @bill.Total.ToMoney(Currency)
                         </strong>
                         <span class="gs-receipt-file-meta">
                             @(bill.DividesItsExpense && bill.MissingRuleItemCount > 0
@@ -136,7 +136,7 @@
                 </div>
 
                     <div id="@_billId" class="gs-receipt-itemized-panel">
-                        <BillSheet Receipt="bill" Title="@Title" Where="@Where" />
+                        <BillSheet Receipt="bill" Currency="@Currency" Title="@Title" Where="@Where" />
                     </div>
             }
 
@@ -179,6 +179,9 @@
 
     [Parameter, EditorRequired]
     public Guid TransactionId { get; set; }
+
+    /// <summary>What the bill is in: its expense's or inbox receipt's currency.</summary>
+    [Parameter, EditorRequired] public string? Currency { get; set; }
 
     [Parameter]
     public string? Title { get; set; }

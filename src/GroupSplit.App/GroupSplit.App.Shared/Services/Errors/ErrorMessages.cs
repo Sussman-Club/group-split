@@ -230,7 +230,7 @@ public static class ErrorMessages
         [ErrorCodes.BankLinkNotSaved] = "Your bank approved the connection, but something went wrong here before we could save it, so we handed the access straight back. Nothing is linked. Please try again.",
         [ErrorCodes.BankLinkNotSavedAccessRemains] = "Your bank approved the connection, but something went wrong here before we could save it -- and we could not hand the access back. Nothing is linked here. Please try again, and you can withdraw this app's access from your bank if you would rather not.",
         [ErrorCodes.BankLinkWillBeFinished] = "Your bank approved the connection and we have it safely, but we could not finish setting it up just now. It will appear on its own shortly -- there is nothing you need to do, and no need to link it again.",
-        [ErrorCodes.CurrencyMismatch] = "This is in a different currency from the group, and we cannot convert it yet. You can keep it personal instead.",
+        [ErrorCodes.CurrencyMismatch] = "These are in different currencies, and we cannot convert between them.",
         [ErrorCodes.PossibleDuplicateExpense] = "This looks like an expense you have already recorded. Check the suggestion on the row before adding it again.",
         [ErrorCodes.TransactionAlreadyImported] = "That expense already came from a bank transaction.",
 
@@ -261,10 +261,10 @@ public static class ErrorMessages
     /// The sign is the group's: a positive balance is money owed to them.
     /// </para>
     /// </remarks>
-    public static string NotSquare(string name, decimal balance) =>
+    public static string NotSquare(string name, decimal balance, string? currency) =>
         balance > 0
-            ? UiText.Format($"{name} is still owed {balance.ToMoney()} in this group. Record what they were paid back, then remove them.")
-            : UiText.Format($"{name} still owes {Math.Abs(balance).ToMoney()} in this group. Record what they paid back, then remove them.");
+            ? UiText.Format($"{name} is still owed {balance.ToMoney(currency)} in this group. Record what they were paid back, then remove them.")
+            : UiText.Format($"{name} still owes {Math.Abs(balance).ToMoney(currency)} in this group. Record what they paid back, then remove them.");
 
     /// <summary>Whether the code has a message of its own; tests use it to keep the table complete.</summary>
     public static bool Knows(string code) => ByCode.ContainsKey(code);

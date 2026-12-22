@@ -322,7 +322,16 @@ internal sealed class RecurringExpenseService(
     {
         var template = request with { PaidByUserId = request.PaidByUserId ?? userContext.User.Id };
         await transactions.Preview(template.On(template.StartsOn), ct);
-        return template;
+
+        // Written down rather than read off the group each time, so changing the group's
+        // default currency does not turn a 900 dollar rent into 900 euros.
+        return template with
+        {
+            Currency = template.Currency?.ToUpperInvariant() ?? await dbContext.Set<Group>()
+                .Where(group => group.Id == template.GroupId)
+                .Select(group => group.Currency)
+                .FirstAsync(ct)
+        };
     }
 
     private async Task<RecurringExpense> Existing(Guid id, CancellationToken ct)

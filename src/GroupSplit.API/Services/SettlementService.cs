@@ -326,7 +326,9 @@ public class SettlementService(
         //
         // The stated date, or now. A payment made on the 30th and typed in on the 3rd
         // belongs to the month it settled, not the one somebody got round to it in.
-        var paymentCurrency = string.IsNullOrWhiteSpace(currency) ? group.Currency : currency.Trim().ToUpperInvariant();
+        var paymentCurrency = string.IsNullOrWhiteSpace(currency)
+            ? await OnlyCurrencyOf(group, cancellationToken)
+            : currency.Trim().ToUpperInvariant();
         if (!CurrencyPrecision.IsValidAmount(amount, paymentCurrency))
         {
             throw new ValidationException(ErrorCodes.ValidationFailed, "Amount must use the currency's decimal precision.");
@@ -353,6 +355,27 @@ public class SettlementService(
         await context.SaveChangesAsync(cancellationToken);
 
         return (from, to, paymentCurrency);
+    }
+
+    /// <summary>
+    /// What a payment that names no currency is in: the one the group has activity in, or its
+    /// default before there is any. With several it has to be said. An app from before groups
+    /// had more than one leaves it out, and guessing would settle the wrong debt.
+    /// </summary>
+    private async Task<string> OnlyCurrencyOf(Group group, CancellationToken ct)
+    {
+        var used = await context.Set<Transaction>()
+            .Where(transaction => transaction.GroupId == group.Id)
+            .Select(transaction => transaction.Currency)
+            .Distinct()
+            .Take(2)
+            .ToListAsync(ct);
+        return used.Count switch
+        {
+            0 => group.Currency,
+            1 => used[0],
+            _ => throw new ValidationException(ErrorCodes.ValidationFailed, "Choose the currency of this payment.")
+        };
     }
 
     /// <summary>

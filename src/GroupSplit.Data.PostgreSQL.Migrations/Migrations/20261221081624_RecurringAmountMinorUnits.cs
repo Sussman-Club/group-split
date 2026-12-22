@@ -22,6 +22,15 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                 oldPrecision: 18,
                 oldScale: 2,
                 oldNullable: true);
+
+            // A repeating expense that never said its currency was in its group's, which can
+            // be changed from now on without changing what the rent is in.
+            migrationBuilder.Sql("""
+                UPDATE "RecurringExpense" AS r
+                SET "Template" = jsonb_set(r."Template", '{currency}', to_jsonb(g."Currency"::text))
+                FROM "Group" AS g
+                WHERE g."Id" = r."GroupId" AND r."Template" ->> 'currency' IS NULL;
+                """);
         }
 
         /// <inheritdoc />

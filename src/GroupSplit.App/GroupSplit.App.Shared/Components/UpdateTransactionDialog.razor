@@ -193,6 +193,7 @@
                 }
 
                 <ReceiptSection TransactionId="@Original.Id"
+                                Currency="@_model.Currency"
                                 Title="@(_merchantName ?? _model.Name)"
                                 Where="@WhenSpent"
                                 Receipt="@_receipt"
@@ -1164,7 +1165,7 @@
         // The same failure for the shares. Hand-typed shares that summed to the old amount
         // do not sum to a new one, and the dialog used to close over them: the API refused
         // the patch and the name, the note, the date and the category went with it (#323).
-        if (ShareRounding.Unbalanced(_model.Amount, _model.Splits) is not null)
+        if (ShareRounding.Unbalanced(_model.Amount, _model.Splits, _model.Currency) is not null)
         {
             _saveRefused = true;
             return;

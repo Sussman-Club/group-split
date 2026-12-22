@@ -19,9 +19,6 @@ public static class MoneyExtensions
         ["AUD"] = "A$"
     };
 
-    // Legacy amounts are USD. Language changes separators and placement, never currency.
-    public static string ToMoney(this decimal amount) => amount.ToMoney("USD");
-
     /// <summary>
     /// What to put in front of an amount field for this currency: its symbol where it has
     /// one worth spelling out, and its code otherwise.
@@ -48,13 +45,8 @@ public static class MoneyExtensions
     /// </remarks>
     public static string ToMoney(this decimal amount, string? currency)
     {
-        if (string.IsNullOrWhiteSpace(currency))
-        {
-            return amount.ToMoney();
-        }
-
         var format = (NumberFormatInfo)CultureInfo.CurrentCulture.NumberFormat.Clone();
-        var code = currency.Trim().ToUpperInvariant();
+        var code = string.IsNullOrWhiteSpace(currency) ? "USD" : currency.Trim().ToUpperInvariant();
 
         format.CurrencySymbol = Symbols.TryGetValue(code, out var symbol) ? symbol : code + " ";
         format.CurrencyDecimalDigits = CurrencyPrecision.DecimalPlaces(code);

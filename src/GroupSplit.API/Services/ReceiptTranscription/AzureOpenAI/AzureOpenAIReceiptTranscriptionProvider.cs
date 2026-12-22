@@ -212,10 +212,8 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
     /// </remarks>
     internal static TranscribedReceipt ToReceipt(AzureReceipt receipt)
     {
-        var numbers = new[] { receipt.Subtotal, receipt.Tax, receipt.Tip, receipt.Total }
-            .Concat((receipt.Items ?? []).OfType<AzureReceiptItem>()
-                .SelectMany(item => new[] { item.UnitPrice, item.TotalPrice, item.TaxAmount ?? 0m }));
-        var places = numbers.Any(value => decimal.Round(value, 2) != value) ? 3 : 2;
+        var places = ReceiptTaxRates.PlacesOf(new[] { receipt.Subtotal, receipt.Tip, receipt.Total }
+            .Concat((receipt.Items ?? []).OfType<AzureReceiptItem>().Select(item => item.TotalPrice)));
         TranscribedReceiptItem[] items =
         [
             .. (receipt.Items ?? []).OfType<AzureReceiptItem>().Select(item => ToItem(item, places)).OfType<TranscribedReceiptItem>()

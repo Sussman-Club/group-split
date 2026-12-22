@@ -109,7 +109,7 @@ public class RecurringChargeTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
     {
         var (a, b, c) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
-        var scaled = RecurringCharges.Scale([(a, 33.33m), (b, 33.33m), (c, 33.34m)], 100m, 110m);
+        var scaled = RecurringCharges.Scale([(a, 33.33m), (b, 33.33m), (c, 33.34m)], 100m, 110m, "USD");
 
         Assert.Equal(110m, scaled.Sum(share => share.Amount));
         Assert.Equal([36.66m, 36.66m, 36.68m], scaled.Select(share => share.Amount));

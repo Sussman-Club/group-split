@@ -51,6 +51,30 @@ public class SettleAcrossGroupsTest(ApiTestFixture fixture) : ApiUnitTest(fixtur
         Assert.Empty((await Settlements().GetPlan(Ct)).YouPay);
         Assert.Equal("KWD", (await DbContext.Set<Transfer>().SingleAsync(Ct)).Currency);
     }
+    /// <summary>An app from before groups had several currencies sends none.</summary>
+    [Fact]
+    public async Task A_group_payment_with_no_currency_is_refused_once_the_group_has_two()
+    {
+        var friend = await CreateNewUser();
+        var group = await GroupWith("Trip", friend);
+        await GetService<ITransactionService>().Create(new CreateTransactionRequest
+        {
+            GroupId = group,
+            PaidByUserId = friend.Id,
+            Name = "Dinner",
+            Amount = 40m,
+            Currency = "EUR",
+            DateTime = DateTimeOffset.UtcNow
+        }, Ct);
+        var payment = new SettleRequest { UserId = friend.Id, Amount = 5m, Direction = SettlementDirection.YouPaidThem };
+
+        await Settlements().Settle(group, payment, Ct);
+        Assert.Equal("EUR", (await DbContext.Set<Transfer>().SingleAsync(Ct)).Currency);
+
+        await Expense(group, 40, paidBy: friend);
+        await Assert.ThrowsAsync<ValidationException>(() => Settlements().Settle(group, payment with { Amount = 6m }, Ct));
+    }
+
     [Fact]
     public async Task An_unspecified_payment_currency_uses_the_only_outstanding_currency()
     {

@@ -84,7 +84,7 @@
                 {
                     <details class="gs-expense-disclosure">
                         <summary>@Loc["Receipt"]<span>@Loc["View the itemized receipt"]</span></summary>
-                        <div class="gs-expense-disclosure-body"><BillSheet Receipt="inboxBill" Title="@inboxBill.MerchantName" /></div>
+                        <div class="gs-expense-disclosure-body"><BillSheet Receipt="inboxBill" Currency="@Currency" Title="@inboxBill.MerchantName" /></div>
                     </details>
                 }
 
@@ -1195,7 +1195,7 @@
         // Shares typed by hand that do not add up are refused here, where they can still be
         // fixed: past this point the dialog is gone, the API refuses the request, and the
         // name, the note and every pick go with it (#323).
-        if (ShareRounding.Unbalanced(_model.Amount, _model.Splits) is not null)
+        if (ShareRounding.Unbalanced(_model.Amount, _model.Splits, Currency) is not null)
         {
             _saveRefused = true;
             return;

@@ -49,20 +49,20 @@
             {
                 @* Each sentence on one source line: Razor prints a line break inside one. *@
                 <MudAlert Severity="Severity.Info" Dense="true">
-                    <span>@Loc["Saving changes the bill's tip from {0} to {1}, so the bill comes to {2} and is divided again.", Receipt.Tip.ToMoney(), (Receipt.Tip - moved).ToMoney(), Amount.ToMoney()]</span>
+                    <span>@Loc["Saving changes the bill's tip from {0} to {1}, so the bill comes to {2} and is divided again.", Receipt.Tip.ToMoney(Currency), (Receipt.Tip - moved).ToMoney(Currency), Amount.ToMoney(Currency)]</span>
                 </MudAlert>
             }
             else
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">
-                    <span>@Loc["The bill's tip is {0}, so the amount cannot come down by {1} on its own.", Receipt.Tip.ToMoney(), moved.ToMoney()]</span>
+                    <span>@Loc["The bill's tip is {0}, so the amount cannot come down by {1} on its own.", Receipt.Tip.ToMoney(Currency), moved.ToMoney(Currency)]</span>
                     <span>@Loc["Edit the receipt's items instead."]</span>
                 </MudAlert>
             }
         }
         else if (Mismatch is { } gap)
         {
-            <MudAlert Severity="Severity.Warning" Dense="true">@Loc["The bill comes to {0} and the expense says {1}. They have to match before it can be divided this way. The difference is {2}.", Receipt.Total.ToMoney(), Amount.ToMoney(), Math.Abs(gap).ToMoney()]
+            <MudAlert Severity="Severity.Warning" Dense="true">@Loc["The bill comes to {0} and the expense says {1}. They have to match before it can be divided this way. The difference is {2}.", Receipt.Total.ToMoney(Currency), Amount.ToMoney(Currency), Math.Abs(gap).ToMoney(Currency)]
             </MudAlert>
         }
 
@@ -79,7 +79,7 @@
                     <strong>@Loc["Every line has a rule."]</strong>
                 }
             </span>
-            <span class="gs-divide-progress-total gs-num ms-auto">@Receipt.Total.ToMoney()</span>
+            <span class="gs-divide-progress-total gs-num ms-auto">@Receipt.Total.ToMoney(Currency)</span>
         </div>
 
         @* A long bill is searched, not read. The one search worth offering on a bill being
@@ -127,14 +127,14 @@
                             }
                             @item.Name
                         </span>
-                        <span class="gs-divide-line-price gs-num">@item.TotalPrice.ToMoney()</span>
+                        <span class="gs-divide-line-price gs-num">@item.TotalPrice.ToMoney(Currency)</span>
                     </div>
 
                     @* The line's own tax, because it divides with the line and not at the
                        foot: two rates on one bill are two amounts riding two different rules. *@
                     @if (item.TaxAmount != 0)
                     {
-                        <span class="gs-divide-line-note">@Loc["tax {0}", item.TaxAmount.ToMoney()].Value</span>
+                        <span class="gs-divide-line-note">@Loc["tax {0}", item.TaxAmount.ToMoney(Currency)].Value</span>
                     }
 
                     @* No label: the item name above is the label, and MudBlazor's would print
@@ -180,16 +180,16 @@
         }
 
         <dl class="gs-divide-recap">
-            <div><dt>@Loc["Copy.Sentence.Items"]</dt><dd class="gs-num">@Receipt.Subtotal.ToMoney()</dd></div>
+            <div><dt>@Loc["Copy.Sentence.Items"]</dt><dd class="gs-num">@Receipt.Subtotal.ToMoney(Currency)</dd></div>
             @if (Receipt.Tax != 0)
             {
-                <div><dt>@Loc["Tax"]</dt><dd class="gs-num">@Receipt.Tax.ToMoney()</dd></div>
+                <div><dt>@Loc["Tax"]</dt><dd class="gs-num">@Receipt.Tax.ToMoney(Currency)</dd></div>
             }
             @if (Receipt.Tip != 0)
             {
-                <div><dt>@Loc["Tip"]</dt><dd class="gs-num">@Receipt.Tip.ToMoney()</dd></div>
+                <div><dt>@Loc["Tip"]</dt><dd class="gs-num">@Receipt.Tip.ToMoney(Currency)</dd></div>
             }
-            <div class="is-total"><dt>@Loc["Total"]</dt><dd class="gs-num">@Receipt.Total.ToMoney()</dd></div>
+            <div class="is-total"><dt>@Loc["Total"]</dt><dd class="gs-num">@Receipt.Total.ToMoney(Currency)</dd></div>
         </dl>
 
         <MudButton Variant="Variant.Text" Class="gs-btn-quiet" Size="Size.Small"
@@ -206,6 +206,9 @@
 @code {
     /// <summary>The bill being divided by.</summary>
     [Parameter, EditorRequired] public ReceiptResponse Receipt { get; set; } = null!;
+
+    /// <summary>What the bill is in: its expense's or inbox receipt's currency.</summary>
+    [Parameter, EditorRequired] public string? Currency { get; set; }
 
     /// <summary>The expense the bill belongs to, so a line's rule can be written to it.</summary>
     [Parameter, EditorRequired] public Guid TransactionId { get; set; }

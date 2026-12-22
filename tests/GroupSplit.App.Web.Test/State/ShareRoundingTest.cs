@@ -34,25 +34,25 @@ public class ShareRoundingTest
     [Fact]
     public void Shares_that_add_up_in_whole_cents_are_a_division()
     {
-        Assert.Null(ShareRounding.Unbalanced(100m, Shares(70m, 30m)));
+        Assert.Null(ShareRounding.Unbalanced(100m, Shares(70m, 30m), "USD"));
     }
 
     [Fact]
     public void No_shares_at_all_is_not_a_division_to_check()
     {
-        Assert.Null(ShareRounding.Unbalanced(100m, null));
+        Assert.Null(ShareRounding.Unbalanced(100m, null, "USD"));
     }
 
     [Fact]
     public void Shares_short_of_the_amount_say_what_is_left()
     {
-        Assert.Equal("$20.00 still to assign.", ShareRounding.Unbalanced(120m, Shares(70m, 30m)));
+        Assert.Equal("$20.00 still to assign.", ShareRounding.Unbalanced(120m, Shares(70m, 30m), "USD"));
     }
 
     [Fact]
     public void Shares_over_the_amount_say_by_how_much()
     {
-        Assert.Equal("$10.00 more than the expense comes to.", ShareRounding.Unbalanced(90m, Shares(70m, 30m)));
+        Assert.Equal("$10.00 more than the expense comes to.", ShareRounding.Unbalanced(90m, Shares(70m, 30m), "USD"));
     }
 
     /// <summary>
@@ -69,7 +69,7 @@ public class ShareRoundingTest
             new() { UserId = Guid.NewGuid(), Amount = 33.334m }
         ];
 
-        Assert.Equal("$0.01 still to assign.", ShareRounding.Unbalanced(100m, thirds));
+        Assert.Equal("$0.01 still to assign.", ShareRounding.Unbalanced(100m, thirds, "USD"));
     }
 
     /// <summary>
@@ -79,6 +79,8 @@ public class ShareRoundingTest
     [Fact]
     public void A_third_decimal_is_refused_even_when_the_figures_add_up()
     {
-        Assert.Equal("A share can only be whole cents.", ShareRounding.Unbalanced(100m, Shares(33.333m, 66.667m)));
+        Assert.Null(ShareRounding.Unbalanced(1.001m, Shares(0.501m, 0.500m), "KWD"));
+        Assert.Equal("A share in JPY can have at most 0 decimal places.", ShareRounding.Unbalanced(100m, Shares(50.4m, 49.6m), "JPY"));
+        Assert.Equal("A share can only be whole cents.", ShareRounding.Unbalanced(100m, Shares(33.333m, 66.667m), "USD"));
     }
 }

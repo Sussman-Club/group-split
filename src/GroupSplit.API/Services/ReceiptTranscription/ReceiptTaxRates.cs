@@ -2,6 +2,18 @@ namespace GroupSplit.API.Services.ReceiptTranscription;
 
 internal static class ReceiptTaxRates
 {
+    /// <summary>
+    /// How many decimal places a receipt is in, read off the amounts it prints. Three only
+    /// when one of them has exactly that many and none has more: a unit price worked out from
+    /// a line total, 10.00 over three, says nothing about the currency.
+    /// </summary>
+    public static int PlacesOf(IEnumerable<decimal> printed)
+    {
+        var amounts = printed.ToList();
+        return amounts.Any(amount => decimal.Round(amount, 2) != amount) &&
+               amounts.All(amount => decimal.Round(amount, 3) == amount) ? 3 : 2;
+    }
+
     // Providers sometimes return a ratio (0.075) although the contract uses percent (7.5).
     // Keep a genuine sub-one-percent rate when the printed line tax supports it.
     public static decimal? Normalize(decimal? rate, decimal price, decimal tax, int places = 2)

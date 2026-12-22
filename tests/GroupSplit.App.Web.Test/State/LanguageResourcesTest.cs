@@ -125,7 +125,7 @@ public sealed class LanguageResourcesTest
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
             Assert.Contains("12" + separator + "34", 12.34m.ToMoney("USD"));
-            Assert.Contains("$", 12.34m.ToMoney());
+            Assert.Contains("$", 12.34m.ToMoney(null));
             Assert.Contains("€", 12.34m.ToMoney("EUR"));
             Assert.DoesNotContain("€", 12.34m.ToMoney("USD"));
         }

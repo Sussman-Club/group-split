@@ -97,9 +97,8 @@ public sealed class ReceiptTranscriptionService(
 
     private static SaveReceiptRequest ToRequest(TranscribedReceipt transcription)
     {
-        var places = new[] { transcription.Subtotal, transcription.Tax, transcription.Tip, transcription.Total }
-            .Concat(transcription.Items.SelectMany(item => new[] { item.TotalPrice, item.UnitPrice, item.TaxAmount }))
-            .Any(value => decimal.Round(value, 2) != value) ? 3 : 2;
+        var places = ReceiptTaxRates.PlacesOf(new[] { transcription.Subtotal, transcription.Tip, transcription.Total }
+            .Concat(transcription.Items.Select(item => item.TotalPrice)));
         var taxes = ReceiptTaxes.Calculate(transcription.Tax, transcription.Items.Select(item =>
             new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray(), decimalPlaces: places);
         return new SaveReceiptRequest

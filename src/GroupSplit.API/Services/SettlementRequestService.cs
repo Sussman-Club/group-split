@@ -40,11 +40,18 @@ public class SettlementRequestService(
 
         var position = await settlements.GetPosition(groupId, Cutoff.Of(request.Through, request.UtcOffset), cancellationToken)
             ?? throw new NotFoundException(ErrorCodes.GroupNotFound, "Group was not found.");
-        var currency = string.IsNullOrWhiteSpace(request.Currency) ? group.Currency : request.Currency.Trim().ToUpperInvariant();
-        var debt = position.OwedToYou.SingleOrDefault(item => item.UserId == request.RecipientUserId && item.Currency == currency)
-            ?? throw NothingToRequest();
+        var stated = string.IsNullOrWhiteSpace(request.Currency) ? null : request.Currency.Trim().ToUpperInvariant();
+        var debts = position.OwedToYou
+            .Where(item => item.UserId == request.RecipientUserId && (stated is null || item.Currency == stated))
+            .ToList();
+        if (debts.Count > 1)
+        {
+            throw new ValidationException(ErrorCodes.ValidationFailed, "Choose the currency of this payment.");
+        }
 
-        return await Create(request, group, debt.Amount, currency, cancellationToken);
+        var debt = debts.SingleOrDefault() ?? throw NothingToRequest();
+
+        return await Create(request, group, debt.Amount, debt.Currency, cancellationToken);
     }
 
     public async Task<SettlementRequestResponse> Get(string token, CancellationToken cancellationToken = default)

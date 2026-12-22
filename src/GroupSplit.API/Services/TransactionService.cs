@@ -531,7 +531,6 @@ public class TransactionService(
 
         var currency = UpdatedCurrency(existing, request.Currency, departed, existing.Receipt);
 
-
         // And the payer asked about only when it changes, as the save asks it.
         var payerId = request.PaidByUserId == existing.UserId && !groupMoved
             ? existing.UserId
@@ -1152,13 +1151,13 @@ public class TransactionService(
     private static string UpdatedCurrency(Expense expense, string? requested, IReadOnlyList<ParticipantPosition> departed, Receipt? receipt)
     {
         var currency = requested?.Trim().ToUpperInvariant() ?? expense.Currency;
-        if (!CurrencyPrecision.IsSupported(currency))
-        {
-            throw new ValidationException(ErrorCodes.ValidationFailed, "Enter a supported currency code.");
-        }
         if (currency == expense.Currency)
         {
             return currency;
+        }
+        if (!CurrencyPrecision.IsSupported(currency))
+        {
+            throw new ValidationException(ErrorCodes.ValidationFailed, "Enter a supported currency code.");
         }
         if (expense.BankTransactionId is not null)
         {

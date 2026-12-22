@@ -88,6 +88,7 @@
         @if (Bill is { } bill)
         {
             <BillDivision Receipt="bill"
+                          Currency="@Currency"
                           IsDraft="@DraftBill"
                           TransactionId="TransactionId"
                           GroupId="GroupId"
@@ -117,7 +118,7 @@
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.AttachMoney"
+                              AdornmentText="@MoneyExtensions.CurrencySymbol(Currency)"
                               HideSpinButtons="true"
                               Immediate="true"/>
             }
@@ -137,7 +138,7 @@
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.AttachMoney"
+                              AdornmentText="@MoneyExtensions.CurrencySymbol(Currency)"
                               HideSpinButtons="true"/>
             }
         </MudStack>
@@ -160,7 +161,7 @@
                     <strong>@Loc["Not saved: the shares have to add up to {0}.", Amount.ToMoney(Currency)].Value</strong>@(" ")
                 }
 
-                <text>@ShareRounding.Unbalanced(Amount, _shares)</text>
+                <text>@ShareRounding.Unbalanced(Amount, _shares, Currency)</text>
             }
         </MudAlert>
 
@@ -585,7 +586,7 @@
     /// it -- see <see cref="ShareRounding"/>. Adding up what the fields held let three shares
     /// of 33.333, shown as 33.33, read "every cent assigned" over a set the API refuses.
     /// </summary>
-    private bool Assigned => ShareRounding.Unbalanced(Amount, _shares ?? []) is null;
+    private bool Assigned => ShareRounding.Unbalanced(Amount, _shares ?? [], Currency) is null;
 
     /// <summary>
     /// When the version that divided it is no longer what the rule says. Only ever set on

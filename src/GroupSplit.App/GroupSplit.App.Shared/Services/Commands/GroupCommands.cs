@@ -186,7 +186,7 @@ public sealed class GroupCommands(
         {
             // Stays until dismissed, like every other refusal: it is the answer to what
             // somebody just pressed, and it carries a figure they may want to go and check.
-            snackbar.Add(UiText.Format($"Could not remove {memberName}. {ErrorMessages.NotSquare(memberName, balance)}"),
+            snackbar.Add(UiText.Format($"Could not remove {memberName}. {ErrorMessages.NotSquare(memberName, balance, error.Extension<string>("currency"))}"),
                 Severity.Error);
             return false;
         }
@@ -233,8 +233,8 @@ public sealed class GroupCommands(
 
             snackbar.Add(
                 request.Direction is SettlementDirection.YouPaidThem
-                    ? UiText.Format($"Recorded: you paid {otherName} {request.Amount.ToMoney()}.")
-                    : UiText.Format($"Recorded: {otherName} paid you {request.Amount.ToMoney()}."),
+                    ? UiText.Format($"Recorded: you paid {otherName} {request.Amount.ToMoney(request.Currency)}.")
+                    : UiText.Format($"Recorded: {otherName} paid you {request.Amount.ToMoney(request.Currency)}."),
                 Severity.Success);
 
             // A transfer moves both balances, and it is a transaction, so it is the
@@ -250,7 +250,7 @@ public sealed class GroupCommands(
 
             // Both names, because the caller is on neither end: "you paid" would be wrong,
             // and a receipt that left out who is the one somebody could not check.
-            snackbar.Add(UiText.Format($"Recorded: {fromName} paid {toName} {request.Amount.ToMoney()}."), Severity.Success);
+            snackbar.Add(UiText.Format($"Recorded: {fromName} paid {toName} {request.Amount.ToMoney(request.Currency)}."), Severity.Success);
 
             // A transfer like any other, so the same announcement settling makes.
             await changes.NotifyTransactionsChangedAsync();
@@ -268,7 +268,7 @@ public sealed class GroupCommands(
             snackbar.Add(
                 UiText.Format($"Settled up: {settled.Payments.Count} ")
                 + $"{(settled.Payments.Count is 1 ? "repayment" : "repayments")}, "
-                + UiText.Format($"{settled.Total.ToMoney()} in all."),
+                + UiText.Format($"{string.Join(" + ", settled.Totals.Select(total => total.Amount.ToMoney(total.Currency)))} in all."),
                 Severity.Success);
 
             // Transfers are transactions, so this is the announcement the group page's
