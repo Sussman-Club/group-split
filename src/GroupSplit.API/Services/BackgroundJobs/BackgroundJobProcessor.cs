@@ -43,7 +43,9 @@ public sealed class BackgroundJobProcessor(
         var status = BackgroundJobStatus.Completed;
         string? reason = null;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        // Under the lease, and over the two minutes a receipt reading may take: a reading that
+        // runs out of time has to end as one, not as a job that is paid for again.
+        timeout.CancelAfter(TimeSpan.FromMinutes(4));
         try
         {
             await scope.ServiceProvider.GetRequiredService<IJobExecutor>().ExecuteAsync(job, timeout.Token);

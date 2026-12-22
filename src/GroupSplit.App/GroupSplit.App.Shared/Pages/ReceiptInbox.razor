@@ -22,10 +22,16 @@
 <PageTitle>@Loc["Receipts - Group Split"]</PageTitle>
 <div class="gs-inbox-context gs-receipt-context">
     <h2>@Loc["Receipts"]</h2>
+    <div class="gs-receipt-context-actions">
     @if (!AppLinks.IsAndroidNative)
     {
     <MudButton Class="gs-receipt-import-action" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Rounded.ShoppingBag" OnClick="OpenRetailerImport" Disabled="_busy">@Loc["Import from a store"]</MudButton>
     }
+    @if (_forwardingAddress is not null)
+    {
+    <MudButton Class="gs-receipt-forward-action" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Rounded.ForwardToInbox" OnClick="OpenForwarding" Disabled="_busy">@Loc["Forward by email"]</MudButton>
+    }
+    </div>
     <span class="gs-muted">@Loc["Your receipts are private until you add them to an expense."]</span>
 </div>
 @if (AppLinks.IsAndroidNative)
@@ -217,6 +223,7 @@ else if (_rows is not null)
         Changes.ReceiptsChanged += ReloadAfterChange;
         try { _selectionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/GroupSplit.App.Shared/js/inbox-selection.js"); _selectionReference = DotNetObjectReference.Create(this); _selectionBinding = await _selectionModule.InvokeAsync<IJSObjectReference>("attach", _selectionRoot, _selectionReference); }
         catch (JSException) { }
+        if (RendererInfo.IsInteractive) await LoadForwarding();
     }
     private async Task BulkDelete()
     {
@@ -392,6 +399,25 @@ else if (_rows is not null)
             }
         }
         finally { _busy = false; }
+    }
+    /// <summary>Null hides the button: this deployment does not receive email, or the read failed.</summary>
+    private string? _forwardingAddress;
+    private async Task LoadForwarding()
+    {
+        // Quiet: an inbox that cannot say where to forward is still an inbox. An address
+        // already read stays.
+        try { _forwardingAddress = (await Client.GetReceiptForwardingAddressAsync())?.Address; }
+        catch (Exception error) when (error is ApiException or HttpRequestException or TaskCanceledException) { }
+        StateHasChanged();
+    }
+    private async Task OpenForwarding()
+    {
+        // Read again, so an address changed on another device is the one shown.
+        await LoadForwarding();
+        if (_forwardingAddress is not { } address) return;
+        await Dialogs.ShowAsync<ReceiptForwardingDialog>(Loc["Forward receipt emails"].Value,
+            new DialogParameters<ReceiptForwardingDialog> { { x => x.Address, address } },
+            new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Small });
     }
     private async Task OpenRetailerImport()
     {

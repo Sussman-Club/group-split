@@ -1,16 +1,23 @@
+using System.Text.Json;
+using GroupSplit.API.Services.BackgroundJobs;
 using GroupSplit.API.Services.Banking;
+using GroupSplit.API.Services.ReceiptForwarding;
+using GroupSplit.Data;
+using GroupSplit.Shared;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Options;
 
 namespace GroupSplit.API.Endpoints;
 
 /// <summary>
-/// Where a bank provider tells us something has changed.
+/// Where a bank provider tells us something has changed, and where Resend says an email
+/// arrived for a receipt forwarding address.
 /// </summary>
 /// <remarks>
-/// The only anonymous route in the API, and it has to be: the caller is somebody else's
+/// The only anonymous routes in the API, and they have to be: the caller is somebody else's
 /// server, which has no account here and no token. What stands in for authentication is the
-/// provider's signature over the exact bytes it sent, checked by that provider's connector
-/// before anything else looks at the body.
+/// sender's signature over the exact bytes it sent, checked before anything else looks at
+/// the body.
 /// <para>
 /// The provider is a path segment rather than a header, so a second provider is a second
 /// key in the container and no change here, and so an unknown one is answered by routing
@@ -44,13 +51,112 @@ public static class WebhooksApi
             group.WithTags("Webhooks");
 
             group.MapProviderWebhook();
+            group.MapForwardedEmailWebhook();
 
             return group;
         }
     }
 
+    /// <summary>More than any receipt arrives with; the rest of a bigger email is left alone.</summary>
+    internal const int MaxForwardedFiles = 10;
+
     extension(RouteGroupBuilder group)
     {
+        /// <summary>
+        /// Resend saying an email reached a receipt forwarding address. A literal segment, so
+        /// it is matched before the provider route below.
+        /// </summary>
+        private RouteHandlerBuilder MapForwardedEmailWebhook()
+        {
+            return group.MapPost("email", async (
+                    HttpContext httpContext,
+                    IOptions<ReceiptForwardingOptions> options,
+                    ReceiptForwardingService addresses,
+                    ForwardedReceiptLimiter limiter,
+                    IBackgroundJobQueue jobs,
+                    AppDbContext db,
+                    TimeProvider clock,
+                    ILoggerFactory loggerFactory,
+                    CancellationToken ct) =>
+                {
+                    var logger = loggerFactory.CreateLogger(typeof(WebhooksApi));
+                    if (!options.Value.Enabled)
+                    {
+                        return Results.NotFound();
+                    }
+
+                    if (httpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+                    {
+                        size.MaxRequestBodySize = MaxBodyBytes;
+                    }
+
+                    using var reader = new StreamReader(httpContext.Request.Body, leaveOpen: true);
+                    var body = await reader.ReadToEndAsync(ct);
+                    var headers = httpContext.Request.Headers;
+                    if (!WebhookSignature.Verify(options.Value.WebhookSecret!, headers["svix-id"], headers["svix-timestamp"],
+                            headers["svix-signature"], body, clock.GetUtcNow()))
+                    {
+                        logger.LogWarning("A forwarded email webhook failed verification and was refused.");
+                        return Results.Unauthorized();
+                    }
+
+                    ForwardedEmailEvent? received;
+                    try
+                    {
+                        received = JsonSerializer.Deserialize<ForwardedEmailEvent>(body);
+                    }
+                    catch (JsonException)
+                    {
+                        return Results.BadRequest();
+                    }
+
+                    if (received is not { Type: "email.received", Data: { } email } || !Guid.TryParse(email.EmailId, out var emailId))
+                    {
+                        // Some other event this webhook was subscribed to; nothing to do.
+                        return Results.Ok();
+                    }
+
+                    var owners = await addresses.Owners(email.Recipients, ct);
+                    if (owners.Count == 0)
+                    {
+                        // Sent to an address nobody has, or one since replaced. Acknowledged, so
+                        // Resend does not keep retrying it.
+                        logger.LogInformation("Forwarded email {EmailId} was for no current address.", emailId);
+                        return Results.Ok();
+                    }
+
+                    var files = (email.Attachments ?? [])
+                        .Where(file => !file.IsDecoration)
+                        .Where(file => ReceiptFileTypes.Resolve(file.FileName ?? "", file.ContentType) is not null)
+                        .Select(file => Guid.TryParse(file.Id, out var id) ? id : (Guid?)null)
+                        .OfType<Guid>()
+                        .Distinct()
+                        .Take(MaxForwardedFiles)
+                        .ToList();
+                    foreach (var owner in owners)
+                    {
+                        foreach (var file in files)
+                        {
+                            if (!limiter.TryAcquire(owner))
+                            {
+                                // Acknowledged all the same: a retry would only meet the limit again.
+                                logger.LogWarning("Forwarded email {EmailId} is over its owner's daily limit.", emailId);
+                                break;
+                            }
+
+                            jobs.Enqueue(new ImportForwardedReceipt(owner, emailId, file));
+                        }
+                    }
+
+                    await db.SaveChangesAsync(ct);
+                    logger.LogInformation("Forwarded email {EmailId}: {Count} receipt files queued.", emailId, files.Count);
+                    return Results.Ok();
+                })
+                .AllowAnonymous()
+                .WithName("ReceiveForwardedEmailWebhook")
+                .ExcludeFromDescription();
+        }
+
         private RouteHandlerBuilder MapProviderWebhook()
         {
             // Constrained rather than matched loosely, so a segment that could not name a
@@ -82,8 +188,8 @@ public static class WebhooksApi
                         return Results.NotFound();
                     }
 
-                    // Capped before a byte is read. This is the only anonymous route in the
-                    // API, and everything below -- reading the body, hashing it, checking the
+                    // Capped before a byte is read. This is an anonymous route, and
+                    // everything below -- reading the body, hashing it, checking the
                     // signature -- happens before the caller has proved anything. On the
                     // server's default a stranger could spend 30MB of disk and twice that in
                     // memory per call, and a provider's notification is a fraction of this.

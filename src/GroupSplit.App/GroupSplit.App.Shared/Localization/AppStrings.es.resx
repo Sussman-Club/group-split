@@ -6252,4 +6252,40 @@
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>Dejas de ver el grupo y ya no puedes cambiarlo. Antes tienes que tener tu balance saldado.</value>
   </data>
+  <data name="Forward by email" xml:space="preserve">
+    <value>Reenviar por correo</value>
+  </data>
+  <data name="Forward receipt emails" xml:space="preserve">
+    <value>Reenviar correos de recibos</value>
+  </data>
+  <data name="Forward an order confirmation or receipt email to this address. Attached PDFs and photos appear in your receipt inbox, ready to check before you add them to an expense." xml:space="preserve">
+    <value>Reenvía a esta dirección un correo de confirmación de pedido o de recibo. Los PDF y las fotos adjuntos aparecen en tu bandeja de recibos, listos para revisarlos antes de añadirlos a un gasto.</value>
+  </data>
+  <data name="Your forwarding address" xml:space="preserve">
+    <value>Tu dirección de reenvío</value>
+  </data>
+  <data name="Copy the forwarding address" xml:space="preserve">
+    <value>Copiar la dirección de reenvío</value>
+  </data>
+  <data name="Only files attached to the email are read. Anyone with this address can send you receipts, so keep it to yourself." xml:space="preserve">
+    <value>Solo se leen los archivos adjuntos al correo. Cualquiera que tenga esta dirección puede enviarte recibos, así que no la compartas.</value>
+  </data>
+  <data name="Emails sent to the current address will be ignored. Change the address in any forwarding rules you set up." xml:space="preserve">
+    <value>Los correos enviados a la dirección actual se ignorarán. Cambia la dirección en las reglas de reenvío que hayas creado.</value>
+  </data>
+  <data name="Get a new address" xml:space="preserve">
+    <value>Obtener una dirección nueva</value>
+  </data>
+  <data name="Keep this address" xml:space="preserve">
+    <value>Mantener esta dirección</value>
+  </data>
+  <data name="Forwarding address copied." xml:space="preserve">
+    <value>Dirección de reenvío copiada.</value>
+  </data>
+  <data name="Could not change the forwarding address." xml:space="preserve">
+    <value>No se pudo cambiar la dirección de reenvío.</value>
+  </data>
+  <data name="You have a new forwarding address." xml:space="preserve">
+    <value>Ya tienes una dirección de reenvío nueva.</value>
+  </data>
 </root>

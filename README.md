@@ -108,6 +108,8 @@ How it works:
 - [participants.md](docs/participants.md): members, guests and leavers, and what each may do
 - [bank-sync.md](docs/bank-sync.md): the connector seam, the inbox, catching a bank row that
   is an expense somebody already recorded, webhooks
+- [receipt-forwarding.md](docs/receipt-forwarding.md): forwarding receipt emails to a
+  personal address, the Resend webhook, setting it up
 - [keycloak.md](docs/keycloak.md): sign-in, the sign-up switch, how a sign-in is linked to an
   account, deleting an account, the realm and its worker, the clients, Google, email
 
