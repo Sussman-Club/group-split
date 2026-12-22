@@ -615,4 +615,112 @@ public class ReceiptInboxTest : ComponentTest
         page.WaitForAssertion(() => Assert.Contains("Home · Groceries", page.Markup));
         Assert.DoesNotContain("Checking for matches", page.Markup);
     }
+
+    private static readonly UserInfo Reader = new(Guid.NewGuid(), "Ana", "Benitez", "ana@example.com");
+
+    private static BufferedBrowserFile Shared(string name) => new(name, "image/jpeg", DateTimeOffset.UtcNow, [1]);
+
+    /// <summary>One receipt shared from another app opens the way one chosen with Add receipt does (#547).</summary>
+    [Fact]
+    public void A_shared_receipt_is_imported_and_opened()
+    {
+        var receiptId = Guid.NewGuid();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.Added, receiptId, null));
+        Services.AddSingleton(client.Object);
+        var shared = new GroupSplit.App.Shared.Services.SharedReceipts();
+        shared.Offer(new(new[] { Shared("photo.jpg") }, Refused: 0));
+        Services.AddSingleton(shared);
+
+        var page = Render<ReceiptInbox>(parameters => parameters.AddCascadingValue(Reader));
+
+        var nav = Services.GetRequiredService<NavigationManager>();
+        page.WaitForAssertion(() => Assert.EndsWith($"/inbox/receipts/{receiptId}", nav.Uri));
+        Assert.False(shared.HasPending);
+    }
+
+    /// <summary>Several land in the inbox, and whatever could not be read as a receipt is counted, not dropped.</summary>
+    [Fact]
+    public void Several_shared_receipts_land_in_the_inbox_and_the_refused_are_counted()
+    {
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new ReceiptImportResponse(ReceiptImportOutcome.Added, Guid.NewGuid(), null));
+        Services.AddSingleton(client.Object);
+        var shared = new GroupSplit.App.Shared.Services.SharedReceipts();
+        shared.Offer(new(new[] { Shared("one.jpg"), Shared("two.jpg") }, Refused: 1));
+        Services.AddSingleton(shared);
+
+        var page = Render<ReceiptInbox>(parameters => parameters.AddCascadingValue(Reader));
+
+        page.WaitForAssertion(() => Assert.Contains("Finished: 2 uploaded", page.Markup));
+        Assert.Contains("1 file was left out", page.Markup);
+        client.Verify(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        Assert.DoesNotContain("/inbox/receipts/", Services.GetRequiredService<NavigationManager>().Uri);
+    }
+
+    /// <summary>No dialog covers a shared import, so the page says how it goes, and that it failed.</summary>
+    [Fact]
+    public async Task A_shared_import_shows_its_progress_and_frees_the_page_when_it_fails()
+    {
+        var import = new TaskCompletionSource<ReceiptImportResponse>();
+        var client = new Mock<IReceiptsClient>();
+        client.SetupSequence(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]).ThrowsAsync(new HttpRequestException("Offline"));
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>())).Returns(import.Task);
+        Services.AddSingleton(client.Object);
+        var shared = new GroupSplit.App.Shared.Services.SharedReceipts();
+        shared.Offer(new(new[] { Shared("photo.jpg") }, Refused: 0));
+        Services.AddSingleton(shared);
+
+        var page = Render<ReceiptInbox>(parameters => parameters.AddCascadingValue(Reader));
+
+        page.WaitForAssertion(() => Assert.Contains("Reading receipt…", page.Markup));
+        Assert.True(page.Find(".gs-receipt-filters button").HasAttribute("disabled"));
+        await page.InvokeAsync(() => import.SetException(new HttpRequestException("Offline")));
+        page.WaitForAssertion(() => Assert.Contains("1 failed", page.Markup));
+        page.WaitForAssertion(() => Assert.False(page.Find(".gs-receipt-filters button").HasAttribute("disabled")));
+    }
+
+    /// <summary>Signed out, the files wait for the sign-in, which comes back to the inbox.</summary>
+    [Fact]
+    public void A_receipt_shared_while_signed_out_waits_for_the_sign_in()
+    {
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        Services.AddSingleton(client.Object);
+        var shared = new GroupSplit.App.Shared.Services.SharedReceipts();
+        shared.Offer(new(new[] { Shared("photo.jpg") }, Refused: 0));
+        Services.AddSingleton(shared);
+
+        var page = Render<ReceiptInbox>();
+
+        var nav = Services.GetRequiredService<NavigationManager>();
+        page.WaitForAssertion(() => Assert.EndsWith("/login?returnUrl=%2Finbox%2Freceipts", nav.Uri));
+        Assert.True(shared.HasPending);
+        client.Verify(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>A share that arrives while the inbox is already open is imported there.</summary>
+    [Fact]
+    public void A_receipt_shared_into_an_open_inbox_is_imported()
+    {
+        var receiptId = Guid.NewGuid();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.Added, receiptId, null));
+        Services.AddSingleton(client.Object);
+        var shared = new GroupSplit.App.Shared.Services.SharedReceipts();
+        Services.AddSingleton(shared);
+        var page = Render<ReceiptInbox>(parameters => parameters.AddCascadingValue(Reader));
+
+        shared.Offer(new(new[] { Shared("photo.jpg") }, Refused: 0));
+
+        var nav = Services.GetRequiredService<NavigationManager>();
+        page.WaitForAssertion(() => Assert.EndsWith($"/inbox/receipts/{receiptId}", nav.Uri));
+    }
 }

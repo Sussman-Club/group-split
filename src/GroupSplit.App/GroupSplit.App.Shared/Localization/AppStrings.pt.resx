@@ -6252,4 +6252,10 @@
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>Deixa de ver o grupo e já não o pode alterar. Primeiro tem de ter o seu saldo acertado.</value>
   </data>
+  <data name="1 file was left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time." xml:space="preserve">
+    <value>1 ficheiro ficou de fora: só fotografias e PDF até 10 MB podem ser lidos como recibos, 20 de cada vez.</value>
+  </data>
+  <data name="{0} files were left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time." xml:space="preserve">
+    <value>{0} ficheiros ficaram de fora: só fotografias e PDF até 10 MB podem ser lidos como recibos, 20 de cada vez.</value>
+  </data>
 </root>

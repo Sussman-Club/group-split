@@ -10,18 +10,41 @@ namespace GroupSplit.App;
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "https", DataHost = "groupsplit.sussman.win", DataPathPrefix = "/join/", AutoVerify = true)]
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "https", DataHost = "groupsplit.sussman.win", DataPathPrefix = "/claim/", AutoVerify = true)]
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "groupsplit", DataHost = "invite")]
+// Receipts shared from the gallery, a mail app or a chat (#547): the inbox reads them.
+[IntentFilter([Intent.ActionSend, Intent.ActionSendMultiple], Categories = [Intent.CategoryDefault], DataMimeTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"])]
 public class MainActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
         OpenLink(Intent);
+        // Android starts the activity again with the same intent after it reclaimed the app, or
+        // from the list of recent apps. That share was already taken.
+        if (savedInstanceState is null && Intent?.Flags.HasFlag(ActivityFlags.LaunchedFromHistory) != true)
+        {
+            ReceiveShare(Intent);
+        }
     }
 
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
         OpenLink(intent);
+        ReceiveShare(intent);
+    }
+
+    private async void ReceiveShare(Intent? intent)
+    {
+        if (!SharedReceiptIntent.IsShare(intent))
+        {
+            return;
+        }
+
+        try
+        {
+            await SharedReceiptIntent.ReceiveAsync(this, intent!);
+        }
+        catch (Exception) { /* A share that cannot be read leaves the app where it was. */ }
     }
 
     private static void OpenLink(Intent? intent)

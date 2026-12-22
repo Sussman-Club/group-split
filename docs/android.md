@@ -209,6 +209,20 @@ the same signing key. Updates are manual; no background updater or notifications
 included. Do not uninstall an existing release merely to update it. A previous debug app
 has a different signature and cannot be upgraded with the release APK.
 
+## Sharing receipts into the app
+
+Group Split is in the Android share sheet for JPEG, PNG and WebP photos and PDFs, one or
+several at a time. The app copies the shared files into memory while it still holds the
+read permission the share granted, then opens the receipt inbox, which imports them as if
+they had been chosen with Add receipt: one file opens its receipt to review and file,
+several stay in the inbox. Nothing becomes an expense until somebody files it. A file
+of another type, over 10 MB or unreadable is left out, and so are the ones past the first
+20, which would all be held in memory at once. The inbox says how many were.
+Signed out, the files wait in memory for the sign-in, which returns to the inbox.
+
+The installed web app is not a share target yet: a share target that receives files is a
+POST, which needs a service worker or a server hand-off the web app does not have.
+
 ## Invitation app links
 
 HTTPS `/join/<token>` and `/claim/<token>` links on `groupsplit.sussman.win` are registered
