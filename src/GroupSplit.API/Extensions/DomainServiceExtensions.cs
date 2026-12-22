@@ -117,6 +117,7 @@ public static class DomainServiceExtensions
             services.AddScoped<ReceiptImportService>();
             services.AddOptions<ReceiptForwardingOptions>().BindConfiguration(ReceiptForwardingOptions.SectionName);
             services.AddScoped<ReceiptForwardingService>();
+            services.AddSingleton<ForwardedReceiptLimiter>();
             services.AddHttpClient<IResendInbound, ResendInbound>(client => client.BaseAddress = ResendInbound.BaseAddress);
 
             return services;

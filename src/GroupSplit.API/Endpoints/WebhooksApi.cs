@@ -72,6 +72,7 @@ public static class WebhooksApi
                     HttpContext httpContext,
                     IOptions<ReceiptForwardingOptions> options,
                     ReceiptForwardingService addresses,
+                    ForwardedReceiptLimiter limiter,
                     IBackgroundJobQueue jobs,
                     AppDbContext db,
                     TimeProvider clock,
@@ -115,7 +116,8 @@ public static class WebhooksApi
                         return Results.Ok();
                     }
 
-                    if (await addresses.Owner(email.Recipients, ct) is not { } owner)
+                    var owners = await addresses.Owners(email.Recipients, ct);
+                    if (owners.Count == 0)
                     {
                         // Sent to an address nobody has, or one since replaced. Acknowledged, so
                         // Resend does not keep retrying it.
@@ -123,18 +125,27 @@ public static class WebhooksApi
                         return Results.Ok();
                     }
 
-                    // Inline parts are logos and tracking pixels; a receipt comes attached.
                     var files = (email.Attachments ?? [])
-                        .Where(file => !string.Equals(file.ContentDisposition, "inline", StringComparison.OrdinalIgnoreCase))
+                        .Where(file => !file.IsDecoration)
                         .Where(file => ReceiptFileTypes.Resolve(file.FileName ?? "", file.ContentType) is not null)
                         .Select(file => Guid.TryParse(file.Id, out var id) ? id : (Guid?)null)
                         .OfType<Guid>()
                         .Distinct()
                         .Take(MaxForwardedFiles)
                         .ToList();
-                    foreach (var file in files)
+                    foreach (var owner in owners)
                     {
-                        jobs.Enqueue(new ImportForwardedReceipt(owner.Id, emailId, file));
+                        foreach (var file in files)
+                        {
+                            if (!limiter.TryAcquire(owner))
+                            {
+                                // Acknowledged all the same: a retry would only meet the limit again.
+                                logger.LogWarning("Forwarded email {EmailId} is over its owner's daily limit.", emailId);
+                                break;
+                            }
+
+                            jobs.Enqueue(new ImportForwardedReceipt(owner, emailId, file));
+                        }
                     }
 
                     await db.SaveChangesAsync(ct);

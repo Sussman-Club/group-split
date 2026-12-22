@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using GroupSplit.API.Extensions;
 using GroupSplit.API.Services.BackgroundJobs;
 using GroupSplit.API.Services.ReceiptForwarding;
 using GroupSplit.API.Services.ReceiptTranscription;
@@ -30,7 +31,7 @@ public sealed class ReceiptForwardingTest
     private readonly FakeResendInbound _resend = new();
     private readonly Mock<IReceiptTranscriptionService> _transcription = new(MockBehavior.Strict);
 
-    private Task<ApiEndpointHost> Start(bool configured = true) => ApiEndpointHost.StartAsync(services =>
+    private Task<ApiEndpointHost> Start(bool configured = true, int? dailyLimit = null) => ApiEndpointHost.StartAsync(services =>
     {
         if (configured)
         {
@@ -40,6 +41,11 @@ public sealed class ReceiptForwardingTest
                 options.WebhookSecret = Secret;
                 options.ApiKey = "re_test";
             });
+        }
+
+        if (dailyLimit is { } limit)
+        {
+            services.Configure<ApiRateLimits>(limits => limits.ForwardedReceipts.PermitLimit = limit);
         }
 
         services.AddSingleton<IResendInbound>(_resend);
@@ -66,8 +72,8 @@ public sealed class ReceiptForwardingTest
 
     private static readonly Guid EmailId = Guid.NewGuid();
 
-    private static object File(Guid id, string name, string type, string disposition = "attachment") =>
-        new { id = id.ToString(), filename = name, content_type = type, content_disposition = disposition };
+    private static object File(Guid id, string name, string type, string disposition = "attachment", string? contentId = null) =>
+        new { id = id.ToString(), filename = name, content_type = type, content_disposition = disposition, content_id = contentId };
 
     private static HttpRequestMessage Signed(string body, string? secret = null, DateTimeOffset? at = null)
     {
@@ -155,7 +161,7 @@ public sealed class ReceiptForwardingTest
         var response = await host.AnonymousClient().SendAsync(Signed(Received($"GroupSplit receipts <{address!.ToUpperInvariant()}>",
             File(pdf, "order.pdf", "application/pdf"),
             File(photo, "IMG_1.JPG", "image/jpeg"),
-            File(Guid.NewGuid(), "logo.png", "image/png", disposition: "inline"),
+            File(Guid.NewGuid(), "logo.png", "image/png", disposition: "inline", contentId: "logo"),
             File(Guid.NewGuid(), "terms.txt", "text/plain"))), Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -166,6 +172,54 @@ public sealed class ReceiptForwardingTest
         Assert.All(queued, job => Assert.Equal(owner.UserId, job.UserId));
         Assert.All(queued, job => Assert.Equal(EmailId, job.EmailId));
     }
+
+    /// <summary>Apple Mail marks an attached PDF or photo "inline" as well.</summary>
+    [Fact]
+    public async Task A_pdf_or_photo_marked_inline_is_still_a_receipt()
+    {
+        await using var host = await Start();
+        var address = await Address(host.Client);
+        var pdf = Guid.NewGuid();
+        var photo = Guid.NewGuid();
+
+        await host.AnonymousClient().SendAsync(Signed(Received(address!,
+            File(pdf, "order.pdf", "application/pdf", disposition: "inline", contentId: "part1"),
+            File(photo, "IMG_1.JPG", "image/jpeg", disposition: "inline"))), Ct);
+
+        Assert.Equal(new[] { pdf, photo }.Order(), (await Queued(host)).Select(job => job.AttachmentId).Order());
+    }
+
+    [Fact]
+    public async Task An_email_to_two_peoples_addresses_reaches_both()
+    {
+        await using var host = await Start();
+        var mine = await Address(host.Client);
+        var theirs = await Address(host.ClientForAnotherUser());
+
+        await host.AnonymousClient().SendAsync(Signed(Received($"{mine}", File(Guid.NewGuid(), "a.pdf", "application/pdf"))
+            .Replace($"\"{mine}\"", $"\"{mine}\",\"{theirs}\"")), Ct);
+
+        Assert.Equal(2, (await Queued(host)).Select(job => job.UserId).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task One_address_can_only_have_so_many_files_read_in_a_day()
+    {
+        await using var host = await Start(dailyLimit: 2);
+        var address = await Address(host.Client);
+
+        var response = await host.AnonymousClient().SendAsync(Signed(Received(address!,
+            [.. Enumerable.Range(1, 3).Select(n => File(Guid.NewGuid(), $"{n}.pdf", "application/pdf"))])), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, (await Queued(host)).Count);
+    }
+
+    [Theory]
+    [InlineData("9999999999999")]
+    [InlineData("-9223372036854775808")]
+    public void A_timestamp_that_is_no_date_is_refused(string timestamp) =>
+        Assert.False(WebhookSignature.Verify(Secret, "msg", timestamp, WebhookSignature.Sign(Secret, "msg", timestamp, "{}"), "{}", DateTimeOffset.UtcNow));
 
     [Fact]
     public async Task Mail_for_an_unknown_or_replaced_address_is_acknowledged_and_dropped()

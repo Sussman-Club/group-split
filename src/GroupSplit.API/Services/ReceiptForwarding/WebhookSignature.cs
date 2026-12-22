@@ -20,7 +20,7 @@ public static class WebhookSignature
     {
         if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(signatures)
             || !long.TryParse(timestamp, out var seconds)
-            || Math.Abs((now - DateTimeOffset.FromUnixTimeSeconds(seconds)).TotalSeconds) > Tolerance.TotalSeconds
+            || Math.Abs((double)now.ToUnixTimeSeconds() - seconds) > Tolerance.TotalSeconds
             || Key(secret) is not { } key)
         {
             return false;

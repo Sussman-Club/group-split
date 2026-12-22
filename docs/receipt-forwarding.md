@@ -27,13 +27,14 @@ dropped from then on. Deleting an account deletes its address.
 2. The API checks the Svix signature (`svix-id`, `svix-timestamp`, `svix-signature`) over
    the raw body with the webhook secret. A bad signature, or a timestamp more than five
    minutes from now, is answered 401.
-3. The recipients (`received_for`, `to`, `cc`) are matched against current addresses on the
-   forwarding domain. An email for no current address is answered 200 and dropped, so Resend
+3. The recipients (`received_for`, `to`, `cc`, `bcc`) are matched against current addresses on
+   the forwarding domain. One sent to several people's addresses reaches each of them. An email for no current address is answered 200 and dropped, so Resend
    does not retry it.
-4. Each attachment that is not inline and is named as a JPG, PNG, WebP or PDF becomes an
-   `import-forwarded-receipt` background job, up to ten per email. Inline parts are skipped
-   because they are logos and tracking pixels. Jobs hold only the user, email and attachment
-   ids.
+4. Each attachment named as a JPG, PNG, WebP or PDF becomes an `import-forwarded-receipt`
+   background job, up to ten per email and 100 a day per person (`RateLimits:ForwardedReceipts`).
+   Past that they are dropped, so one address cannot use up the readings everybody shares.
+   Images marked inline that have a content id are skipped, because the body shows them:
+   they are logos and tracking pixels. Jobs hold only the user, email and attachment ids.
 5. The job asks Resend for the attachment's download address, downloads the file (10 MB at
    most), checks that its first bytes match its type, and imports it through
    `ReceiptImportService`. That is the upload path: duplicate checks, the reading, then an

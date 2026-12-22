@@ -221,9 +221,9 @@ else if (_rows is not null)
     {
         if (!firstRender) return;
         Changes.ReceiptsChanged += ReloadAfterChange;
-        if (RendererInfo.IsInteractive) await LoadForwarding();
         try { _selectionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/GroupSplit.App.Shared/js/inbox-selection.js"); _selectionReference = DotNetObjectReference.Create(this); _selectionBinding = await _selectionModule.InvokeAsync<IJSObjectReference>("attach", _selectionRoot, _selectionReference); }
         catch (JSException) { }
+        if (RendererInfo.IsInteractive) await LoadForwarding();
     }
     private async Task BulkDelete()
     {
@@ -404,9 +404,10 @@ else if (_rows is not null)
     private string? _forwardingAddress;
     private async Task LoadForwarding()
     {
-        // Quiet: an inbox that cannot say where to forward is still an inbox.
+        // Quiet: an inbox that cannot say where to forward is still an inbox. An address
+        // already read stays.
         try { _forwardingAddress = (await Client.GetReceiptForwardingAddressAsync())?.Address; }
-        catch (Exception error) when (error is ApiException or HttpRequestException or TaskCanceledException) { _forwardingAddress = null; }
+        catch (Exception error) when (error is ApiException or HttpRequestException or TaskCanceledException) { }
         StateHasChanged();
     }
     private async Task OpenForwarding()
