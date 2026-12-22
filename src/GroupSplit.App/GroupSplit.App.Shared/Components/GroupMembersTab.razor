@@ -86,10 +86,6 @@
         <div style="padding-top: 12px; display: flex; gap: 8px; flex-wrap: wrap">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="gs-btn-pill"
                        StartIcon="@Icons.Material.Rounded.PersonAdd" OnClick="@AddPeopleAsync">@Loc["Add people"]</MudButton>
-            @* Leaving needs a settled balance, and the API says so -- the button is not
-               hidden on a hunch about what the balance is. *@
-            <MudButton Variant="Variant.Text" Class="gs-btn-danger"
-                       StartIcon="@Icons.Material.Rounded.Logout" OnClick="@LeaveAsync">@Loc["Leave group"]</MudButton>
         </div>
         </div>
 
@@ -538,28 +534,6 @@
         Snackbar.Add(
             copied ? copiedMessage : Loc["Could not copy the link for {0}. It is {1}", name, url].Value,
             copied ? Severity.Success : Severity.Warning);
-    }
-
-    private async Task LeaveAsync()
-    {
-        var groupId = GroupId;
-
-        var parameters = new DialogParameters<ConfirmationDialog>
-        {
-            { x => x.ContentText, Loc["Leave this group? What you paid stays in your own records, but you will no longer see the group or be able to change anything in it."].Value },
-            { x => x.ButtonText, Loc["Leave"].Value },
-            { x => x.Color, Color.Error }
-        };
-
-        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
-
-        var dialog = await DialogService.ShowAsync<ConfirmationDialog>(Loc["Leave group"].Value, parameters, options);
-
-        if (!await dialog.ConfirmedAsync())
-            return;
-
-        if (await GroupsService.LeaveGroupAsync(groupId))
-            Nav.NavigateTo("/groups");
     }
 
     public void Dispose() => Changes.GroupsChanged -= ReloadAsync;
