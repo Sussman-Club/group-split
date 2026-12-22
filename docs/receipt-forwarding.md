@@ -1,8 +1,9 @@
 # Receipt forwarding
 
 Each user can forward a receipt or order confirmation email to a personal address. The PDFs
-and photos attached to it are read into that user's receipt inbox, the same way an upload
-is. Nothing is filed as an expense until the user does it.
+and photos attached to it, or the email itself when nothing is attached, are read into that
+user's receipt inbox, the same way an upload is. Nothing is filed as an expense until the
+user does it.
 
 Mail arrives through [Resend's inbound email](https://resend.com/docs/dashboard/receiving/introduction).
 Forwarding is off until the domain, the webhook secret and the API key are all set. While it
@@ -28,8 +29,8 @@ dropped from then on. Deleting an account deletes its address.
    the raw body with the webhook secret. A bad signature, or a timestamp more than five
    minutes from now, is answered 401.
 3. The recipients (`received_for`, `to`, `cc`, `bcc`) are matched against current addresses on
-   the forwarding domain. One sent to several people's addresses reaches each of them. An email for no current address is answered 200 and dropped, so Resend
-   does not retry it.
+   the forwarding domain. One sent to several people's addresses reaches each of them. An
+   email for no current address is answered 200 and dropped, so Resend does not retry it.
 4. Each attachment named as a JPG, PNG, WebP or PDF becomes an `import-forwarded-receipt`
    background job, up to ten per email and 100 a day per person (`RateLimits:ForwardedReceipts`).
    Past that they are dropped, so one address cannot use up the readings everybody shares.
@@ -39,13 +40,18 @@ dropped from then on. Deleting an account deletes its address.
    most), checks that its first bytes match its type, and imports it through
    `ReceiptImportService`. That is the upload path: duplicate checks, the reading, then an
    inbox receipt.
+6. An email with no such attachment becomes one `import-forwarded-email-body` job instead.
+   Online shops and marketplaces often send the order only as HTML. The job fetches the
+   email (`GET /emails/receiving/{id}`), takes the text of its HTML part, or its text part
+   when the HTML has no words, and prints it with the sender and subject into a plain text
+   PDF of at most 600 lines. That PDF is imported like an attached file and counts toward the
+   same daily limit. The layout and images of the email are not kept; the reading works from
+   the words, and an emoji prints as a question mark.
 
 Retries are safe. Each file is imported with a fingerprint made from the email and
-attachment ids, so a repeated webhook or a job run twice finds the first receipt and adds
-nothing. A file that is not what its name says is logged and skipped without a retry. A
-failed download or Resend call is retried by the job queue.
-
-An email whose receipt is only in the body, with no attachment, adds nothing yet.
+attachment ids, or the email id for a body, so a repeated webhook or a job run twice finds
+the first receipt and adds nothing. A file that is not what its name says is logged and
+skipped without a retry. A failed download or Resend call is retried by the job queue.
 
 ## Setting it up
 
@@ -67,5 +73,6 @@ An email whose receipt is only in the body, with no attachment, adds nothing yet
 ## Retention
 
 Resend keeps received emails on its side; check its plan for how long. GroupSplit stores
-only the attachments it imports, as receipt files, and they are deleted with the receipt or
-the account like any other upload. The webhook body is not stored.
+only the attachments it imports and the PDFs it prints from email bodies, as receipt files,
+and they are deleted with the receipt or the account like any other upload. The webhook
+body is not stored.

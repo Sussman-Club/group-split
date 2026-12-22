@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
@@ -13,10 +14,20 @@ public sealed record InboundAttachment(
     [property: JsonPropertyName("size")] long Size,
     [property: JsonPropertyName("download_url")] Uri? DownloadUrl);
 
+/// <summary>A received email's headers and body, as Resend returns it.</summary>
+public sealed record ReceivedEmail(
+    [property: JsonPropertyName("from")] string? From,
+    [property: JsonPropertyName("subject")] string? Subject,
+    [property: JsonPropertyName("html")] string? Html,
+    [property: JsonPropertyName("text")] string? Text);
+
 /// <summary>Reads what Resend received. The webhook itself carries no content.</summary>
 public interface IResendInbound
 {
     Task<InboundAttachment?> Attachment(Guid emailId, Guid attachmentId, CancellationToken ct);
+
+    /// <summary>The email itself, or null once Resend no longer has it.</summary>
+    Task<ReceivedEmail?> Email(Guid emailId, CancellationToken ct);
 
     /// <summary>The file at <paramref name="attachment"/>'s download address.</summary>
     Task<byte[]> Download(InboundAttachment attachment, CancellationToken ct);
@@ -25,6 +36,9 @@ public interface IResendInbound
 internal sealed class ResendInbound(HttpClient http, IOptions<ReceiptForwardingOptions> options) : IResendInbound
 {
     public static readonly Uri BaseAddress = new("https://api.resend.com/");
+
+    /// <summary>The most of an answer kept in memory. A file is streamed and has its own limit.</summary>
+    public const long MaxResponseBytes = 10 * 1024 * 1024;
 
     private sealed record Page(
         [property: JsonPropertyName("data")] IReadOnlyList<InboundAttachment> Data,
@@ -39,6 +53,21 @@ internal sealed class ResendInbound(HttpClient http, IOptions<ReceiptForwardingO
         response.EnsureSuccessStatusCode();
         var page = await response.Content.ReadFromJsonAsync<Page>(ct);
         return page?.Data.FirstOrDefault(attachment => Guid.TryParse(attachment.Id, out var id) && id == attachmentId);
+    }
+
+    public async Task<ReceivedEmail?> Email(Guid emailId, CancellationToken ct)
+    {
+        // cid keeps inline images as references; the default inlines each one as base64.
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"emails/receiving/{emailId}?html_format=cid");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.ApiKey);
+        using var response = await http.SendAsync(request, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<ReceivedEmail>(ct);
     }
 
     public async Task<byte[]> Download(InboundAttachment attachment, CancellationToken ct)

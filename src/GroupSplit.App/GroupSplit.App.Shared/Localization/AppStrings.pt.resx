@@ -6258,17 +6258,11 @@
   <data name="Forward receipt emails" xml:space="preserve">
     <value>Reencaminhar emails de recibos</value>
   </data>
-  <data name="Forward an order confirmation or receipt email to this address. Attached PDFs and photos appear in your receipt inbox, ready to check before you add them to an expense." xml:space="preserve">
-    <value>Reencaminhe para este endereço um email de confirmação de encomenda ou de recibo. Os PDF e as fotografias anexados aparecem na sua caixa de recibos, prontos a rever antes de os juntar a uma despesa.</value>
-  </data>
   <data name="Your forwarding address" xml:space="preserve">
     <value>O seu endereço de reencaminhamento</value>
   </data>
   <data name="Copy the forwarding address" xml:space="preserve">
     <value>Copiar o endereço de reencaminhamento</value>
-  </data>
-  <data name="Only files attached to the email are read. Anyone with this address can send you receipts, so keep it to yourself." xml:space="preserve">
-    <value>Só são lidos os ficheiros anexados ao email. Qualquer pessoa com este endereço lhe pode enviar recibos, por isso não o partilhe.</value>
   </data>
   <data name="Emails sent to the current address will be ignored. Change the address in any forwarding rules you set up." xml:space="preserve">
     <value>Os emails enviados para o endereço atual serão ignorados. Altere o endereço nas regras de reencaminhamento que tiver criado.</value>
@@ -6287,5 +6281,11 @@
   </data>
   <data name="You have a new forwarding address." xml:space="preserve">
     <value>Tem um novo endereço de reencaminhamento.</value>
+  </data>
+  <data name="Forward an order confirmation or receipt email to this address. The attached PDFs and photos, or the email itself when nothing is attached, appear in your receipt inbox, ready to check before you add them to an expense." xml:space="preserve">
+    <value>Reencaminhe para este endereço um email de confirmação de encomenda ou de recibo. Os PDF e as fotografias anexados, ou o próprio email quando não traz nada anexado, aparecem na sua caixa de recibos, prontos a rever antes de os juntar a uma despesa.</value>
+  </data>
+  <data name="Anyone with this address can send you receipts, so keep it to yourself." xml:space="preserve">
+    <value>Qualquer pessoa com este endereço lhe pode enviar recibos, por isso não o partilhe.</value>
   </data>
 </root>
