@@ -41,6 +41,16 @@
                 <MudDatePicker ShowToolbar="false" @bind-Date="_purchaseDate" Label="@Loc["Purchase date"]" Variant="Variant.Text" Margin="Margin.Dense" Class="gs-editable-receipt-date" />
             </header>
 
+            @if (DateHint is { } dateHint)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">@dateHint</MudAlert>
+            }
+
+            <div class="gs-editable-receipt-tax gs-editable-receipt-refund">
+                <span>@(IsRefund ? Loc["The amounts are negative because the store gave this money back."] : Loc["Did you return something? Mark it as a refund to record the money coming back."])</span>
+                <MudSwitch T="bool" Value="IsRefund" ValueChanged="TurnAround" Disabled="@(_saving || _total == 0)" Color="Color.Primary" Label="@Loc["Refund"]" />
+            </div>
+
             <div class="gs-muted" style="font-size: .85rem">
                 @if (ExpenseAmount is { } expenseAmount)
                 {
@@ -67,7 +77,7 @@
             {
                 <div class="gs-editable-receipt-tax">
                     <span>@(_taxWasDistributed ? Loc["Tax was distributed by item price. Review tax-exempt items."].Value : Loc["Mark any tax-exempt items below first, then spread the unassigned tax across the remaining items by price."].Value)</span>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" ButtonType="ButtonType.Button" Disabled="@(_saving || _tax <= 0 || !_items.Any(item => item.TaxRate is null && item.IsTaxable != false && item.TotalPrice > 0))" OnClick="DistributeTax">@Loc["Distribute tax"]</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" ButtonType="ButtonType.Button" Disabled="@(_saving || _tax == 0 || !_items.Any(item => item.TaxRate is null && item.IsTaxable != false && TakesTax(item)))" OnClick="DistributeTax">@Loc["Distribute tax"]</MudButton>
                 </div>
             }
 
@@ -81,7 +91,7 @@
             <div class="gs-inline" style="justify-content: space-between; align-items: center">
                 <div>
                     <h3 style="margin: 0; font-size: 1rem">@Loc["Copy.Sentence.Items"]</h3>
-                    <span class="gs-muted" style="font-size: .8rem">@Loc["Include coupons as negative lines and free items as zero lines."]</span>
+                    <span class="gs-muted" style="font-size: .8rem">@(IsRefund ? Loc["Returned items are negative. A coupon taken back or a fee kept by the store is positive."] : Loc["Include coupons as negative lines and free items as zero lines."])</span>
                 </div>
                 <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Rounded.Add"
                            OnClick="AddItem">@Loc["Add item"]</MudButton>
@@ -145,7 +155,7 @@
                               Adornment="Adornment.Start" AdornmentText="@Currency" HideSpinButtons="true" />
                 <DecimalField @bind-Value="_tip" Label="@Loc["Tip"]" Variant="Variant.Outlined"
                               Adornment="Adornment.Start" AdornmentText="@Currency" HideSpinButtons="true" />
-                <DecimalField @bind-Value="_total" Label="@Loc["Total paid"]" Variant="Variant.Outlined"
+                <DecimalField @bind-Value="_total" Label="@(IsRefund ? Loc["Total refunded"] : Loc["Total paid"])" Variant="Variant.Outlined"
                               Adornment="Adornment.Start" AdornmentText="@Currency" HideSpinButtons="true" />
             </div>
         </div>
@@ -191,15 +201,47 @@
     private bool FinancialValuesChanged => _originalTotals != (_subtotal, _tax, _tip, _total)
         || !_originalLines.SequenceEqual(_items.Select(item =>
             (item.Key, item.Quantity, item.UnitPrice, item.TotalPrice, item.TaxAmount, item.TaxRate)));
-    private bool CanSpreadTax => _tax >= 0m
-        && _items.Any(item => item.IsTaxable == true && item.TotalPrice > 0m)
-        && _tax >= _items.Where(item => item.IsTaxable != true || item.TotalPrice <= 0m).Sum(item => item.TaxAmount);
+
+    private bool IsRefund => _total < 0m;
+
+    /// <summary>
+    /// Which way the tax goes: 1 on a purchase, -1 on a refund. The lines priced that way are
+    /// the ones it can be spread over.
+    /// </summary>
+    private int TaxDirection => _tax < 0m ? -1 : 1;
+    private bool TakesTax(EditableLine item) => item.TotalPrice * TaxDirection > 0m;
+    private bool CanSpreadTax => _items.Any(item => item.IsTaxable == true && TakesTax(item))
+        && (_tax - _items.Where(item => item.IsTaxable != true || !TakesTax(item)).Sum(item => item.TaxAmount)) * TaxDirection >= 0m;
+
+    /// <summary>
+    /// Turns a purchase into a refund, or back: every amount changes sign. For a refund the
+    /// store printed without minus signs, and so nobody has to type one on each line.
+    /// </summary>
+    private void TurnAround()
+    {
+        (_subtotal, _tax, _tip, _total) = (-_subtotal, -_tax, -_tip, -_total);
+        foreach (var item in _items)
+            (item.UnitPrice, item.TotalPrice, item.TaxAmount) = (-item.UnitPrice, -item.TotalPrice, -item.TaxAmount);
+
+        // Not an edit to the figures the tax has to be worked out again for.
+        _originalTotals = (-_originalTotals.Subtotal, -_originalTotals.Tax, -_originalTotals.Tip, -_originalTotals.Total);
+        _originalLines = _originalLines.Select(line => (line.Key, line.Quantity, -line.Price, -line.Total, -line.Tax, line.Rate)).ToArray();
+        _validationError = null;
+    }
+
+    private DateTime? _readDate;
+    private string? DateHint => Transcription is null ? null
+        : _purchaseDate is null ? Loc["We couldn't find a date on this receipt. Add the day if you know it."].Value
+        : Transcription.PurchaseDateFromPhoto && _purchaseDate == _readDate
+            ? Loc["We couldn't find a date on this receipt, so we used the day the photo was taken. Check it."].Value
+            : null;
 
     private void SpreadTax()
     {
         if (!CanSpreadTax) return;
-        var eligible = _items.Where(item => item.IsTaxable == true && item.TotalPrice > 0m).ToList();
-        var remaining = _tax - _items.Except(eligible).Sum(item => item.TaxAmount);
+        var direction = TaxDirection;
+        var eligible = _items.Where(item => item.IsTaxable == true && TakesTax(item)).ToList();
+        var remaining = (_tax - _items.Except(eligible).Sum(item => item.TaxAmount)) * direction;
         var weight = eligible.Sum(item => item.TotalPrice);
         var exact = eligible.Select(item => remaining * 100m * item.TotalPrice / weight).ToArray();
         var cents = exact.Select(decimal.Floor).ToArray();
@@ -209,7 +251,7 @@
             cents[index]++;
         for (var index = 0; index < eligible.Count; index++)
         {
-            eligible[index].TaxAmount = cents[index] / 100m;
+            eligible[index].TaxAmount = direction * cents[index] / 100m;
             eligible[index].TaxRate = null;
         }
         _validationError = null;
@@ -220,7 +262,7 @@
         new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray(),
         allocateUnidentified: _items.Count == 1 && _items[0].IsTaxable is null
             && _items[0].TaxRate is null && _items[0].TaxAmount == 0m
-            && _items[0].TotalPrice > 0m && _tax > 0m && decimal.Round(_tax, 2) == _tax);
+            && _tax != 0m && TakesTax(_items[0]) && decimal.Round(_tax, 2) == _tax);
     private void DistributeTax()
     {
         var taxes = ReceiptTaxes.Calculate(_tax, _items.Select(item =>
@@ -232,8 +274,10 @@
     {
         get
         {
-            if (new[] { _subtotal, _tax, _tip, _total }.Any(value => value < 0 || decimal.Round(value, 2) != value))
-                return Loc["Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places."].Value;
+            if (new[] { _subtotal, _tax, _tip, _total }.Any(value => decimal.Round(value, 2) != value))
+                return Loc["Receipt subtotal, tax, tip, and total must have at most two decimal places."].Value;
+            if (!ReceiptTips.Fits(_tip, _total))
+                return Loc["The tip must be positive on a purchase and negative on a refund."].Value;
             if (_items.Any(item => item.Quantity <= 0 || decimal.Round(item.Quantity, 3) != item.Quantity))
                 return Loc["Quantities must be positive with at most three decimal places."].Value;
             if (_items.Any(item => item.TaxRate is < 0 or > 100
@@ -282,7 +326,7 @@
         _tip = source.Tip;
         _total = source.Total;
         _merchantName = source.MerchantName;
-        _purchaseDate = source.PurchaseDate?.ToDateTime(TimeOnly.MinValue);
+        _purchaseDate = _readDate = source.PurchaseDate?.ToDateTime(TimeOnly.MinValue);
         _items = source.Items;
         _taxWasDistributed = false;
         if (Transcription is not null && Receipt is null && _subtotal + _tax + _tip == _total &&

@@ -170,6 +170,28 @@ public class DuplicateExpenseTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.Equal(ErrorCodes.TransactionAlreadyImported, refusal.Code);
     }
 
+    /// <summary>
+    /// A refund recorded from its receipt and the bank's credit for it are the same money,
+    /// and used to be filed as two refunds with nothing said.
+    /// </summary>
+    [Fact]
+    public async Task A_bank_credit_is_matched_with_the_refund_already_recorded_and_linked_to_it()
+    {
+        var typed = await Expense("Returned shoes", -40m, Dinner);
+        await Expense("Dinner", 40m, Dinner);
+        var credit = await Row(-40m, on: Dinner.AddDays(1));
+
+        Assert.Equal(typed.Id, Assert.Single(await Inbox.Matches(credit.Id, Ct)).Expense.Id);
+        var refusal = await Assert.ThrowsAsync<ConflictException>(() =>
+            Inbox.File(credit.Id, new FileBankTransactionRequest(), Ct));
+        Assert.Equal(ErrorCodes.PossibleDuplicateExpense, refusal.Code);
+
+        var linked = await Inbox.Link(credit.Id, new LinkBankTransactionRequest { TransactionId = typed.Id }, Ct);
+
+        Assert.Equal(typed.Id, linked.Id);
+        Assert.Equal(BankTransactionStatus.Filed, (await Reload(credit)).Status);
+    }
+
     [Fact]
     public async Task Money_coming_in_is_not_attached_to_an_expense_either()
     {

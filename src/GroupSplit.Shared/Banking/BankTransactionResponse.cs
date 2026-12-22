@@ -135,9 +135,8 @@ public sealed record BankTransactionResponse(
             : LogoUrl;
 
     /// <summary>
-    /// Money came in rather than went out: a refund, a deposit, a paycheque. It can be
-    /// ignored but not filed, because an expense is money going out and there is no other
-    /// kind of transaction yet.
+    /// Money came in rather than went out: a refund, a deposit, a paycheque. Filed, it is a
+    /// negative expense.
     /// </summary>
     public bool IsCredit => Amount < 0;
 

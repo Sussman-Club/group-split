@@ -2661,9 +2661,6 @@
   <data name="Receipt items" xml:space="preserve">
     <value>Receipt items</value>
   </data>
-  <data name="Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places." xml:space="preserve">
-    <value>Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places.</value>
-  </data>
   <data name="Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself." xml:space="preserve">
     <value>Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself.</value>
   </data>
@@ -3548,9 +3545,6 @@
   </data>
   <data name="This is in a different currency from the group, and we cannot convert it yet. You can keep it personal instead." xml:space="preserve">
     <value>This is in a different currency from the group, and we cannot convert it yet. You can keep it personal instead.</value>
-  </data>
-  <data name="This is money coming in, so it cannot be added as an expense. You can ignore it instead." xml:space="preserve">
-    <value>This is money coming in, so it cannot be added as an expense. You can ignore it instead.</value>
   </data>
   <data name="This merchant still has transactions pointing at it. Move them first." xml:space="preserve">
     <value>This merchant still has transactions pointing at it. Move them first.</value>
@@ -6251,5 +6245,38 @@
   </data>
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>You stop seeing the group and can no longer change it. Your balance needs to be settled first.</value>
+  </data>
+  <data name="Receipt subtotal, tax, tip, and total must have at most two decimal places." xml:space="preserve">
+    <value>Receipt subtotal, tax, tip, and total must have at most two decimal places.</value>
+  </data>
+  <data name="The tip must be positive on a purchase and negative on a refund." xml:space="preserve">
+    <value>The tip must be positive on a purchase and negative on a refund.</value>
+  </data>
+  <data name="The amounts are negative because the store gave this money back." xml:space="preserve">
+    <value>The amounts are negative because the store gave this money back.</value>
+  </data>
+  <data name="Did you return something? Mark it as a refund to record the money coming back." xml:space="preserve">
+    <value>Did you return something? Mark it as a refund to record the money coming back.</value>
+  </data>
+  <data name="Refund" xml:space="preserve">
+    <value>Refund</value>
+  </data>
+  <data name="Returned items are negative. A coupon taken back or a fee kept by the store is positive." xml:space="preserve">
+    <value>Returned items are negative. A coupon taken back or a fee kept by the store is positive.</value>
+  </data>
+  <data name="Total refunded" xml:space="preserve">
+    <value>Total refunded</value>
+  </data>
+  <data name="We couldn't find a date on this receipt. Add the day if you know it." xml:space="preserve">
+    <value>We couldn't find a date on this receipt. Add the day if you know it.</value>
+  </data>
+  <data name="We couldn't find a date on this receipt, so we used the day the photo was taken. Check it." xml:space="preserve">
+    <value>We couldn't find a date on this receipt, so we used the day the photo was taken. Check it.</value>
+  </data>
+  <data name="{0} had no readable date, so we used the day the photo was taken. Check them." xml:space="preserve">
+    <value>{0} had no readable date, so we used the day the photo was taken. Check them.</value>
+  </data>
+  <data name="This is money coming in, so it can only be linked to a refund. Add it as a new one instead." xml:space="preserve">
+    <value>This is money coming in, so it can only be linked to a refund. Add it as a new one instead.</value>
   </data>
 </root>

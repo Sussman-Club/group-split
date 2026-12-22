@@ -74,7 +74,11 @@ public sealed class ReceiptTranscriptionService(
         var transcription = await provider.Transcribe(new ReceiptSourceDocument(
             attachmentId, source.FileName, source.ContentType, source.Content), ct);
 
-        return new ReceiptTranscriptionResponse(attachmentId, provider.Name, ToRequest(transcription));
+        var photographed = PhotographedOn(transcription, source.Content);
+        return new ReceiptTranscriptionResponse(attachmentId, provider.Name, ToRequest(transcription, photographed))
+        {
+            PurchaseDateFromPhoto = photographed is not null
+        };
     }
 
     public async Task<ReceiptDraftResponse> Transcribe(IFormFile file, CancellationToken ct = default)
@@ -89,13 +93,25 @@ public sealed class ReceiptTranscriptionService(
         await using var buffer = new MemoryStream(checked((int)file.Length));
         await input.CopyToAsync(buffer, ct);
 
+        var content = buffer.ToArray();
         var transcription = await provider.Transcribe(new ReceiptSourceDocument(
-            Guid.NewGuid(), Path.GetFileName(file.FileName), expectedType, buffer.ToArray()), ct);
+            Guid.NewGuid(), Path.GetFileName(file.FileName), expectedType, content), ct);
 
-        return new ReceiptDraftResponse(provider.Name, ToRequest(transcription));
+        var photographed = PhotographedOn(transcription, content);
+        return new ReceiptDraftResponse(provider.Name, ToRequest(transcription, photographed))
+        {
+            PurchaseDateFromPhoto = photographed is not null
+        };
     }
 
-    private static SaveReceiptRequest ToRequest(TranscribedReceipt transcription)
+    /// <summary>
+    /// The day the receipt was photographed, for one whose own date could not be read: it is
+    /// torn off, faded or outside the picture. Null when the receipt said, or the file does not.
+    /// </summary>
+    private static DateOnly? PhotographedOn(TranscribedReceipt transcription, byte[] content) =>
+        transcription.PurchaseDate is null ? PhotoDate.Of(content) : null;
+
+    private static SaveReceiptRequest ToRequest(TranscribedReceipt transcription, DateOnly? photographed)
     {
         var taxes = ReceiptTaxes.Calculate(transcription.Tax, transcription.Items.Select(item =>
             new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray());
@@ -106,7 +122,7 @@ public sealed class ReceiptTranscriptionService(
             Tip = transcription.Tip,
             Total = transcription.Total,
             MerchantName = transcription.MerchantName,
-            PurchaseDate = transcription.PurchaseDate,
+            PurchaseDate = transcription.PurchaseDate ?? photographed,
             ObservedFingerprint = transcription.ObservedFingerprint,
             Items = transcription.Items.Select((item, index) => new ReceiptItemInput
             {

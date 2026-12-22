@@ -224,7 +224,7 @@ public static class ErrorMessages
         [ErrorCodes.BankSyncUnavailable] = "Bank sync is not switched on for this app yet.",
         [ErrorCodes.BankTransactionAlreadyFiled] = "This one has already been added.",
         [ErrorCodes.BankConnectionNeedsAttention] = "Your bank needs you to sign in again before this can be synced.",
-        [ErrorCodes.BankTransactionIsCredit] = "This is money coming in, so it cannot be added as an expense. You can ignore it instead.",
+        [ErrorCodes.BankTransactionIsCredit] = "This is money coming in, so it can only be linked to a refund. Add it as a new one instead.",
         [ErrorCodes.BankProviderUnavailable] = "We could not reach your bank just now. Please try again in a few minutes.",
         [ErrorCodes.BankConnectionUnrecoverable] = "We can no longer read the access your bank granted for this connection, so signing in again cannot repair it. Remove it and link the bank again.",
         [ErrorCodes.BankLinkNotSaved] = "Your bank approved the connection, but something went wrong here before we could save it, so we handed the access straight back. Nothing is linked. Please try again.",

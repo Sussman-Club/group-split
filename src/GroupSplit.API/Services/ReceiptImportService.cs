@@ -39,11 +39,13 @@ public sealed class ReceiptImportService(
 
         string? failureCode = null;
         string? failure = null;
+        var dateFromPhoto = false;
         if (details is null)
         {
             try
             {
-                details = (await transcription.Transcribe(file, ct)).Receipt;
+                var draft = await transcription.Transcribe(file, ct);
+                (details, dateFromPhoto) = (draft.Receipt, draft.PurchaseDateFromPhoto);
             }
             catch (DomainException error)
             {
@@ -81,7 +83,10 @@ public sealed class ReceiptImportService(
             }
 
             await inbox.SaveExtractedIfEmpty(receiptId, details, ct);
-            return new ReceiptImportResponse(ReceiptImportOutcome.Added, receiptId, null);
+            return new ReceiptImportResponse(ReceiptImportOutcome.Added, receiptId, null)
+            {
+                PurchaseDateFromPhoto = dateFromPhoto
+            };
         }
         catch (ConflictException error) when (error.Code == ErrorCodes.ReceiptSourceAlreadyImported)
         {

@@ -77,7 +77,7 @@ public static class Problems
         [ErrorCodes.SplitsDoNotSumToAmount] = "The shares do not add up to the amount",
         [ErrorCodes.RuleUsersNotInGroup] = "Rule names someone outside the group",
         [ErrorCodes.SplitRuleHistoryInvalid] = "The history is not a chain",
-        [ErrorCodes.BankTransactionIsCredit] = "Money coming in cannot be filed as an expense",
+        [ErrorCodes.BankTransactionIsCredit] = "Money coming in can only be linked to a refund",
 
         [ErrorCodes.RateLimited] = "Too many requests of this kind for now",
 

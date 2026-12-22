@@ -289,14 +289,14 @@ public sealed class InboxService(
                 "This imported transaction has already been added as an expense.");
         }
 
-        if (row.Amount < 0)
+        var expense = await Mine(request.TransactionId, ct);
+
+        if (row.Amount < 0 && expense.Amount >= 0)
         {
             throw new UnprocessableException(ErrorCodes.BankTransactionIsCredit,
-                    "This is money coming in, so it is not an expense to attach to one.")
+                    "This is money coming in, so it can only be linked to a refund.")
                 .WithExtension("amount", row.Amount);
         }
-
-        var expense = await Mine(request.TransactionId, ct);
 
         // Paying for it is not enough: linking writes the shop and the bank row onto an
         // expense every member of its group sees, and somebody who left that group may
