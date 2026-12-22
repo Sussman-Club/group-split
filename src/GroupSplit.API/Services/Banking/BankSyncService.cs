@@ -52,7 +52,7 @@ public interface IBankSyncService
 /// the clear.
 /// </summary>
 /// <remarks>
-/// The rules it applies are the Phase 3 plan's, and are worth having in one place:
+/// The rules it applies, in one place:
 /// <list type="bullet">
 /// <item>A row is recognised by the provider's id within its account, so a page replayed
 /// after a crash finds its rows already here and overwrites them with themselves.</item>

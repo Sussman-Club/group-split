@@ -104,12 +104,3 @@
     overflow-wrap: anywhere;
 }
 
-.gs-identity .gs-group-header-archive { flex: 0 0 auto; min-height: 44px; margin-left: auto; }
-@media (max-width: 480px) {
-    .gs-identity .gs-group-header-archive { padding-inline: 10px; font-size: .75rem; }
-}
-
-@media (max-width: 380px) {
-    .gs-inline.gs-identity { flex-wrap: wrap; }
-    .gs-identity .gs-group-header-archive { flex-basis: 100%; }
-}
