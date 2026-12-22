@@ -293,7 +293,7 @@ and [secure-storage recovery guidance](https://learn.microsoft.com/en-us/dotnet/
 Android callback support is implemented; desktop callbacks still require platform-specific
 implementation and validation.
 
-## Validation and outstanding acceptance
+## Testing on a device
 
 The native Android group's Activity tab is a chronological feed: every page requests
 date-descending order. Old sort links and restored table state cannot reverse it, and
@@ -311,37 +311,6 @@ use `adb -s <serial> reverse tcp:5144 tcp:5144` and
 `adb -s <serial> reverse tcp:8180 tcp:8180` before launching it. Keep this configuration
 for local Debug tests only. Do not disable certificate validation in the app.
 
-Local checks on 19 October 2026 used an Android 36 emulator and a physical Pixel 8a.
-Both installed, launched, signed in through the system browser and loaded authenticated
-groups. The emulator created a dedicated group, saved expenses, split $20 with a guest,
-showed the expected $10 balance and recorded a settlement back to zero. Keycloak logs
-confirmed automatic refresh. Restarting the emulator app discarded its temporary session.
-Enabling "Keep me signed in" restored the session after a process restart. Sign-out
-exposed an account-menu render race; its deferred content now captures the signed-in
-user, and a regression test covers rendering that content after the session is cleared.
-These checks found a status-bar overlap: `MainPage.SafeAreaEdges="All"` now reserves system
-bar, cutout and keyboard space, following the [MAUI safe-area guidance](https://learn.microsoft.com/en-us/dotnet/maui/user-interface/safe-area?view=net-maui-10.0).
-The corrected header and bottom navigation were visually checked on both devices.
-
-Checks on 20 October 2026 added 1,017 passing shared app/native tests, including rejected
-link destinations, public download metadata, canceled sign-in and interrupted writes.
-Android Debug builds complete with zero errors. An updated Debug app installed and
-launched on the Android 36 emulator; a join link opened in an already-running app and a
-claim link opened from a cold launch. Recreating the Android activity exposed a delivery
-race between old and visible WebViews; incoming routes are now broadcast to listeners,
-and the corrected claim destination was visually verified after activity recreation.
-These used placeholder invitation tokens to check navigation without changing membership.
-Canceling the system-browser sign-in returned to the same claim page with a visible
-"Sign-in was cancelled" message and an enabled retry button.
-The website's unavailable-download state was checked at desktop and 390-pixel phone
-widths with no horizontal overflow or browser-console errors, and its public association
-endpoint returned HTTP 200 with the expected Android package. The local AppHost was
-stopped after these checks. A local signed Release APK's signature was verified with
-`apksigner`, matching the public fingerprint in the website association.
-
-Offline reads/writes, revocation, account deletion and invitation links still require
-acceptance checks; these results are not a completed release sign-off.
-
 Platform-independent session and bearer-handler tests run with the existing web suite:
 
 ```powershell
@@ -353,25 +322,8 @@ The session tests use fake browser, storage and HTTP adapters; they do not valid
 Android callback, SecureStorage implementation, system browser, networking or UI on-device.
 The Android build workflow compiles the Android head on relevant pull requests with
 example endpoints. It does not run the app or sign a release.
-Before declaring phase 1 complete, build the Android head and validate on both an emulator
-and physical device:
 
-- Fresh sign-in, cancelled sign-in, process restart with and without persistence, expired
-  access token, revoked refresh token, authority sign-out and account deletion.
-- Groups, ledger, adding an expense, balances and settlements. Lose the network during
-  reads and writes, then recover without silently replaying a write.
-- Invitation links, including arriving signed out and returning after sign-in. Android
-  routing and public share-link origins are implemented; automatic HTTPS opening requires
-  deploying the website association and checking verification on the installed release.
-- Bank-link and reconnect controls remain hidden in the app while web linking still works.
-
-The application identity, brand artwork, local signing command and manual signed release
-CI and production signing secrets are configured. Phase 2 still needs a successful signed
-workflow run from `main` and device installation validation of its released package. The minimum Android
-API level is 24 (Android 7.0). Phase 3 follows a verified installable
-app and must choose push transport, add a transactional outbox and background delivery,
-device registration, preferences, Android 13 permission handling and destination routing.
-No push tokens or notification permissions are collected by this foundation.
+The minimum Android API level is 24 (Android 7.0).
 
 ### In-app update notice
 

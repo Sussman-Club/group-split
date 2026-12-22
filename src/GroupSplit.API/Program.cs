@@ -76,7 +76,6 @@ builder.Services.AddSingleton<IValidateOptions<BankingOptions>, BankingOptionsVa
 // the bank features say bank sync is off, which is the honest answer.
 builder.Services.AddPlaidConnector(builder.Configuration);
 
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApiDocuments();
 
 builder.Services.AddApiValidation();

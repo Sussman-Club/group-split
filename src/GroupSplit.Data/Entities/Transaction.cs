@@ -119,8 +119,7 @@ public abstract class Transaction : Entity
     /// <remarks>
     /// Set by filing and by nothing else: a sync that later modifies the bank row does
     /// not follow this link, and an edit to this transaction does not follow it back.
-    /// Unlinking a bank sets it to null and leaves everything else as it was. Deferred
-    /// from Phase 1, where it would have been a column with no writer.
+    /// Unlinking a bank sets it to null and leaves everything else as it was.
     /// </remarks>
     public virtual BankTransaction? BankTransaction { get; set; }
 

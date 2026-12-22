@@ -215,9 +215,8 @@ header, so a bearer token arriving there is challenged and, past that, thrown aw
 `/native/api` is anonymous at the web app and passes the header through; every endpoint group
 in the API requires authorisation, so the API decides.
 
-The MAUI app exists in run mode only and references the API directly. Its `AuthService` is
-still a stub that throws, so it does not sign in yet; `/native/api` is the door it is meant to
-use once it can be pointed at a deployment.
+The MAUI app signs in against Keycloak itself and sends its own token through `/native/api`.
+[android.md](android.md) covers its addresses and builds.
 
 ### Keycloak
 
