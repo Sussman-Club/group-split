@@ -26,13 +26,6 @@ internal readonly record struct LocalMonth(int Year, int Month, DateTimeOffset F
             new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localEnd, zone)));
     }
 
-    /// <summary>The month <paramref name="months"/> before this one, or null as <see cref="In"/> is.</summary>
-    public LocalMonth? Before(TimeZoneInfo zone, int months)
-    {
-        var first = new DateTime(Year, Month, 1).AddMonths(-months);
-        return In(zone, first.Year, first.Month);
-    }
-
     /// <summary>The zone with that ID, or null when this host does not know it.</summary>
     public static TimeZoneInfo? Zone(string? id)
     {

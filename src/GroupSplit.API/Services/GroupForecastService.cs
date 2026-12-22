@@ -45,17 +45,20 @@ internal sealed class GroupForecastService(
         var month = LocalMonth.In(zone, localNow.Year, localNow.Month)
                     ?? throw new ValidationException(ErrorCodes.ValidationFailed,
                         "This month's boundary is ambiguous or invalid in this time zone.");
-        var elapsed = now - month.From;
+        var daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        var monthEnd = monthStart.AddMonths(1);
 
         var expenses = (await transactions.InGroup(group.Id, ct)).Where(e => e.Currency == group.Currency);
         var first = await expenses.MinAsync(e => (DateTimeOffset?)e.DateTime, ct);
 
         // The months before this one that the group was already running for, newest first:
         // once one does not count, no earlier one can.
-        var compared = new List<LocalMonth>();
+        var compared = new List<DateOnly>();
         for (var back = 1; back <= MonthsCompared; back++)
         {
-            if (month.Before(zone, back) is not { } earlier || first is null || first >= earlier.From)
+            var earlier = monthStart.AddMonths(-back);
+            if (first is not { } started || Day(started, zone) >= earlier)
             {
                 break;
             }
@@ -63,20 +66,23 @@ internal sealed class GroupForecastService(
             compared.Add(earlier);
         }
 
-        var since = compared.Count > 0 ? compared[^1].From : month.From;
-        var rows = await expenses
-            .Where(e => e.DateTime >= since && e.DateTime < month.Until)
-            .Select(e => new Row(e.DateTime, e.Amount, e.CategoryId, e.Category == null ? null : e.Category.Name))
-            .ToListAsync(ct);
+        // A day of margin at each end: which day a row belongs to is settled below, by Day.
+        var since = new DateTimeOffset(compared.Append(monthStart).Min().ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(-1);
+        var until = new DateTimeOffset(monthEnd.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(1);
+        var rows = (await expenses
+                .Where(e => e.DateTime >= since && e.DateTime < until)
+                .Select(e => new { e.DateTime, e.Amount, e.CategoryId, CategoryName = e.Category == null ? null : e.Category.Name })
+                .ToListAsync(ct))
+            .Select(e => new Row(Day(e.DateTime, zone), e.Amount, e.CategoryId, e.CategoryName))
+            .ToList();
 
-        var spentRows = rows.Where(row => row.DateTime >= month.From && row.DateTime <= now).ToList();
+        var spentRows = rows.Where(row => row.Day >= monthStart && row.Day <= today).ToList();
         var usualRows = compared.Select(earlier =>
         {
-            // The same point of that month: as long into it as this month has run, and no
-            // further than its end.
-            var point = earlier.From + elapsed < earlier.Until ? earlier.From + elapsed : earlier.Until;
-            var inMonth = rows.Where(row => row.DateTime >= earlier.From && row.DateTime < earlier.Until).ToList();
-            return (SoFar: inMonth.Where(row => row.DateTime < point).ToList(), Whole: inMonth);
+            // Up to the same day of that month, and all of it on the last day of this one:
+            // what February's 28th has left to come is nothing, not January's last three days.
+            var inMonth = rows.Where(row => row.Day >= earlier && row.Day < earlier.AddMonths(1)).ToList();
+            return (SoFar: inMonth.Where(row => today.Day == daysInMonth || row.Day.Day <= today.Day).ToList(), Whole: inMonth);
         }).ToList();
 
         var spent = new ForecastSpending(
@@ -84,15 +90,18 @@ internal sealed class GroupForecastService(
             spentRows.Count,
             Categories(spentRows, usualRows.Select(m => m.SoFar).ToList()));
 
+        var due = await Due(group.Id, group.Currency, today, monthEnd, ct);
+
         ForecastUsual? usual = null;
         if (usualRows.Count > 0)
         {
             var soFar = Average(usualRows.Select(m => m.SoFar.Sum(row => row.Amount)));
             var whole = Average(usualRows.Select(m => m.Whole.Sum(row => row.Amount)));
-            usual = new ForecastUsual(usualRows.Count, soFar, whole, spent.Total + whole - soFar);
+            // Never below what is already known to be coming, which no earlier month may have had.
+            usual = new ForecastUsual(usualRows.Count, soFar, whole,
+                spent.Total + Math.Max(whole - soFar, due.Sum(occurrence => occurrence.Amount)));
         }
 
-        var due = await Due(group.Id, group.Currency, today, DateOnly.FromDateTime(new DateTime(month.Year, month.Month, 1).AddMonths(1)), ct);
         var balances = await Balances(group.Id, due, ct);
 
         return new GroupForecastResponse(month.Year, month.Month, zone.Id, month.From, month.Until, today,
@@ -119,18 +128,20 @@ internal sealed class GroupForecastService(
 
     /// <summary>
     /// The occurrences from today to the end of the month of every repeating expense that is
-    /// running, divided as they would be if they were recorded now.
+    /// running, divided as they would be if they were recorded now. One found in the bank is
+    /// still due after its day, until its charge arrives or is given up on.
     /// </summary>
     /// <remarks>
     /// One whose division would be refused now -- its payer left, its rule no longer applies
-    /// -- is not created when its day comes either (see <see cref="RecurringExpense.Problem"/>),
+    /// -- or whose creator is no longer in the group is not created when its day comes either (see <see cref="RecurringExpense.Problem"/>),
     /// so it is not counted as due.
     /// </remarks>
     private async Task<List<ForecastOccurrence>> Due(Guid groupId, string currency, DateOnly today, DateOnly monthEnd,
         CancellationToken ct)
     {
         var running = await dbContext.Set<RecurringExpense>().AsNoTracking()
-            .Where(recurring => recurring.GroupId == groupId && recurring.StoppedAt == null && recurring.PausedAt == null)
+            .Where(recurring => recurring.GroupId == groupId && recurring.StoppedAt == null && recurring.PausedAt == null &&
+                                recurring.Group.Users.Any(user => user.Id == recurring.EnteredById))
             .ToListAsync(ct);
 
         var due = new List<ForecastOccurrence>();
@@ -143,7 +154,7 @@ internal sealed class GroupForecastService(
             }
 
             var day = Recurrence.OnOrAfter(recurring.StartsOn, recurring.Frequency,
-                recurring.NextOn > today ? recurring.NextOn : today);
+                recurring.FromBank || recurring.NextOn > today ? recurring.NextOn : today);
             if (day >= monthEnd)
             {
                 continue;
@@ -198,5 +209,14 @@ internal sealed class GroupForecastService(
         return list.Count == 0 ? 0m : Math.Round(list.Sum() / list.Count, 2, MidpointRounding.AwayFromZero);
     }
 
-    private sealed record Row(DateTimeOffset DateTime, decimal Amount, Guid? CategoryId, string? CategoryName);
+    /// <summary>
+    /// The day a row belongs to, as the app shows it: a bank's date is stored as midnight UTC
+    /// and stays that date in every zone, and any other instant falls on the reader's own day.
+    /// </summary>
+    private static DateOnly Day(DateTimeOffset at, TimeZoneInfo zone) =>
+        DateOnly.FromDateTime(at.UtcDateTime.TimeOfDay == TimeSpan.Zero
+            ? at.UtcDateTime
+            : TimeZoneInfo.ConvertTime(at, zone).DateTime);
+
+    private sealed record Row(DateOnly Day, decimal Amount, Guid? CategoryId, string? CategoryName);
 }

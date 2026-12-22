@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using GroupSplit.API.Test.Base;
+using GroupSplit.Data;
+using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -21,8 +24,9 @@ public class GroupForecastEndpointTest
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Task<ApiEndpointHost> HostAsync() =>
-        ApiEndpointHost.StartAsync(services => services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now)));
+    private static Task<ApiEndpointHost> HostAsync(string? now = null) =>
+        ApiEndpointHost.StartAsync(services => services.AddSingleton<TimeProvider>(
+            new FakeTimeProvider(now is null ? Now : DateTimeOffset.Parse(now))));
 
     [Fact]
     public async Task This_month_is_read_against_the_same_point_of_the_full_months_before_it()
@@ -128,6 +132,83 @@ public class GroupForecastEndpointTest
         Assert.All(forecast.Spent.Categories, category => Assert.Null(category.Usual));
     }
 
+    /// <summary>A bank's date is stored as midnight UTC, which is still the evening before in New York.</summary>
+    [Fact]
+    public async Task A_bank_expense_on_the_first_counts_in_its_own_month_west_of_utc()
+    {
+        await using var host = await HostAsync();
+        var group = await GroupWithGuestAsync(host);
+        await ExpenseAsync(host, group, "2026-04-10T12:00:00Z", 5m);
+        await ExpenseAsync(host, group, "2026-05-01T00:00:00Z", 900m);
+        await ExpenseAsync(host, group, "2026-06-01T00:00:00Z", 910m);
+        // Recorded by hand at eight in the evening of 31 May, there.
+        await ExpenseAsync(host, group, "2026-06-01T00:30:00Z", 20m);
+
+        var forecast = await ForecastAsync(host, group, "America/New_York");
+
+        Assert.Equal(910m, forecast.Spent.Total);
+        var usual = Assert.IsType<ForecastUsual>(forecast.Usual);
+        Assert.Equal((1, 900m, 920m), (usual.MonthsCompared, usual.SoFar, usual.WholeMonth));
+    }
+
+    /// <summary>A repeating expense is dated at noon of its day and created before that, so it is spent all day.</summary>
+    [Fact]
+    public async Task An_expense_dated_later_today_is_already_spent()
+    {
+        await using var host = await HostAsync("2026-06-15T03:00:00Z");
+        var group = await GroupWithGuestAsync(host);
+        await ExpenseAsync(host, group, "2026-06-15T12:00:00Z", 900m);
+        await ExpenseAsync(host, group, "2026-06-16T12:00:00Z", 40m);
+
+        Assert.Equal(900m, (await ForecastAsync(host, group)).Spent.Total);
+    }
+
+    [Fact]
+    public async Task On_the_last_day_nothing_more_is_expected_from_longer_months()
+    {
+        await using var host = await HostAsync("2026-06-30T12:00:00Z");
+        var group = await GroupWithGuestAsync(host);
+        await ExpenseAsync(host, group, "2026-04-10T12:00:00Z", 5m);
+        await ExpenseAsync(host, group, "2026-05-31T12:00:00Z", 1200m);
+        await ExpenseAsync(host, group, "2026-06-30T10:00:00Z", 1200m);
+
+        var usual = Assert.IsType<ForecastUsual>((await ForecastAsync(host, group)).Usual);
+
+        Assert.Equal((1200m, 1200m), (usual.SoFar, usual.Projected));
+    }
+
+    [Fact]
+    public async Task The_projection_is_never_less_than_what_is_still_due()
+    {
+        await using var host = await HostAsync();
+        var group = await GroupWithGuestAsync(host);
+        await ExpenseAsync(host, group, "2026-04-10T12:00:00Z", 5m);
+        await ExpenseAsync(host, group, "2026-05-25T12:00:00Z", 200m);
+        await ExpenseAsync(host, group, "2026-06-03T12:00:00Z", 100m);
+        await RepeatingAsync(host, group, "Rent", 1200m, "Monthly", new DateOnly(2026, 6, 25));
+
+        Assert.Equal(1300m, (await ForecastAsync(host, group)).Usual?.Projected);
+    }
+
+    /// <summary>One filed from the bank waits for its charge, which often posts days late.</summary>
+    [Fact]
+    public async Task A_late_bank_charge_is_still_due()
+    {
+        await using var host = await HostAsync();
+        var group = await GroupWithGuestAsync(host);
+        var rent = await RepeatingAsync(host, group, "Rent", 900m, "Monthly", new DateOnly(2026, 6, 16));
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var stored = await db.Set<RecurringExpense>().SingleAsync(recurring => recurring.Id == rent.Id, Ct);
+            stored.FromBank = true;
+            stored.StartsOn = stored.NextOn = new DateOnly(2026, 6, 13);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(new DateOnly(2026, 6, 13), Assert.Single((await ForecastAsync(host, group)).Due).On);
+    }
+
     [Fact]
     public async Task An_unknown_time_zone_is_refused_and_another_group_is_not_found()
     {
@@ -171,8 +252,8 @@ public class GroupForecastEndpointTest
             startsOn
         }, Json, Ct));
 
-    private static async Task<GroupForecastResponse> ForecastAsync(ApiEndpointHost host, Guid group) =>
-        await Read<GroupForecastResponse>(await host.Client.GetAsync($"/groups/{group}/forecast?timeZone=UTC", Ct));
+    private static async Task<GroupForecastResponse> ForecastAsync(ApiEndpointHost host, Guid group, string zone = "UTC") =>
+        await Read<GroupForecastResponse>(await host.Client.GetAsync($"/groups/{group}/forecast?timeZone={Uri.EscapeDataString(zone)}", Ct));
 
     private static async Task<T> Read<T>(HttpResponseMessage response)
     {

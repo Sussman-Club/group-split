@@ -49,7 +49,8 @@ public record ForecastCategory(Guid? CategoryId, string? Name, decimal Spent, de
 /// <param name="SoFar">What those months averaged by the same point of the month.</param>
 /// <param name="WholeMonth">What those months averaged in full.</param>
 /// <param name="Projected">
-/// An estimate: spent so far, plus what the months compared averaged after this point.
+/// An estimate: spent so far, plus what the months compared averaged after this point, or
+/// what is still due when that is more.
 /// </param>
 public record ForecastUsual(int MonthsCompared, decimal SoFar, decimal WholeMonth, decimal Projected);
 
