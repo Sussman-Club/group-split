@@ -1,5 +1,6 @@
 using Bunit;
 using GroupSplit.App.Shared.Components;
+using GroupSplit.App.Shared.Services;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,6 +54,8 @@ public class GroupContributionsTest : ComponentTest
         _agreements.Setup(client => client.GetContributionAgreementsAsync(Flat, It.IsAny<CancellationToken>()))
             .ReturnsAsync([AnAgreement()]);
 
+        var told = 0;
+        Services.GetRequiredService<DataChangeNotifier>().TransactionsChanged += () => { told++; return Task.CompletedTask; };
         var (section, dialogs) = await RenderAsync();
         await section.FindAll("button").First(button => button.GetAttribute("aria-label") == "Delete this contribution")
             .ClickAsync(new MouseEventArgs());
@@ -60,6 +63,8 @@ public class GroupContributionsTest : ComponentTest
 
         section.WaitForAssertion(() => Assert.Empty(section.FindAll("[data-testid=contribution]")));
         _agreements.Verify(client => client.DeleteContributionAgreementAsync(Agreement, It.IsAny<CancellationToken>()), Times.Once);
+        // The balances on the other tabs are read again.
+        section.WaitForAssertion(() => Assert.Equal(1, told));
     }
 
     private static ContributionAgreementResponse AnAgreement() => new(

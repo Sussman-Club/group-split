@@ -1950,7 +1950,8 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.Property<DateOnly>("Month")
                         .HasColumnType("date");
 
-                    b.HasIndex("AgreementId", "Month");
+                    b.HasIndex("AgreementId", "Month", "UserId")
+                        .IsUnique();
 
                     b.HasDiscriminator().HasValue("ContributionAdjustment");
                 });

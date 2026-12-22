@@ -4,6 +4,8 @@ using GroupSplit.API.Services;
 using GroupSplit.API.Test.Base;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
+using GroupSplit.Data.Extensions;
+using GroupSplit.Data.PostgreSQL;
 using GroupSplit.Shared;
 using GroupSplit.Shared.Errors;
 using Microsoft.EntityFrameworkCore;
@@ -270,6 +272,198 @@ public class ContributionAgreementTest(ApiTestFixture fixture) : ApiUnitTest(fix
     }
 
     [Fact]
+    public async Task Leaving_ends_the_agreement_and_nothing_restates_what_it_did()
+    {
+        var (group, friend, groceries) = await Flat();
+        var third = await CreateNewUser();
+        await JoinGroup(group, third);
+        var agreement = await Agreements.Create(new ContributionAgreementRequest
+        {
+            GroupId = group,
+            ContributorId = Me.Id,
+            Amount = 60m,
+            StartMonth = November,
+            CategoryIds = [groceries],
+            ParticipantIds = [friend.Id, third.Id]
+        }, Ct);
+        await Spend(group, groceries, friend.Id, 90m, November);
+        await Repay(group, third.Id, friend.Id, -(await Balances(group))[third.Id]);
+        Assert.Equal(0m, (await Balances(group))[third.Id]);
+
+        await Groups.RemoveGroupMember(group, third.Id, Ct);
+        // Two of the three share it, so it would be eligible, and it would change what the
+        // November money covered of each share.
+        await Transactions.Create(new CreateTransactionRequest
+        {
+            GroupId = group,
+            CategoryId = groceries,
+            Amount = 40m,
+            DateTime = Day(November),
+            Name = "Groceries",
+            PaidByUserId = Me.Id,
+            Splits = [new SplitInput { UserId = Me.Id, Amount = 20m }, new SplitInput { UserId = friend.Id, Amount = 20m }]
+        }, Ct);
+
+        Assert.Equal(20m, Assert.Single(await Adjustments(group), row => row.UserId == third.Id).Amount);
+        var ended = Assert.Single(await Agreements.InGroup(group, Ct));
+        Assert.Equal(December, ended.Details.EndMonth);
+        Assert.Equal(ErrorCodes.ContributionAgreementClosed,
+            (await Assert.ThrowsAsync<ConflictException>(() => Agreements.Delete(agreement.Id, Ct))).Code);
+        Assert.Equal(ErrorCodes.ContributionAgreementClosed,
+            (await Assert.ThrowsAsync<ConflictException>(() => Agreements.Update(agreement.Id, ended.Details with { Amount = 10m }, Ct))).Code);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_claimed_guests_place_goes_to_whoever_claims_it(bool guestContributes)
+    {
+        var (group, friend, groceries) = await Flat();
+        var guest = Assert.Single(await GetService<IGuestService>().Add(group, new AddGuestsRequest { Names = ["Dani"] }, Ct));
+        await Agreements.Create(new ContributionAgreementRequest
+        {
+            GroupId = group,
+            ContributorId = guestContributes ? guest.UserId : Me.Id,
+            Amount = 60m,
+            StartMonth = November,
+            CategoryIds = [groceries],
+            ParticipantIds = [Me.Id, friend.Id, guest.UserId]
+        }, Ct);
+        await Spend(group, groceries, friend.Id, 90m, November);
+        var before = await Balances(group);
+
+        var claimer = await Claim(guest);
+
+        var after = await Balances(group);
+        Assert.Equal(before[guest.UserId], after[claimer]);
+        Assert.Equal(before[friend.Id], after[friend.Id]);
+        var agreement = await GetService<AppDbContext>().Set<ContributionAgreement>().AsNoTracking()
+            .Include(row => row.Participants).SingleAsync(Ct);
+        Assert.Equal(guestContributes ? claimer : Me.Id, agreement.ContributorId);
+        Assert.Contains(agreement.Participants, person => person.Id == claimer);
+        Assert.DoesNotContain(agreement.Participants, person => person.Id == guest.UserId);
+
+        await Spend(group, groceries, friend.Id, 30m, December);
+        Assert.Equal(4, (await Adjustments(group)).Count);
+    }
+
+    [Fact]
+    public async Task An_agreement_between_a_guest_and_whoever_claims_them_goes()
+    {
+        var (group, friend, groceries) = await Flat();
+        var guest = Assert.Single(await GetService<IGuestService>().Add(group, new AddGuestsRequest { Names = ["Dani"] }, Ct));
+        await Agreements.Create(new ContributionAgreementRequest
+        {
+            GroupId = group,
+            ContributorId = guest.UserId,
+            Amount = 60m,
+            StartMonth = November,
+            CategoryIds = [groceries],
+            ParticipantIds = [friend.Id]
+        }, Ct);
+        await Transactions.Create(new CreateTransactionRequest
+        {
+            GroupId = group,
+            CategoryId = groceries,
+            Amount = 40m,
+            DateTime = Day(November),
+            Name = "Groceries",
+            PaidByUserId = friend.Id,
+            Splits = [new SplitInput { UserId = guest.UserId, Amount = 20m }, new SplitInput { UserId = friend.Id, Amount = 20m }]
+        }, Ct);
+        Assert.Single(await Adjustments(group));
+
+        await Claim(guest, friend);
+
+        Assert.Empty(await Adjustments(group));
+        Assert.Empty(await Agreements.InGroup(group, Ct));
+        Assert.All((await Balances(group)).Values, balance => Assert.Equal(0m, balance));
+    }
+
+    [Fact]
+    public async Task Changing_who_contributes_moves_the_rows_to_them()
+    {
+        var (group, friend, groceries) = await Flat();
+        var third = await CreateNewUser();
+        await JoinGroup(group, third);
+        var agreement = await Agreements.Create(new ContributionAgreementRequest
+        {
+            GroupId = group,
+            ContributorId = Me.Id,
+            Amount = 90m,
+            StartMonth = November,
+            CategoryIds = [groceries],
+            ParticipantIds = [friend.Id, third.Id]
+        }, Ct);
+        await Spend(group, groceries, friend.Id, 90m, November);
+
+        await Agreements.Update(agreement.Id, agreement.Details with { ContributorId = third.Id }, Ct);
+
+        var balances = await Balances(group);
+        Assert.Equal(-90m, balances[third.Id]);
+        Assert.Equal(90m, balances[friend.Id]);
+        Assert.Equal(0m, balances[Me.Id]);
+    }
+
+    [Fact]
+    public async Task A_refund_lowers_what_the_contribution_covered()
+    {
+        var (group, friend, groceries) = await Flat();
+        await Commit(group, groceries, friend, 500m);
+        await Spend(group, groceries, friend.Id, 200m, November);
+        // More than their share of the month, all of it theirs.
+        await Transactions.Create(new CreateTransactionRequest
+        {
+            GroupId = group,
+            CategoryId = groceries,
+            Amount = -120m,
+            DateTime = Day(November),
+            Name = "Refund",
+            PaidByUserId = friend.Id,
+            Splits = [new SplitInput { UserId = friend.Id, Amount = -120m }]
+        }, Ct);
+
+        // 80 spent, all of it covered by me.
+        var balances = await Balances(group);
+        Assert.Equal(-80m, balances[Me.Id]);
+        Assert.Equal(80m, balances[friend.Id]);
+        Assert.Equal(-20m, Assert.Single(await Adjustments(group)).Amount);
+    }
+
+    [Fact]
+    public async Task A_months_rows_are_dated_at_its_end_wherever_its_expenses_are()
+    {
+        var (group, friend, groceries) = await Flat();
+        await Commit(group, groceries, friend, 500m);
+
+        await Spend(group, groceries, friend.Id, 200m, November);
+
+        Assert.Equal(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero), Assert.Single(await Adjustments(group)).DateTime);
+    }
+
+    [Fact]
+    public async Task A_category_an_agreement_counts_cannot_be_deleted()
+    {
+        var (group, friend, groceries) = await Flat();
+        await Commit(group, groceries, friend, 500m);
+
+        var refused = await Assert.ThrowsAsync<ConflictException>(() => GetService<ICategoryService>().Delete(groceries, Ct));
+
+        Assert.Equal(ErrorCodes.CategoryInContribution, refused.Code);
+    }
+
+    [Fact]
+    public void Its_queries_translate_to_PostgreSQL()
+    {
+        using var db = new PostgreSqlAppDbContext(new DbContextOptionsBuilder<PostgreSqlAppDbContext>()
+            .UseNpgsql("Host=localhost;Database=query_translation").Options);
+
+        Assert.Contains("GroupGuest", ContributionAdjustments.Current(db).Include(agreement => agreement.Categories)
+            .Include(agreement => agreement.Participants).ToQueryString());
+        Assert.NotEmpty(ContributionAdjustments.Eligible(db, new ContributionAgreement(), November).ToQueryString());
+    }
+
+    [Fact]
     public void Credits_add_up_to_the_cent()
     {
         var me = Guid.NewGuid();
@@ -304,6 +498,40 @@ public class ContributionAgreementTest(ApiTestFixture fixture) : ApiUnitTest(fix
             CategoryIds = [category],
             ParticipantIds = [friend.Id]
         }, Ct);
+
+    /// <summary>Has the guest's link claimed by somebody new, or by <paramref name="claimer"/>.</summary>
+    private async Task<Guid> Claim(GroupGuestResponse guest, Data.Entities.User? claimer = null)
+    {
+        var token = (await GetService<IGuestService>().IssueLink(guest.GroupId, guest.UserId, replace: false, Ct)).Token!;
+        using var scope = ServiceProvider.CreateScope();
+        if (claimer is null)
+        {
+            await InitializeCurrentUser(scope.ServiceProvider);
+        }
+        else
+        {
+            scope.ServiceProvider.GetRequiredService<ICurrentUserInitializer>().Initialize(
+                await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<Data.Entities.User>().SingleAsync(user => user.Id == claimer.Id, Ct));
+        }
+
+        await scope.ServiceProvider.GetRequiredService<IInvitationService>().Claim(token, Ct);
+        // This test's own context read the agreement before the claim.
+        foreach (var entry in GetService<AppDbContext>().ChangeTracker.Entries().Where(entry => entry.Entity is ContributionAgreement or Data.Entities.Transaction or TransactionSplit).ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        return scope.ServiceProvider.GetRequiredService<ICurrentUser>().User.Id;
+    }
+
+    private async Task Repay(Guid group, Guid from, Guid to, decimal amount)
+    {
+        var db = GetService<AppDbContext>();
+        var people = await db.Set<Data.Entities.User>().Where(user => user.Id == from || user.Id == to).ToDictionaryAsync(user => user.Id, Ct);
+        db.Add((await db.Set<Data.Entities.Group>().SingleAsync(row => row.Id == group, Ct))
+            .SettlementBetween(people[from], people[to], amount, Day(December), Me, TransactionSource.Manual));
+        await db.SaveChangesAsync(Ct);
+    }
 
     private async Task<Expense> Spend(Guid group, Guid category, Guid payer, decimal amount, DateOnly month) =>
         await Transactions.Create(new CreateTransactionRequest

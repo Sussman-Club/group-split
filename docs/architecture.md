@@ -404,6 +404,16 @@ read them like any other transaction. Nobody edits them: after every save that t
 expense or an agreement, `AppDbContext` calls
 [`ContributionAdjustments.Recompute`](../src/GroupSplit.Data/ContributionAdjustments.cs) for
 the months involved, which rewrites the rows from scratch, so running it twice changes nothing.
+The save and the recompute are one transaction, with the group's agreements locked, so two
+expenses saved at once cannot each miss the other. Months are cut in UTC, and a month's rows
+are dated noon UTC on its last day: a balance through a day inside the month leaves them out.
+
+When somebody an agreement names leaves the group, it ends with that month and its rows are
+frozen, because they left square. It can no longer be edited, or deleted once it has rows
+(`CONTRIBUTION_AGREEMENT_CLOSED`). A claimed guest's place in an agreement, and its rows, move
+to the account that claimed them. A refund counts in the month it is dated; it does not reopen
+the month of the purchase.
+
 The transaction routes refuse them with `TRANSACTION_NOT_FOUND`, and the agreement routes are
 under `/contribution-agreements`.
 

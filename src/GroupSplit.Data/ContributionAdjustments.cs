@@ -25,11 +25,34 @@ namespace GroupSplit.Data;
 /// to match, keeping their ids where the participant is the same. Running it twice, or after
 /// an edit that changed nothing, changes nothing.
 /// </para>
+/// <para>
+/// A refund counts in the month it is dated: it lowers P, and a participant whose refunds
+/// outweigh their share that month is debited rather than credited. A month with more
+/// refunded than spent has no rows.
+/// </para>
+/// <para>
+/// An agreement naming somebody who is not in the group any more is left alone. They left
+/// square, so no later edit may change what its rows did to their balance.
+/// </para>
 /// </remarks>
 public static class ContributionAdjustments
 {
     /// <summary>The month <paramref name="at"/> falls in, by its UTC date, as the first of it.</summary>
     public static DateOnly MonthOf(DateTimeOffset at) => new(at.UtcDateTime.Year, at.UtcDateTime.Month, 1);
+
+    /// <summary>
+    /// When a month's rows are dated: noon UTC on its last day, which is that day in every
+    /// time zone from -12 to +11. Fixed, so a balance "through" a day inside the month never
+    /// counts them and one through its end always does.
+    /// </summary>
+    public static DateTimeOffset DateOf(DateOnly month) =>
+        new(month.AddMonths(1).AddDays(-1).ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
+
+    /// <summary>The agreements whose people are all still in the group, as members or guests.</summary>
+    public static IQueryable<ContributionAgreement> Current(AppDbContext db) =>
+        db.Set<ContributionAgreement>().Where(agreement => agreement.Participants.All(person =>
+            db.Set<GroupMembership>().Any(membership => membership.GroupId == agreement.GroupId && membership.UserId == person.Id) ||
+            db.Set<GroupGuest>().Any(guest => guest.GroupId == agreement.GroupId && guest.ParticipantUserId == person.Id)));
 
     /// <summary>
     /// Brings every agreement in the given groups' months up to date. A month an agreement no
@@ -39,7 +62,7 @@ public static class ContributionAdjustments
         CancellationToken ct)
     {
         var groupIds = months.Select(month => month.GroupId).Distinct().ToList();
-        var agreements = await db.Set<ContributionAgreement>()
+        var agreements = await Current(db)
             .Include(agreement => agreement.Categories)
             .Include(agreement => agreement.Participants)
             .Where(agreement => groupIds.Contains(agreement.GroupId))
@@ -86,7 +109,6 @@ public static class ContributionAdjustments
         var desired = agreement.Covers(month)
             ? await Credits(db, agreement, month, ct)
             : new Dictionary<Guid, decimal>();
-        var dateTime = desired.Count > 0 ? await LastEligible(db, agreement, month, ct) : default;
 
         var existing = await db.Set<ContributionAdjustment>()
             .Include(adjustment => adjustment.Splits)
@@ -102,20 +124,20 @@ public static class ContributionAdjustments
             }
 
             adjustment.Amount = amount;
-            adjustment.DateTime = dateTime;
             foreach (var split in adjustment.Splits)
             {
+                split.UserId = agreement.ContributorId;
                 split.Amount = amount;
             }
         }
 
         foreach (var (participantId, amount) in desired)
         {
-            db.Add(ContributionAdjustment.For(agreement, month, participantId, amount, dateTime));
+            db.Add(ContributionAdjustment.For(agreement, month, participantId, amount));
         }
     }
 
-    /// <summary>What each other participant is credited for the month, to the cent; none below a cent.</summary>
+    /// <summary>What each other participant is credited for the month, to the cent.</summary>
     internal static async Task<Dictionary<Guid, decimal>> Credits(AppDbContext db, ContributionAgreement agreement,
         DateOnly month, CancellationToken ct)
     {
@@ -142,7 +164,7 @@ public static class ContributionAdjustments
 
         var covered = Math.Min(amount, total);
         var exact = shares
-            .Where(share => share.Key != contributorId && share.Value > 0)
+            .Where(share => share.Key != contributorId)
             .Select(share => (UserId: share.Key, Cents: share.Value * covered / total * 100))
             .ToList();
         var whole = exact.Select(credit => (credit.UserId, Cents: Math.Floor(credit.Cents), Fraction: credit.Cents - Math.Floor(credit.Cents)))
@@ -151,7 +173,7 @@ public static class ContributionAdjustments
         foreach (var credit in whole.OrderByDescending(credit => credit.Fraction).ThenBy(credit => credit.UserId))
         {
             var cents = credit.Cents + (leftover-- > 0 ? 1 : 0);
-            if (cents > 0)
+            if (cents != 0)
             {
                 credits[credit.UserId] = cents / 100;
             }
@@ -177,9 +199,4 @@ public static class ContributionAdjustments
                               participantIds.Contains(expense.UserId) &&
                               expense.Splits.All(split => participantIds.Contains(split.UserId)));
     }
-
-    /// <summary>The month's rows are dated with its last eligible expense, so the feed shows them after it.</summary>
-    private static async Task<DateTimeOffset> LastEligible(AppDbContext db, ContributionAgreement agreement,
-        DateOnly month, CancellationToken ct) =>
-        await Eligible(db, agreement, month).MaxAsync(expense => expense.DateTime, ct);
 }

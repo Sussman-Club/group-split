@@ -72,6 +72,7 @@ internal sealed class ContributionAgreementService(
             throw Invalid("An agreement stays in the group it was made in.");
         }
 
+        await RefuseIfSomebodyLeft(agreement, ct);
         await Apply(agreement, await GroupOf(agreement.GroupId, ct), request, ct);
         await dbContext.SaveChangesAsync(ct);
         return await Describe(agreement, ct);
@@ -86,10 +87,29 @@ internal sealed class ContributionAgreementService(
             .Include(adjustment => adjustment.Splits)
             .Where(adjustment => adjustment.AgreementId == agreement.Id)
             .ToListAsync(ct);
+        if (adjustments.Count > 0)
+        {
+            await RefuseIfSomebodyLeft(agreement, ct);
+        }
+
         dbContext.RemoveRange(adjustments.SelectMany(adjustment => adjustment.Splits));
         dbContext.RemoveRange(adjustments);
         dbContext.Remove(agreement);
         await dbContext.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// They left square, and changing or deleting the agreement would restate what it had
+    /// credited them or taken on for them.
+    /// </summary>
+    private async Task RefuseIfSomebodyLeft(ContributionAgreement agreement, CancellationToken ct)
+    {
+        if (!await ContributionAdjustments.Current(dbContext).AnyAsync(current => current.Id == agreement.Id, ct))
+        {
+            throw new ConflictException(ErrorCodes.ContributionAgreementClosed,
+                "Somebody in this contribution has left the group, so it can no longer be changed. " +
+                "Make a new one for the people still here.");
+        }
     }
 
     private IQueryable<ContributionAgreement> Agreements() => dbContext.Set<ContributionAgreement>()

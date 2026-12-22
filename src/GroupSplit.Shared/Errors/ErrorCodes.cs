@@ -166,6 +166,7 @@ public static class ErrorCodes
     public const string TransactionMovesDepartedBalance = "TRANSACTION_MOVES_DEPARTED_BALANCE";
     public const string CategoryNameTaken = "CATEGORY_NAME_TAKEN";
     public const string CategoryInUse = "CATEGORY_IN_USE";
+    public const string CategoryInContribution = "CATEGORY_IN_CONTRIBUTION";
     public const string SplitRuleNameTaken = "SPLIT_RULE_NAME_TAKEN";
     public const string SplitRuleInUse = "SPLIT_RULE_IN_USE";
 
@@ -267,6 +268,12 @@ public static class ErrorCodes
     /// commitments would be paid for twice.
     /// </summary>
     public const string ContributionAgreementOverlaps = "CONTRIBUTION_AGREEMENT_OVERLAPS";
+
+    /// <summary>
+    /// Somebody the agreement names has left the group. They left square, so what it did to
+    /// their balance can no longer be changed or taken back.
+    /// </summary>
+    public const string ContributionAgreementClosed = "CONTRIBUTION_AGREEMENT_CLOSED";
 
     // ---- Validation (400): the request itself is wrong ----------------------------------
 

@@ -31,7 +31,7 @@ public class ContributionAdjustment : Transaction
     }
 
     internal static ContributionAdjustment For(ContributionAgreement agreement, DateOnly month, Guid participantId,
-        decimal amount, DateTimeOffset dateTime)
+        decimal amount)
     {
         var adjustment = new ContributionAdjustment
         {
@@ -43,7 +43,7 @@ public class ContributionAdjustment : Transaction
             Source = TransactionSource.Agreement,
             Amount = amount,
             Currency = agreement.Currency,
-            DateTime = dateTime,
+            DateTime = ContributionAdjustments.DateOf(month),
             Name = "Monthly contribution"
         };
         adjustment.Splits.Add(new TransactionSplit

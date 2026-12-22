@@ -6357,4 +6357,10 @@
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>Dejas de ver el grupo y ya no puedes cambiarlo. Antes tienes que tener tu balance saldado.</value>
   </data>
+  <data name="A monthly contribution counts this category. Archive it instead, or take it out of the contribution." xml:space="preserve">
+    <value>Una aportación mensual cuenta esta categoría. Archívala o quítala de la aportación.</value>
+  </data>
+  <data name="Somebody in this contribution has left the group, so it ended and can no longer be changed. Make a new one for the people still here." xml:space="preserve">
+    <value>Alguien de esta aportación ha dejado el grupo, así que terminó y ya no se puede cambiar. Crea una nueva para quienes siguen en él.</value>
+  </data>
 </root>

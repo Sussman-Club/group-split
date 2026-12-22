@@ -628,6 +628,25 @@ public class GroupService(
 
         await revisions.WithoutParticipant(
             group.Id, user.Id, toUserId: null, RuleHandling.Prune, cancellationToken);
+        await EndContributions(group.Id, user.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// The monthly contributions that name somebody leaving end with the month they leave in.
+    /// What they did stays as it is: see <see cref="ContributionAdjustments"/>. The people
+    /// still here can agree on a new one from the next month.
+    /// </summary>
+    private async Task EndContributions(Guid groupId, Guid userId, CancellationToken ct)
+    {
+        var month = ContributionAdjustments.MonthOf(clock.GetUtcNow());
+        foreach (var agreement in await context.Set<ContributionAgreement>()
+                     .Where(agreement => agreement.GroupId == groupId &&
+                                         (agreement.EndMonth == null || agreement.EndMonth > month) &&
+                                         agreement.Participants.Any(person => person.Id == userId))
+                     .ToListAsync(ct))
+        {
+            agreement.EndMonth = agreement.StartMonth > month ? agreement.StartMonth : month;
+        }
     }
 
     /// <summary>
@@ -654,6 +673,7 @@ public class GroupService(
         await context.EndLink(guest, ct);
 
         await revisions.WithoutParticipant(group.Id, userId, toUserId: null, RuleHandling.Prune, ct);
+        await EndContributions(group.Id, userId, ct);
 
         try
         {

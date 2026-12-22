@@ -119,9 +119,10 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Transaction_AgreementId_Month",
+                name: "IX_Transaction_AgreementId_Month_UserId",
                 table: "Transaction",
-                columns: new[] { "AgreementId", "Month" });
+                columns: new[] { "AgreementId", "Month", "UserId" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_ContributionAgreement_ContributorId",
@@ -174,7 +175,7 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                 name: "ContributionAgreement");
 
             migrationBuilder.DropIndex(
-                name: "IX_Transaction_AgreementId_Month",
+                name: "IX_Transaction_AgreementId_Month_UserId",
                 table: "Transaction");
 
             migrationBuilder.DropColumn(

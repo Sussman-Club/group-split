@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -726,7 +727,8 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
                 .HasForeignKey(adjustment => adjustment.AgreementId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasIndex(adjustment => new { adjustment.AgreementId, adjustment.Month });
+            // One row per person per month, whoever writes it.
+            entity.HasIndex(adjustment => new { adjustment.AgreementId, adjustment.Month, adjustment.UserId }).IsUnique();
         });
 
         modelBuilder.Entity<ContributionAgreement>(entity =>
@@ -1076,10 +1078,13 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
         var recorded = RecordMembershipEvents();
         var contributions = ContributionChanges();
 
-        int saved;
         try
         {
-            saved = base.SaveChanges(acceptAllChangesOnSuccess);
+            // Nothing in the app that touches an agreement's months saves synchronously;
+            // blocking here keeps one code path for the arithmetic.
+            return contributions.Any
+                ? SaveWithContributions(contributions, acceptAllChangesOnSuccess, CancellationToken.None).GetAwaiter().GetResult()
+                : base.SaveChanges(acceptAllChangesOnSuccess);
         }
         catch
         {
@@ -1091,10 +1096,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
 
             throw;
         }
-
-        // Nothing in the app saves synchronously; the seeder's few calls never touch an
-        // agreement's months, and blocking here keeps one code path for the arithmetic.
-        return saved + RecomputeContributions(contributions, CancellationToken.None).GetAwaiter().GetResult();
     }
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess,
@@ -1104,10 +1105,11 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
         var recorded = RecordMembershipEvents();
         var contributions = ContributionChanges();
 
-        int saved;
         try
         {
-            saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            return contributions.Any
+                ? await SaveWithContributions(contributions, acceptAllChangesOnSuccess, cancellationToken)
+                : await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
         catch
         {
@@ -1119,10 +1121,6 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
 
             throw;
         }
-
-        // Outside the try: the save above is done, and a failure here leaves nothing of it
-        // to forget. The next save in the month puts the adjustments right.
-        return saved + await RecomputeContributions(contributions, cancellationToken);
     }
 
     /// <summary>What a save touches that a monthly contribution may depend on (#524).</summary>
@@ -1134,11 +1132,11 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
 
     /// <summary>
     /// The months of every expense this save adds, changes or deletes -- before and after the
-    /// change -- and the agreements it adds or changes, for <see cref="RecomputeContributions"/>.
+    /// change -- and the agreements it adds or changes, for <see cref="SaveWithContributions"/>.
     /// </summary>
     /// <remarks>
     /// A split edited on its own leaves its expense unchanged, so its expense is looked up
-    /// after the save when it is not tracked here.
+    /// in the database when it is not tracked here.
     /// </remarks>
     private ContributionTouch ContributionChanges()
     {
@@ -1168,7 +1166,7 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             }
 
             // Only an expense's splits count. A tracked one says its month itself; any other
-            // is looked up after the save.
+            // is looked up in the database.
             if (!tracked.TryGetValue(entry.Entity.TransactionId, out var transaction))
             {
                 touched.Transactions.Add(entry.Entity.TransactionId);
@@ -1200,21 +1198,21 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
     }
 
     /// <summary>
-    /// Rewrites the contribution adjustments a save made stale, and saves them. After the
-    /// save rather than before, so the arithmetic reads the expenses as they now are; the
-    /// rewrite is idempotent, so a failure here is put right by the next save in the month.
+    /// Saves, rewrites the contribution adjustments the save made stale, and saves those, all
+    /// or nothing.
     /// </summary>
-    private async Task<int> RecomputeContributions(ContributionTouch touched, CancellationToken ct)
+    /// <remarks>
+    /// The rewrite comes after the save, so the arithmetic reads the expenses as they now are.
+    /// The groups' agreements are locked first: two expenses saved in one month at the same
+    /// moment would each compute it without the other.
+    /// </remarks>
+    private async Task<int> SaveWithContributions(ContributionTouch touched, bool acceptAllChangesOnSuccess,
+        CancellationToken ct)
     {
-        if (!touched.Any)
-        {
-            return 0;
-        }
-
         if (touched.Transactions.Count > 0)
         {
             var ids = touched.Transactions.ToList();
-            var expenses = await Set<Expense>()
+            var expenses = await Set<Expense>().AsNoTracking()
                 .Where(expense => ids.Contains(expense.Id))
                 .Select(expense => new { expense.GroupId, expense.DateTime })
                 .ToListAsync(ct);
@@ -1224,16 +1222,68 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             }
         }
 
-        var groupIds = touched.Months.Select(month => month.GroupId).Distinct().ToList();
+        var groupIds = touched.Months.Select(month => month.GroupId).Distinct().ToArray();
         if (touched.Agreements.Count == 0 &&
             !await Set<ContributionAgreement>().AnyAsync(agreement => groupIds.Contains(agreement.GroupId), ct))
         {
-            return 0;
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
         }
 
+        // The tests' in-memory provider has neither transactions nor locks.
+        if (!Database.IsRelational())
+        {
+            return await SaveAndRecompute(touched, () => { }, ct);
+        }
+
+        // Inside a caller's transaction there is nothing to open: it commits both or neither.
+        if (Database.CurrentTransaction is not null)
+        {
+            await LockAgreements(touched, groupIds, ct);
+            return await SaveAndRecompute(touched, () => { }, ct);
+        }
+
+        // Retried like any save until the first half is done. After that the change tracker
+        // counts it as saved, so a retry would write nothing and report success; the failure
+        // goes to the caller instead.
+        var saved = 0;
+        var half = false;
+        ExceptionDispatchInfo? failed = null;
+        await Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            try
+            {
+                await using var transaction = await Database.BeginTransactionAsync(ct);
+                await LockAgreements(touched, groupIds, ct);
+                saved = await SaveAndRecompute(touched, () => half = true, ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch (Exception exception) when (half)
+            {
+                failed = ExceptionDispatchInfo.Capture(exception);
+            }
+        });
+        failed?.Throw();
+        return saved;
+    }
+
+    private Task LockAgreements(ContributionTouch touched, Guid[] groupIds, CancellationToken ct)
+    {
+        var agreementIds = touched.Agreements.ToArray();
+        return Database.ExecuteSqlAsync(
+            $"""
+             SELECT 1 FROM "ContributionAgreement"
+             WHERE "GroupId" = ANY({groupIds}) OR "Id" = ANY({agreementIds})
+             ORDER BY "Id" FOR UPDATE
+             """, ct);
+    }
+
+    private async Task<int> SaveAndRecompute(ContributionTouch touched, Action saved, CancellationToken ct)
+    {
+        var written = await base.SaveChangesAsync(true, ct);
+        saved();
         await ContributionAdjustments.Recompute(this, touched.Months, ct);
         var agreementIds = touched.Agreements.ToList();
-        foreach (var agreement in await Set<ContributionAgreement>()
+        foreach (var agreement in await ContributionAdjustments.Current(this)
                      .Include(agreement => agreement.Categories)
                      .Include(agreement => agreement.Participants)
                      .Where(agreement => agreementIds.Contains(agreement.Id))
@@ -1242,7 +1292,7 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             await ContributionAdjustments.Recompute(this, agreement, ct);
         }
 
-        return await base.SaveChangesAsync(true, ct);
+        return written + await base.SaveChangesAsync(true, ct);
     }
 
     /// <summary>
