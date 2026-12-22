@@ -67,10 +67,6 @@
     margin-top: 20px;
 }
 
-.gs-group-setting-archive {
-    margin-left: auto;
-}
-
 :root[data-theme="dark"] .gs-group-setting-icon {
     color: var(--gs-teal-bright);
 }

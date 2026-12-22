@@ -55,14 +55,6 @@
                     @(group.IsPersonal ? Loc["Your own spending"].Value : Loc["{0} member{1}", group.MemberCount, (group.MemberCount == 1 ? "" : "s")].Value)@LastActivity
                 </p>
             </div>
-            @if (!group.IsPersonal && Current is "settings" or "people")
-            {
-                <MudButton Class="gs-group-header-archive" Variant="Variant.Outlined" Size="Size.Medium"
-                           Disabled="@_archiveBusy" StartIcon="@(group.IsArchive ? Icons.Material.Outlined.Unarchive : Icons.Material.Outlined.Archive)"
-                           OnClick="@ToggleArchiveAsync">
-                    @(group.IsArchive ? Loc["Restore"].Value : Loc["Archive"].Value)
-                </MudButton>
-            }
         </div>
 
     </div>
@@ -123,6 +115,31 @@
                             <a href="@Href("contributions")"><MudIcon Icon="@Icons.Material.Rounded.Savings" /><span><strong>@Loc["Monthly contributions"]</strong><small>@Loc["A fixed amount toward shared spending"]</small></span><MudIcon Icon="@Icons.Material.Rounded.ChevronRight" /></a>
                         }
                     </nav>
+                    @if (!group.IsPersonal)
+                    {
+                        <p class="gs-group-settings-note">@Loc["Everyone in the group can change these settings, and everyone sees the result."]</p>
+                        <section class="gs-group-own" aria-labelledby="group-own-title">
+                            <h2 id="group-own-title">@Loc["Only for you"]</h2>
+                            <p>@Loc["These change your own view of the group. The others keep it as it is."]</p>
+                            <div class="gs-group-own-row">
+                                <div>
+                                    <h3>@(group.IsArchive ? Loc["Restore group"].Value : Loc["Archive group"].Value)</h3>
+                                    <p>@(group.IsArchive ? Loc["Puts it back in your groups list."].Value : Loc["Moves it out of your groups list. Nothing is deleted, and you can restore it at any time."].Value)</p>
+                                </div>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@_archiveBusy"
+                                           StartIcon="@(group.IsArchive ? Icons.Material.Outlined.Unarchive : Icons.Material.Outlined.Archive)"
+                                           OnClick="@ToggleArchiveAsync">@(group.IsArchive ? Loc["Restore group"].Value : Loc["Archive group"].Value)</MudButton>
+                            </div>
+                            <div class="gs-group-own-row">
+                                <div>
+                                    <h3>@Loc["Leave group"]</h3>
+                                    <p>@Loc["You stop seeing the group and can no longer change it. Your balance needs to be settled first."]</p>
+                                </div>
+                                <MudButton Variant="Variant.Outlined" Class="gs-btn-danger" StartIcon="@Icons.Material.Rounded.Logout"
+                                           OnClick="@LeaveAsync">@Loc["Leave group"]</MudButton>
+                            </div>
+                        </section>
+                    }
                 </section>
             }
             else
@@ -212,6 +229,25 @@ else if (NotFound)
             else await GroupsService.ArchiveGroupAsync();
         }
         finally { _archiveBusy = false; }
+    }
+
+    // Leaving needs a settled balance, and the API says so: the button is not hidden on a
+    // guess about what the balance is.
+    private async Task LeaveAsync()
+    {
+        var groupId = GroupId;
+        var parameters = new DialogParameters<ConfirmationDialog>
+        {
+            { x => x.ContentText, Loc["Leave this group? What you paid stays in your own records, but you will no longer see the group or be able to change anything in it."].Value },
+            { x => x.ButtonText, Loc["Leave"].Value },
+            { x => x.Color, Color.Error }
+        };
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<ConfirmationDialog>(Loc["Leave group"].Value, parameters, options);
+        if (!await dialog.ConfirmedAsync())
+            return;
+        if (await GroupsService.LeaveGroupAsync(groupId))
+            Nav.NavigateTo("/groups");
     }
 
     [Parameter] public Guid GroupId { get; set; }
