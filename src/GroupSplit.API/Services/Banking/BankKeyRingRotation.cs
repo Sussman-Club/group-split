@@ -88,16 +88,20 @@ public static class BankKeyRingRotation
                                       + "active yet.", key.KeyId);
             }
 
-            if (!keys.Any(key => wrapped.Contains(key.KeyId) && !key.IsRevoked
-                                 && key.ActivationDate <= now && key.ExpirationDate > now))
+            // The ring writes with the key activated last. One the current certificate wraps being
+            // active is not enough: a rotation that was rolled back leaves a newer one, made by
+            // the previous certificate on its own.
+            var newest = keys.Where(key => !key.IsRevoked && key.ActivationDate <= now).MaxBy(key => key.ActivationDate);
+            if (newest is null || newest.ExpirationDate <= now || !wrapped.Contains(newest.KeyId))
             {
                 var key = keyManager.CreateNewKey(now, now + KeyLifetime);
                 wrapped.Add(key.KeyId);
                 logger.LogInformation("Created bank key {KeyId}, wrapped with the current certificate.", key.KeyId);
             }
 
-            // The default key is the ring's choice, not this class's, so ask it: protect
-            // something and read which key wrote it.
+            // The default key is still the ring's choice, not this class's, so ask it: protect
+            // something and read which key wrote it. Only now, because the ring keeps answering
+            // with what it had cached for a while after a key is added.
             if (KeyIdOf(protector.Protect("key-ring-rotation-probe")) is not { } used || !wrapped.Contains(used))
             {
                 throw new InvalidOperationException(

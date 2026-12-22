@@ -89,6 +89,39 @@ public class BankKeyRingRotationTest
         Assert.Equal(["access-sandbox-1"], await ReadAsync(after));
     }
 
+    /// <summary>
+    /// A deploy that fails is rolled back to the old certificate alone, which cannot open the
+    /// new one's key and so makes itself another, newer one. Deploying both again has to get
+    /// past that key instead of refusing to start until it expires.
+    /// </summary>
+    [Fact]
+    public async Task A_rotation_that_was_rolled_back_can_be_run_again()
+    {
+        await StoreAsync(Old, accessToken: "access-sandbox-1");
+
+        using (var rotating = Host(New, previous: Old))
+        {
+            await rotating.RotateBankKeyRing(Ct);
+        }
+
+        using (var rolledBack = Host(Old))
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => rolledBack.VerifyBankKeyRing(Ct));
+        }
+
+        // Whatever it stored meanwhile is under that newer key.
+        await StoreAsync(Old, accessToken: "access-sandbox-2");
+
+        using (var again = Host(New, previous: Old))
+        {
+            await again.RotateBankKeyRing(Ct);
+        }
+
+        using var after = Host(New);
+
+        Assert.Equal(["access-sandbox-1", "access-sandbox-2"], (await ReadAsync(after)).Order());
+    }
+
     [Fact]
     public async Task A_second_start_with_both_certificates_changes_nothing()
     {

@@ -473,18 +473,23 @@ every stored token would still be under a key only the old one opens, and the st
 would refuse to start. The API moves the ring itself while it is given both certificates.
 
 1. Generate a new certificate as above.
-2. On the `production` environment, set `BANK_KEY_PREVIOUS_CERTIFICATE` to the current value
-   of `BANK_KEY_CERTIFICATE`, set `BANK_KEY_CERTIFICATE` to the new one, and deploy.
+2. On the `production` environment, set `BANK_KEY_PREVIOUS_CERTIFICATE` to the certificate in
+   use now (`base64 -w0` of its saved `.pfx`, since GitHub does not show a stored secret), set `BANK_KEY_CERTIFICATE` to the new one, and deploy.
 3. Before it accepts a request, the API (`BankKeyRingRotation`):
    - revokes any key the old certificate wrapped that is not active yet;
-   - makes a key the new certificate wraps, unless one is already active;
-   - checks that new values are written with that key;
+   - makes a key the new certificate wraps, unless new values are already written with one;
+   - checks that they are;
    - re-encrypts every stored access token and pending link with it.
 
    The `api` log says how many values it re-encrypted. Nobody has to stop linking banks
    meanwhile.
-4. Delete `BANK_KEY_PREVIOUS_CERTIFICATE` and deploy again. The startup check then proves
-   that the new certificate alone reads what is stored.
+
+   From here the old certificate alone no longer starts the API. If this deploy fails later
+   on and Komodo puts the previous configuration back, the API stays down, with every token
+   still stored: fix what failed and deploy again with both certificates.
+4. If the log also warned that some values "could not be read with either certificate", find
+   out why first. The startup check reads only one stored token, so it would not notice.
+   Then delete `BANK_KEY_PREVIOUS_CERTIFICATE` and deploy again.
 
 The old keys stay in `DataProtectionKeys`, still wrapped with the old certificate, but nothing
 stored is encrypted with them any more.
