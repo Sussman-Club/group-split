@@ -32,4 +32,5 @@ public record TransactionFilter(
     string? Search = null,
     Guid? MerchantId = null,
     decimal? MinAmount = null,
-    decimal? MaxAmount = null);
+    decimal? MaxAmount = null,
+    Guid? TagId = null);

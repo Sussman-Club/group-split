@@ -8,6 +8,7 @@
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @namespace GroupSplit.App.Shared.Components
 @inject IGroupsClient GroupsClient
+@inject ITagsClient TagsClient
 @inject ITransactionCommands Transactions
 @inject IDepartedDeleteGuard DeleteGuard
 @inject IDialogService DialogService
@@ -96,6 +97,27 @@
                         @foreach (var payer in _payers)
                         {
                             <MudMenuItem OnClick="@(() => SetPaidByAsync(payer.Id))">@payer.FullName</MudMenuItem>
+                        }
+                    </ChildContent>
+                </MudMenu>
+            }
+            @* Only once the group has tags, or a link named one (#565). *@
+            @if (_tags.Count > 0 || _tagId is not null)
+            {
+                <MudMenu Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft"
+                         PopoverClass="gs-menu" Class="gs-payer-filter">
+                    <ActivatorContent Context="menu">
+                        <button type="button" class="gs-ledger-payer" aria-haspopup="menu"
+                                @onclick="@(args => menu.ToggleAsync(args))">
+                            <span>@(_tagId is null ? Loc["Any tag"].Value : Loc["Tagged {0}", _tags.FirstOrDefault(tag => tag.Id == _tagId)?.Name ?? Loc["selected tag"].Value].Value)</span>
+                            <MudIcon Icon="@Icons.Material.Rounded.ExpandMore" Size="Size.Small" />
+                        </button>
+                    </ActivatorContent>
+                    <ChildContent>
+                        <MudMenuItem OnClick="@(() => SetTagAsync(null))">@Loc["Any tag"]</MudMenuItem>
+                        @foreach (var tag in _tags)
+                        {
+                            <MudMenuItem OnClick="@(() => SetTagAsync(tag.Id))">@tag.Name</MudMenuItem>
                         }
                     </ChildContent>
                 </MudMenu>
@@ -212,6 +234,15 @@
                         <span class="gs-muted">
                             @(entry.Kind is ActivityKind.Transfer ? Loc["Settlement"].Value + entry.CoversThrough.ThroughSuffix() + entry.EnteredBySuffix() : Detail(entry))
                         </span>
+                        @if (entry.Tags.Count > 0)
+                        {
+                            <span class="gs-feed-tags">
+                                @foreach (var tag in entry.Tags)
+                                {
+                                    <span class="gs-tag neutral" @key="tag.Id">@tag.Name</span>
+                                }
+                            </span>
+                        }
                         <span class="gs-muted gs-feed-mobile-time">@Clock.Day(entry.DateTime).ToString("d MMM yyyy")@if (Clock.TimeOf(entry.DateTime) is { } time) { <text> · @Clock.FormatTime(time)</text> }</span>
                     </span>
                     <span class="gs-feed-desktop-meta">
@@ -459,6 +490,7 @@
     [Parameter, SupplyParameterFromQuery(Name = "expense")] public string? ExpenseParameter { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "category")] public string? CategoryParameter { get; set; }
     [Parameter, SupplyParameterFromQuery(Name = "paidBy")] public string? PaidByParameter { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "tag")] public string? TagParameter { get; set; }
 
     /// <summary>
     /// Whether this is the caller's personal group: nothing is settled in it and every
@@ -484,6 +516,9 @@
     private Guid? _categoryId;
     private bool _uncategorized;
     private Guid? _paidBy;
+    private Guid? _tagId;
+    private IReadOnlyList<GroupTagResponse> _tags = [];
+    private Guid? _tagsFor;
     private IReadOnlyList<UserInfo> _payers = [];
     private Guid? _payersFor;
     /// <summary>
@@ -533,7 +568,7 @@
     private bool IsSearching => !string.IsNullOrWhiteSpace(_searchString);
 
     private bool IsNarrowed => IsSearching || !_range.IsAllTime || Kind is not null || _categoryId is not null ||
-                               _uncategorized || _paidBy is not null;
+                               _uncategorized || _paidBy is not null || _tagId is not null;
 
     /// <summary>
     /// Whether the reader narrowed this, as opposed to the tab opening narrowed.
@@ -546,7 +581,7 @@
     /// </remarks>
     private bool IsNarrowedByHand =>
         IsSearching || Kind is not null || _categoryId is not null || _uncategorized || _paidBy is not null ||
-        (!_range.IsAllTime && _range != OpensOn);
+        _tagId is not null || (!_range.IsAllTime && _range != OpensOn);
 
     private string? Search => IsSearching ? _searchString.Trim() : null;
 
@@ -632,9 +667,9 @@
     /// not move these figures, so a chip click must not send a request for them.
     /// </summary>
     private sealed record SummaryKey(Guid Group, DateFilter Range, string? Search, Guid? CategoryId,
-        bool Uncategorized, Guid? PaidBy);
+        bool Uncategorized, Guid? PaidBy, Guid? TagId);
 
-    private SummaryKey CurrentKey => new(GroupId, _range, Search, _categoryId, _uncategorized, _paidBy);
+    private SummaryKey CurrentKey => new(GroupId, _range, Search, _categoryId, _uncategorized, _paidBy, _tagId);
 
     private async Task<GridData<GroupLedgerEntryResponse>> LoadPageAsync(
         GridState<GroupLedgerEntryResponse> state, CancellationToken cancellationToken)
@@ -663,6 +698,7 @@
             categoryId: _categoryId,
             uncategorized: _uncategorized ? true : null,
             paidBy: _paidBy,
+            tagId: _tagId,
             sortBy: _sort.Key,
             sortDescending: _sort.Descending,
             page: state.Page + 1,
@@ -693,6 +729,7 @@
         var category = _categoryId;
         var uncategorized = _uncategorized;
         var payer = _paidBy;
+        var tag = _tagId;
         var sort = _sort;
         var version = _feedVersion;
         ItemsProviderResult<GroupLedgerEntryResponse> result = default;
@@ -702,7 +739,7 @@
             result = await PagedItemsProvider.GetAsync<GroupLedgerEntryResponse>(request,
                 (page, size, ct) => cache.GetAsync(page, size, ct, async (page, size, ct) => await GroupsClient.GetGroupActivityAsync(
                     group, from: bounds.From, to: bounds.To, kind: (int?)kind, search: search,
-                    categoryId: category, uncategorized: uncategorized ? true : null, paidBy: payer,
+                    categoryId: category, uncategorized: uncategorized ? true : null, paidBy: payer, tagId: tag,
                     sortBy: sort.Key, sortDescending: sort.Descending, page: page, pageSize: size,
                     cancellationToken: ct)));
         }, Loc["Could not load this group's ledger."].Value);
@@ -782,6 +819,33 @@
         _paidBy = userId;
         InvalidateFeed();
         await Task.WhenAll(ReadSummaryAsync(), BackToFirstPageAsync());
+    }
+
+    private async Task SetTagAsync(Guid? tagId)
+    {
+        if (_tagId == tagId)
+            return;
+
+        _tagId = tagId;
+        InvalidateFeed();
+        await Task.WhenAll(ReadSummaryAsync(), BackToFirstPageAsync());
+    }
+
+    /// <summary>The group's tags for the filter. Quiet on failure: the ledger works without it.</summary>
+    private async Task LoadTagsAsync()
+    {
+        if (_tagsFor == GroupId)
+            return;
+
+        _tagsFor = GroupId;
+        try
+        {
+            _tags = [.. await TagsClient.GetTagsAsync(GroupId) ?? []];
+        }
+        catch
+        {
+            _tags = [];
+        }
     }
 
     private async Task LoadPayersAsync()
@@ -885,14 +949,14 @@
             var spending = await ReadAsync(() => GroupsClient.GetGroupTransactionsSummaryAsync(
                 key.Group, from: bounds.From, to: bounds.To, paidBy: key.PaidBy,
                 categoryId: key.CategoryId, uncategorized: key.Uncategorized ? true : null, search: key.Search,
-                cancellationToken: request.Token));
+                tagId: key.TagId, cancellationToken: request.Token));
 
             if (request.IsCancellationRequested) return;
 
             var byCategory = await ReadAsync(() => GroupsClient.GetGroupSpendingByCategoryAsync(
                 key.Group, from: bounds.From, to: bounds.To, paidBy: key.PaidBy,
                 categoryId: key.CategoryId, uncategorized: key.Uncategorized ? true : null, search: key.Search,
-                cancellationToken: request.Token));
+                tagId: key.TagId, cancellationToken: request.Token));
 
             // A failed read must not count as an answer, and an answer from an older request
             // must not overwrite the figures after a write invalidated the same question.
@@ -1132,7 +1196,10 @@
         _asked = null;
         _inFlight = null;
         ++_summaryVersion;
+        // A tag can be created in the dialog that made the change.
+        _tagsFor = null;
 
+        await LoadTagsAsync();
         await ReadSummaryAsync();
         await ReloadAsync();
         await InvokeAsync(StateHasChanged);
@@ -1140,7 +1207,7 @@
 
     /// <summary>The tab's narrowing as it is spelled in the query string.</summary>
     private sealed record Query(string? Kind, string? Search, string? Range, string? From, string? To,
-        string? Page, string? Size, string? Sort, string? Expense, string? Category, string? PaidBy);
+        string? Page, string? Size, string? Sort, string? Expense, string? Category, string? PaidBy, string? Tag);
 
     /// <summary>
     /// The query this tab last read or wrote. A parameter set that brings the same one back
@@ -1157,7 +1224,7 @@
     };
 
     private Query Asked => new(KindQuery(Kind), SearchParameter, RangeParameter, FromParameter, ToParameter,
-        PageParameter, SizeParameter, SortParameter, ExpenseParameter, CategoryParameter, PaidByParameter);
+        PageParameter, SizeParameter, SortParameter, ExpenseParameter, CategoryParameter, PaidByParameter, TagParameter);
 
     /// <summary>What is on the tab, spelled for the URL, with its opening state left out.</summary>
     private Query Current
@@ -1170,7 +1237,8 @@
                 ListingQuery.FormatPage(_page),
                 ListingQuery.FormatPageSize(_pageSize),
                 ListingQuery.FormatSort(_sort),
-                _expense?.ToString(), _uncategorized ? "uncategorized" : _categoryId?.ToString(), _paidBy?.ToString());
+                _expense?.ToString(), _uncategorized ? "uncategorized" : _categoryId?.ToString(), _paidBy?.ToString(),
+                _tagId?.ToString());
         }
     }
 
@@ -1197,7 +1265,8 @@
             ["sort"] = query.Sort,
             ["expense"] = query.Expense,
             ["category"] = query.Category,
-            ["paidBy"] = query.PaidBy
+            ["paidBy"] = query.PaidBy,
+            ["tag"] = query.Tag
         });
     }
 
@@ -1216,6 +1285,7 @@
         _categoryId = Guid.TryParse(query.Category, out var category) ? category : null;
         _uncategorized = string.Equals(query.Category, "uncategorized", StringComparison.OrdinalIgnoreCase);
         _paidBy = Guid.TryParse(query.PaidBy, out var paidBy) ? paidBy : null;
+        _tagId = Guid.TryParse(query.Tag, out var tag) ? tag : null;
     }
 
     /// <summary>
@@ -1249,6 +1319,7 @@
         }
 
         await LoadPayersAsync();
+        await LoadTagsAsync();
         await ReadSummaryAsync();
     }
 

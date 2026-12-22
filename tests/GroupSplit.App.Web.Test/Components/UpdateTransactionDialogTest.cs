@@ -637,6 +637,43 @@ public class UpdateTransactionDialogTest : ComponentTest
     }
 
     /// <summary>
+    /// The tags an expense carries (#565) are read off its details, shown open, and sent
+    /// whole when they change: the patch replaces the list, it does not add or remove one.
+    /// </summary>
+    [Fact]
+    public async Task Changing_the_tags_replaces_them_in_the_patch()
+    {
+        var transactionId = Guid.NewGuid();
+        var mexico = new GroupTagResponse(Guid.NewGuid(), GroupId, "Mexico trip", 1);
+        var wedding = new GroupTagResponse(Guid.NewGuid(), GroupId, "Wedding", 0);
+
+        Tags.Setup(client => client.GetTagsAsync(GroupId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GroupTagResponse> { mexico, wedding });
+
+        var details = Details(transactionId);
+        details.Tags = [new TagResponse(mexico.Id, mexico.Name)];
+        _transactions
+            .Setup(t => t.GetTransactionAsync(transactionId, It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(details);
+
+        var (provider, dialogRef) = await OpenAsync(Row(transactionId));
+
+        provider.WaitForAssertion(() => Assert.Equal("true", provider.FindAll("button.gs-tag-choice")
+            .Single(button => button.TextContent.Contains("Mexico trip")).GetAttribute("aria-pressed")));
+
+        await provider.FindAll("button.gs-tag-choice").Single(button => button.TextContent.Contains("Mexico trip")).ClickAsync(new MouseEventArgs());
+        await provider.FindAll("button.gs-tag-choice").Single(button => button.TextContent.Contains("Wedding")).ClickAsync(new MouseEventArgs());
+
+        await ReviewAndConfirmAsync(provider);
+
+        var patch = await dialogRef.GetReturnValueAsync<JsonPatchDocument<UpdateTransactionRequest>>().WaitAsync(TimeSpan.FromSeconds(5));
+
+        var operation = Assert.Single(patch!.Operations, op => Touches(op, "tagIds"));
+        Assert.Equal("replace", operation.op);
+        Assert.Equal([wedding.Id], Assert.IsAssignableFrom<IEnumerable<Guid>>(operation.value));
+    }
+
+    /// <summary>
     /// The split step asks the endpoint made for an edit, not the one the create dialog
     /// uses.
     /// </summary>

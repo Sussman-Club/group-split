@@ -306,7 +306,7 @@ public class TransactionDetailsDialogTest : ComponentTest
         _groups
             .Setup(client => client.GetGroupTransactionsAsync(Flat, It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string>(),
-                It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string>(), It.IsAny<bool?>(),
+                It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<bool?>(),
                 It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PagedResponseOfTransactionResponse(
                 [

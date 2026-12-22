@@ -11,8 +11,9 @@ public record GroupSpendingFilter(
     string? Category = null,
     Guid? MerchantId = null,
     decimal? MinAmount = null,
-    decimal? MaxAmount = null)
+    decimal? MaxAmount = null,
+    Guid? TagId = null)
 {
     public TransactionFilter ToTransactionFilter() => new(From, To, PaidByUserId: PaidBy, Category: Category, Search: Search,
-        MerchantId: MerchantId, MinAmount: MinAmount, MaxAmount: MaxAmount);
+        MerchantId: MerchantId, MinAmount: MinAmount, MaxAmount: MaxAmount, TagId: TagId);
 }

@@ -39,6 +39,7 @@ public static class ErrorCodes
     public const string AccountNotFound = "ACCOUNT_NOT_FOUND";
     public const string TransactionNotFound = "TRANSACTION_NOT_FOUND";
     public const string CategoryNotFound = "CATEGORY_NOT_FOUND";
+    public const string TagNotFound = "TAG_NOT_FOUND";
     public const string SplitRuleNotFound = "SPLIT_RULE_NOT_FOUND";
     public const string RecurringExpenseNotFound = "RECURRING_EXPENSE_NOT_FOUND";
     public const string GroupInvitationNotFound = "GROUP_INVITATION_NOT_FOUND";
@@ -165,6 +166,7 @@ public static class ErrorCodes
     public const string TransactionMovesDepartedBalance = "TRANSACTION_MOVES_DEPARTED_BALANCE";
     public const string CategoryNameTaken = "CATEGORY_NAME_TAKEN";
     public const string CategoryInUse = "CATEGORY_IN_USE";
+    public const string TagNameTaken = "TAG_NAME_TAKEN";
     public const string SplitRuleNameTaken = "SPLIT_RULE_NAME_TAKEN";
     public const string SplitRuleInUse = "SPLIT_RULE_IN_USE";
 

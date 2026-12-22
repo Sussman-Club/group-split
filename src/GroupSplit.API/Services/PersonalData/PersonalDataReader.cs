@@ -58,7 +58,10 @@ public sealed class PersonalDataReader(AppDbContext db, ICurrentUser currentUser
                 row is Expense ? ((Expense)row).CategoryId : null,
                 row.Group.Name, row is Expense && ((Expense)row).Category != null ? ((Expense)row).Category!.Name : null,
                 row.Splits.OrderBy(split => split.UserId).Select(split => new ExportShare(split.UserId, split.Amount)).ToList()
-            )).AsAsyncEnumerable(),
+            )
+            {
+                Tags = row.Tags.OrderBy(tag => tag.Name).Select(tag => tag.Name).ToList()
+            }).AsAsyncEnumerable(),
             db.Set<User>().Where(person => person.Id == user.Id || named.Contains(person.Id)).OrderBy(person => person.Id)
                 .Select(person => new ExportPerson(person.Id, person.FirstName, person.LastName, person.Kind)).AsAsyncEnumerable(),
             db.Set<Category>().Where(row => visibleGroupIds.Contains(row.Group.Id)).OrderBy(row => row.Id)

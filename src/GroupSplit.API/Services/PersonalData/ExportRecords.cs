@@ -29,7 +29,10 @@ public sealed record ExportMembership(Guid GroupId, DateTimeOffset JoinedAt,
     DateTimeOffset? ArchivedAt, DateTimeOffset? LeftAt, LeftReason? LeftReason);
 public sealed record ExportTransaction(Guid Id, string Kind, Guid GroupId, Guid UserId,
     string Name, string? Description, decimal Amount, string Currency, DateTimeOffset DateTime,
-    Guid? CategoryId, string GroupName, string? CategoryName, IReadOnlyList<ExportShare> Splits);
+    Guid? CategoryId, string GroupName, string? CategoryName, IReadOnlyList<ExportShare> Splits)
+{
+    public IReadOnlyList<string> Tags { get; init; } = [];
+}
 public sealed record ExportShare(Guid UserId, decimal Amount);
 public sealed record ExportPerson(Guid Id, string? FirstName, string? LastName, UserKind Kind);
 public sealed record ExportCategory(Guid Id, Guid GroupId, string Name, string Description, DateTimeOffset? ArchivedAt);

@@ -174,6 +174,15 @@
                                   MerchantName="@_merchantName"
                                   MerchantLogoUrl="@_merchantLogo"/>
                 @if (ShowGuide && _guideStep == 1) { @GuideTip }
+                @if (TagGroupId is { } tagGroup)
+                {
+                    <details class="gs-expense-disclosure">
+                        <summary>@Loc["Tags"]<span>@(_model.TagIds is { Count: > 0 } picked ? Loc["{0} picked", picked.Count].Value : Loc["Optional"].Value)</span></summary>
+                        <div class="gs-expense-disclosure-body">
+                            <TagPicker GroupId="@tagGroup" Selected="@(_model.TagIds ?? [])" SelectedChanged="@(ids => _model.TagIds = ids)" />
+                        </div>
+                    </details>
+                }
                 <details class="gs-expense-disclosure" open="@_showDetailErrors">
                     <summary>@Loc["Note"]<span>@Loc["Optional"]</span></summary>
                     <div class="gs-expense-disclosure-body">
@@ -334,6 +343,9 @@
 
     private IReadOnlyList<GroupResponse> _groups = [];
     private IReadOnlyList<CategoryResponse> _categories = [];
+
+    /// <summary>Whose tags are offered: the group's, or for a personal expense the owner's own group.</summary>
+    private Guid? TagGroupId => _groupId ?? Login.User?.Id;
     private IReadOnlyList<UserInfo> _members = [];
 
     /// <summary>
@@ -909,6 +921,8 @@
         // quietly leave the new group's members out of their own expense.
         _model.Splits = null;
         _model.CategoryId = null;
+        // A group's tags are its own.
+        _model.TagIds = null;
         // The rule belongs to the group that was just left, and the API refuses one from
         // anywhere else.
         _model.SplitRuleId = null;

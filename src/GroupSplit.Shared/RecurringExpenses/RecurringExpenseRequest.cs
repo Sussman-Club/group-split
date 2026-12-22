@@ -23,6 +23,9 @@ public record RecurringExpenseRequest
 
     public Guid? MerchantId { get; set; }
 
+    /// <summary>The group's tags each occurrence carries. One deleted since is left out.</summary>
+    public IReadOnlyList<Guid>? TagIds { get; set; }
+
     public Guid? SplitRuleId { get; set; }
 
     public IReadOnlyList<SplitInput>? Splits { get; set; }
@@ -59,6 +62,7 @@ public record RecurringExpenseRequest
         PaidByUserId = PaidByUserId,
         CategoryId = CategoryId,
         MerchantId = MerchantId,
+        TagIds = TagIds,
         SplitRuleId = SplitRuleId,
         Splits = Splits,
         Name = Name,
