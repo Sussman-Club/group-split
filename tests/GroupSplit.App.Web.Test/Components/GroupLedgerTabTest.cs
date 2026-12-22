@@ -666,6 +666,22 @@ public class GroupLedgerTabTest : ComponentTest
         });
     }
 
+    /// <summary>The first tag is usually created in the expense dialog opened from here.</summary>
+    [Fact]
+    public async Task A_tag_created_since_the_tab_opened_reaches_the_filter()
+    {
+        _entries = [Expense(Guid.NewGuid(), "Tacos")];
+        var tab = Render();
+        tab.WaitForAssertion(() => Assert.NotEmpty(_activityTags));
+        Assert.DoesNotContain("Any tag", tab.Markup, StringComparison.Ordinal);
+        Tags.Setup(client => client.GetTagsAsync(Group, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GroupTagResponse> { new(Guid.NewGuid(), Group, "Mexico trip", 1) });
+
+        await tab.InvokeAsync(() => Changes.NotifyTransactionsChangedAsync());
+
+        tab.WaitForAssertion(() => Assert.Contains("Any tag", tab.Markup, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_group_without_tags_offers_no_tag_filter_and_asks_for_none()
     {

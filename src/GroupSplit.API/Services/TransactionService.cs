@@ -389,7 +389,8 @@ public class TransactionService(
             RecurringExpenseId = recurringExpenseId
         };
 
-        foreach (var tag in await TagService.ForExpense(dbContext, group.Id, request.TagIds ?? [], ct))
+        foreach (var tag in await TagService.ForExpense(dbContext, group.Id, request.TagIds ?? [], ct,
+                     skipMissing: recurringExpenseId is not null))
         {
             expense.Tags.Add(tag);
         }
@@ -801,7 +802,7 @@ public class TransactionService(
             GroupId = transaction.GroupId,
             CategoryId = expense?.CategoryId,
             MerchantId = transaction.MerchantId,
-            TagIds = expense is null ? null : [.. transaction.Tags.Select(tag => tag.Id)],
+            TagIds = expense is null ? null : transaction.Tags.Select(tag => tag.Id).ToList(),
             CoversThrough = (transaction as Transfer)?.CoversThrough,
             Splits = transaction.IsPersonal
                 ? null

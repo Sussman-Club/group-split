@@ -181,6 +181,45 @@ public class TagEndpointTest(SharedApiEndpointHost shared) : IClassFixture<Share
     }
 
     [Fact]
+    public async Task A_repeated_expense_keeps_its_tags_and_outlives_them()
+    {
+        var group = await AGroup();
+        var tag = await ATag(group, "Tax deductible");
+        var insurance = await AnExpense(group, "Insurance", 30m, tag.Id);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // A week in, so the next one is due today and is created at once.
+        (await Client.PostAsJsonAsync($"/recurring-expenses/from-expense/{insurance.Id}",
+            new RepeatExpenseRequest(RepeatFrequency.Weekly, today.AddDays(-7)), Json, Ct)).EnsureSuccessStatusCode();
+        // One of its tags was deleted before its day came.
+        (await Client.PostAsJsonAsync("/recurring-expenses", new RecurringExpenseRequest
+        {
+            GroupId = group,
+            Name = "Rent",
+            Amount = 900m,
+            Frequency = RepeatFrequency.Monthly,
+            StartsOn = today,
+            TagIds = [tag.Id, Guid.NewGuid()]
+        }, Json, Ct)).EnsureSuccessStatusCode();
+
+        var tagged = await Client.GetFromJsonAsync<PagedResponse<TransactionResponse>>(
+            $"/groups/{group}/transactions?tagId={tag.Id}", Json, Ct);
+        Assert.Equal(["Insurance", "Insurance", "Rent"], tagged!.Items.Select(row => row.Name).Order());
+    }
+
+    [Fact]
+    public async Task A_tag_can_be_appended_with_a_patch()
+    {
+        var group = await AGroup();
+        var tag = await ATag(group, "Mexico trip");
+        var expense = await AnExpense(group, "Tacos", 30m);
+
+        (await Patch(expense.Id, new { op = "add", path = "/tagIds/-", value = tag.Id })).EnsureSuccessStatusCode();
+
+        Assert.Equal(tag.Id, Assert.Single((await Read(expense.Id))!.Tags).Id);
+    }
+
+    [Fact]
     public async Task Another_groups_tags_are_not_seen_used_or_changed()
     {
         await using var outsider = shared.AsNewUser();

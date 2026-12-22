@@ -1196,7 +1196,10 @@
         _asked = null;
         _inFlight = null;
         ++_summaryVersion;
+        // A tag can be created in the dialog that made the change.
+        _tagsFor = null;
 
+        await LoadTagsAsync();
         await ReadSummaryAsync();
         await ReloadAsync();
         await InvokeAsync(StateHasChanged);

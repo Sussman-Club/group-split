@@ -78,10 +78,12 @@ public class TagService(ICurrentUser userContext, AppDbContext dbContext) : ITag
 
     /// <summary>
     /// The tags an expense in <paramref name="groupId"/> is to carry, from the ids a request
-    /// named. An id that is not one of that group's tags is refused as not found.
+    /// named. An id that is not one of that group's tags is refused as not found, or left out
+    /// with <paramref name="skipMissing"/>: a repeating expense outlives the tags it was given,
+    /// and one deleted since is no reason to stop recording the rent.
     /// </summary>
     internal static async Task<List<Tag>> ForExpense(AppDbContext dbContext, Guid groupId, IReadOnlyList<Guid> ids,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool skipMissing = false)
     {
         var wanted = ids.Distinct().ToList();
         if (wanted.Count == 0)
@@ -93,7 +95,7 @@ public class TagService(ICurrentUser userContext, AppDbContext dbContext) : ITag
             .Where(tag => tag.GroupId == groupId && wanted.Contains(tag.Id))
             .ToListAsync(ct);
 
-        return tags.Count == wanted.Count
+        return skipMissing || tags.Count == wanted.Count
             ? tags
             : throw new NotFoundException(ErrorCodes.TagNotFound, "Tag not found.");
     }

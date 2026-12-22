@@ -192,7 +192,7 @@ internal sealed class RecurringExpenseService(
 
     /// <summary>
     /// An expense as the template of a repeating one from <paramref name="startsOn"/>: same
-    /// group, payer (unless <paramref name="payerId"/> says another), category, merchant,
+    /// group, payer (unless <paramref name="payerId"/> says another), category, tags, merchant,
     /// division and amount. Checked as the caller.
     /// </summary>
     private async Task<RecurringExpenseRequest> TemplateFrom(Expense expense, RepeatFrequency frequency,
@@ -200,12 +200,17 @@ internal sealed class RecurringExpenseService(
     {
         var ruleId = expense.SplitRuleVersion?.SplitRuleId;
         var usualRuleId = expense.Category is { } category ? category.DefaultSplitRuleId : expense.Group.DefaultSplitRuleId;
+        var tagIds = await dbContext.Set<Tag>()
+            .Where(tag => tag.Transactions.Any(tagged => tagged.Id == expense.Id))
+            .Select(tag => tag.Id)
+            .ToListAsync(ct);
         var template = new RecurringExpenseRequest
         {
             GroupId = expense.GroupId,
             PaidByUserId = payerId ?? expense.UserId,
             CategoryId = expense.CategoryId,
             MerchantId = expense.MerchantId,
+            TagIds = tagIds.Count > 0 ? tagIds : null,
             // The rule the category (or, without one, the group) divides by anyway is left to it,
             // so changing that rule later changes the occurrences too, as it would an expense
             // typed in then.
