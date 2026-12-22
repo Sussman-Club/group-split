@@ -405,9 +405,6 @@
   <data name="Add" xml:space="preserve">
     <value>Add</value>
   </data>
-  <data name="Archive" xml:space="preserve">
-    <value>Archive</value>
-  </data>
   <data name="Archived" xml:space="preserve">
     <value>Archived</value>
   </data>
@@ -4569,12 +4566,6 @@
   <data name="Add your first category" xml:space="preserve">
     <value>Add your first category</value>
   </data>
-  <data name="Show this group in your active groups again." xml:space="preserve">
-    <value>Show this group in your active groups again.</value>
-  </data>
-  <data name="Hide this group from your active list. You can restore it anytime." xml:space="preserve">
-    <value>Hide this group from your active list. You can restore it anytime.</value>
-  </data>
   <data name="Name, description and defaults" xml:space="preserve">
     <value>Change the name, description and default settings.</value>
   </data>
@@ -6242,6 +6233,24 @@
   </data>
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>Could not copy it. Select the address and copy it by hand.</value>
+  </data>
+  <data name="Everyone in the group can change these settings, and everyone sees the result." xml:space="preserve">
+    <value>Everyone in the group can change these settings, and everyone sees the result.</value>
+  </data>
+  <data name="Only for you" xml:space="preserve">
+    <value>Only for you</value>
+  </data>
+  <data name="These change your own view of the group. The others keep it as it is." xml:space="preserve">
+    <value>These change your own view of the group. The others keep it as it is.</value>
+  </data>
+  <data name="Puts it back in your groups list." xml:space="preserve">
+    <value>Puts it back in your groups list.</value>
+  </data>
+  <data name="Moves it out of your groups list. Nothing is deleted, and you can restore it at any time." xml:space="preserve">
+    <value>Moves it out of your groups list. Nothing is deleted, and you can restore it at any time.</value>
+  </data>
+  <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
+    <value>You stop seeing the group and can no longer change it. Your balance needs to be settled first.</value>
   </data>
   <data name="Forward by email" xml:space="preserve">
     <value>Forward by email</value>
