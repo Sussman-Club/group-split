@@ -405,9 +405,6 @@
   <data name="Add" xml:space="preserve">
     <value>Añadir</value>
   </data>
-  <data name="Archive" xml:space="preserve">
-    <value>Archivar</value>
-  </data>
   <data name="Archived" xml:space="preserve">
     <value>Archivados</value>
   </data>
@@ -4569,12 +4566,6 @@
   <data name="Add your first category" xml:space="preserve">
     <value>Añade tu primera categoría</value>
   </data>
-  <data name="Show this group in your active groups again." xml:space="preserve">
-    <value>Vuelve a mostrar este grupo entre tus grupos activos.</value>
-  </data>
-  <data name="Hide this group from your active list. You can restore it anytime." xml:space="preserve">
-    <value>Oculta este grupo de tu lista activa. Puedes restaurarlo cuando quieras.</value>
-  </data>
   <data name="Name, description and defaults" xml:space="preserve">
     <value>Cambia el nombre, la descripción y las opciones predeterminadas.</value>
   </data>
@@ -6242,6 +6233,24 @@
   </data>
   <data name="Could not copy it. Select the address and copy it by hand." xml:space="preserve">
     <value>No se pudo copiar. Selecciona la dirección y cópiala a mano.</value>
+  </data>
+  <data name="Everyone in the group can change these settings, and everyone sees the result." xml:space="preserve">
+    <value>Cualquier miembro del grupo puede cambiar estos ajustes, y todos ven el resultado.</value>
+  </data>
+  <data name="Only for you" xml:space="preserve">
+    <value>Solo para ti</value>
+  </data>
+  <data name="These change your own view of the group. The others keep it as it is." xml:space="preserve">
+    <value>Esto cambia solo cómo ves tú el grupo. Los demás lo siguen viendo igual.</value>
+  </data>
+  <data name="Puts it back in your groups list." xml:space="preserve">
+    <value>Lo devuelve a tu lista de grupos.</value>
+  </data>
+  <data name="Moves it out of your groups list. Nothing is deleted, and you can restore it at any time." xml:space="preserve">
+    <value>Lo saca de tu lista de grupos. No se borra nada y puedes restaurarlo cuando quieras.</value>
+  </data>
+  <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
+    <value>Dejas de ver el grupo y ya no puedes cambiarlo. Antes tienes que tener tu balance saldado.</value>
   </data>
   <data name="1 file was left out: only photos and PDFs up to 10 MB can be read as receipts." xml:space="preserve">
     <value>Se dejó fuera 1 archivo: solo se pueden leer como recibo fotos y PDF de hasta 10 MB.</value>

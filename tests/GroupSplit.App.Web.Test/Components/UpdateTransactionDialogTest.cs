@@ -589,7 +589,7 @@ public class UpdateTransactionDialogTest : ComponentTest
     }
 
     /// <summary>
-    /// The place an expense names is editable everywhere else -- the API takes it, the CLI
+    /// The place an expense names is editable everywhere else -- the API takes it, MCP
     /// sets and clears it -- and was unreachable from the app, because the read that fed
     /// this dialog carried the merchant's name and not its id.
     /// </summary>
