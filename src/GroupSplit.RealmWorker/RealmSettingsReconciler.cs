@@ -78,6 +78,11 @@ public sealed class RealmSettingsReconciler(
             await DeleteRetiredClientAsync(clientId, ct);
         }
 
+        if (owned["secondFactors"] is JsonObject secondFactors)
+        {
+            await ReconcileSecondFactorsAsync(secondFactors, ct);
+        }
+
         if (environment(AdminConsoleUrlKey) is { Length: > 0 } adminConsoleUrl)
         {
             await ReconcileAdminFrontendAsync(adminConsoleUrl, ct);
@@ -101,6 +106,105 @@ public sealed class RealmSettingsReconciler(
             await ReconcileIdentityProviderAsync(desired, managed, ct);
         }
     }
+
+    /// <summary>
+    /// Offers a password account every second factor <c>realm-managed.json</c> lists: a code
+    /// from an authenticator app, a security key or passkey, and recovery codes for when the
+    /// other two are lost (#362).
+    /// </summary>
+    /// <remarks>
+    /// Keycloak's built-in browser flow asks for a second factor in a conditional subflow, and
+    /// only of someone who has set one up in the account console, so nobody is made to. Only
+    /// the requirements of that subflow's steps are touched; the flow stays Keycloak's, as the
+    /// note on <see cref="KeycloakRealmDefinition.ManagedSettings"/> says.
+    /// <para>
+    /// The subflow is found by the first authenticator listed, the one-time code form, rather
+    /// than by its name. A realm created on Keycloak 26.3 or later calls it "Browser -
+    /// Conditional 2FA" and holds the security key and recovery codes switched off. An older
+    /// one calls it "Browser - Conditional OTP" and holds the code form alone, and Keycloak
+    /// refuses a step added to a built-in flow, so the worker says what is missing and goes on:
+    /// the code still works, and failing would stop every deployment over it.
+    /// </para>
+    /// </remarks>
+    private async Task ReconcileSecondFactorsAsync(JsonObject secondFactors, CancellationToken ct)
+    {
+        var flow = secondFactors["flow"]!.GetValue<string>();
+        var authenticators = secondFactors["authenticators"]!.AsArray()
+            .Select(node => node!.GetValue<string>())
+            .ToList();
+        var (subflow, steps) = SecondFactorSteps(await keycloak.GetFlowExecutionsAsync(flow, ct), flow, authenticators[0]);
+        var switchedOn = new List<string>();
+
+        foreach (var execution in steps)
+        {
+            if (!authenticators.Contains(execution["providerId"]?.GetValue<string>() ?? "")
+                || execution["requirement"]?.GetValue<string>() == "ALTERNATIVE")
+            {
+                continue;
+            }
+
+            execution["requirement"] = "ALTERNATIVE";
+            await keycloak.UpdateExecutionAsync(subflow, execution, ct);
+            switchedOn.Add(execution["providerId"]!.GetValue<string>());
+        }
+
+        var missing = authenticators
+            .Where(authenticator => steps.All(execution => execution["providerId"]?.GetValue<string>() != authenticator))
+            .ToList();
+
+        if (missing.Count > 0)
+        {
+            logger.LogWarning(
+                "Flow {Flow} on Keycloak realm {Realm} has no step for [{Missing}], and Keycloak does not let a step "
+                + "be added to a built-in flow, so those second factors are not offered. The realm predates "
+                + "Keycloak 26.3, which created the subflow with every one of them.",
+                subflow, keycloak.Realm, string.Join(", ", missing));
+        }
+
+        if (switchedOn.Count > 0)
+        {
+            logger.LogInformation("Switched on the second factors [{Authenticators}] in flow {Flow} on Keycloak realm {Realm}.",
+                string.Join(", ", switchedOn), subflow, keycloak.Realm);
+        }
+        else if (missing.Count == 0)
+        {
+            logger.LogInformation(
+                "Flow {Flow} on Keycloak realm {Realm} already offers every second factor.", subflow, keycloak.Realm);
+        }
+    }
+
+    /// <summary>
+    /// The alias of the subflow that holds <paramref name="anchor"/>, and its steps.
+    /// </summary>
+    /// <remarks>
+    /// Keycloak lists a flow depth first, each subflow as one row named by its alias and
+    /// followed by its own steps one level deeper, so the subflow is the last row above the
+    /// anchor that sits one level up, and its steps are the rows after it at the anchor's level.
+    /// </remarks>
+    private (string Subflow, List<JsonObject> Steps) SecondFactorSteps(IReadOnlyList<JsonObject> executions,
+        string flow, string anchor)
+    {
+        var index = executions.ToList().FindIndex(execution => execution["providerId"]?.GetValue<string>() == anchor);
+
+        if (index < 0 || Level(executions[index]) == 0)
+        {
+            throw new InvalidOperationException(
+                $"Flow '{flow}' on Keycloak realm {keycloak.Realm} has no subflow holding {anchor}, "
+                + "so there is nowhere to offer the other second factors.");
+        }
+
+        var level = Level(executions[index]);
+        var parent = executions.ToList().FindLastIndex(index, execution => Level(execution) == level - 1);
+        var steps = executions
+            .Skip(parent + 1)
+            .TakeWhile(execution => Level(execution) >= level)
+            .Where(execution => Level(execution) == level)
+            .ToList();
+
+        return (executions[parent]["displayName"]!.GetValue<string>(), steps);
+    }
+
+    private static int Level(JsonObject execution) => execution["level"]?.GetValue<int>() ?? 0;
 
     /// <summary>
     /// Gives the admin realm its own frontend URL: the admin console's address.
@@ -846,8 +950,6 @@ public sealed class RealmSettingsReconciler(
                 && pair.First["authenticationFlow"]?.GetValue<bool>() != true
                 && pair.First["providerId"]?.GetValue<string>() == pair.Second.Authenticator
                 && pair.First["requirement"]?.GetValue<string>() == pair.Second.Requirement);
-
-        static int Level(JsonObject execution) => execution["level"]?.GetValue<int>() ?? 0;
 
         static string Describe(IEnumerable<JsonObject> executions) =>
             string.Join(", ", executions.Select(execution =>

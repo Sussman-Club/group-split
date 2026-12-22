@@ -65,7 +65,7 @@ public record TransactionResponse
     /// The id and not only the name, because the name alone cannot be edited back: a
     /// dialog that reads a transaction and writes it again had no way to say "leave the
     /// place as it is" and no way to show which row the name belonged to, so the field was
-    /// writable through the API and the CLI and unreachable from the app.
+    /// writable through the API and unreachable from the app.
     /// </remarks>
     public Guid? MerchantId { get; set; }
 

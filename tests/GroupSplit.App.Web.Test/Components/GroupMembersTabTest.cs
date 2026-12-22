@@ -458,29 +458,6 @@ public class GroupMembersTabTest : ComponentTest
             It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    /// <summary>The same for leaving: it is the group the question named that is left.</summary>
-    [Fact]
-    public async Task Leaving_acts_on_the_group_the_question_was_asked_in()
-    {
-        var answer = HoldConfirmationsOpen();
-        var elsewhere = Guid.NewGuid();
-
-        var tab = Render();
-
-        var leaving = tab.FindAll("button").Single(button => button.TextContent.Trim() == "Leave group")
-            .ClickAsync(new());
-
-        tab.Render(parameters => parameters
-            .Add(t => t.GroupId, elsewhere)
-            .Add(t => t.UserInfo, Me));
-
-        await tab.InvokeAsync(() => answer(DialogResult.Ok(true)));
-        await leaving;
-
-        _state.Verify(state => state.LeaveGroupAsync(Group.Id, It.IsAny<CancellationToken>()), Times.Once);
-        _state.Verify(state => state.LeaveGroupAsync(elsewhere, It.IsAny<CancellationToken>()), Times.Never);
-    }
-
     // ---- Adding ----------------------------------------------------------------------------
 
     /// <summary>

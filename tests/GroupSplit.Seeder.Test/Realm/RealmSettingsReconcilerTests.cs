@@ -292,6 +292,83 @@ public sealed class RealmSettingsReconcilerTests
         Assert.Equal(writes, admin.Writes.Count);
     }
 
+    /// <summary>The second-factor subflow of a realm created on Keycloak 26.3 or later.</summary>
+    private const string SecondFactorFlow = "Browser - Conditional 2FA";
+
+    /// <summary>The same subflow on a realm created before, which offered only the code.</summary>
+    private const string OldSecondFactorFlow = "Browser - Conditional OTP";
+
+    [Fact]
+    public async Task A_new_realm_offers_a_security_key_and_recovery_codes_beside_the_code()
+    {
+        var admin = new StubRealmAdmin(Imported());
+        admin.Flows["browser"] = StubRealmAdmin.BrowserFlow(SecondFactorFlow,
+            ("auth-otp-form", "ALTERNATIVE"),
+            ("webauthn-authenticator", "DISABLED"),
+            ("auth-recovery-authn-code-form", "DISABLED"));
+
+        await Reconcile(admin);
+
+        Assert.Equal(
+            [
+                "0 auth-cookie ALTERNATIVE",
+                "0 auth-spnego DISABLED",
+                "0 identity-provider-redirector ALTERNATIVE",
+                "0 forms ALTERNATIVE",
+                "1 auth-username-password-form REQUIRED",
+                $"1 {SecondFactorFlow} CONDITIONAL",
+                "2 conditional-user-configured REQUIRED",
+                "2 auth-otp-form ALTERNATIVE",
+                "2 webauthn-authenticator ALTERNATIVE",
+                "2 auth-recovery-authn-code-form ALTERNATIVE"
+            ],
+            Steps(admin, "browser"));
+        Assert.DoesNotContain(admin.Writes, write => write.StartsWith("add ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The realm a deployment created before Keycloak 26.3 has: a subflow named for the code
+    /// alone, holding nothing else. Keycloak refuses a step added to a built-in flow, so the
+    /// code is left working and nothing is written.
+    /// </summary>
+    [Fact]
+    public async Task An_older_realm_keeps_its_code_and_is_not_written_to()
+    {
+        var admin = new StubRealmAdmin(Imported());
+        admin.Flows["browser"] = StubRealmAdmin.BrowserFlow(OldSecondFactorFlow, ("auth-otp-form", "ALTERNATIVE"));
+        var before = Steps(admin, "browser");
+
+        await Reconcile(admin);
+
+        Assert.Equal(before, Steps(admin, "browser"));
+        Assert.Empty(admin.Writes);
+    }
+
+    [Fact]
+    public async Task A_code_form_switched_off_by_hand_is_switched_back_on()
+    {
+        var admin = new StubRealmAdmin(Imported());
+        admin.Flows["browser"] = StubRealmAdmin.BrowserFlow(SecondFactorFlow,
+            ("auth-otp-form", "DISABLED"),
+            ("webauthn-authenticator", "ALTERNATIVE"),
+            ("auth-recovery-authn-code-form", "ALTERNATIVE"));
+
+        await Reconcile(admin);
+
+        Assert.Equal(["require auth-otp-form ALTERNATIVE"], admin.Writes);
+    }
+
+    [Fact]
+    public async Task A_browser_flow_without_the_code_form_is_refused_rather_than_guessed_at()
+    {
+        var admin = new StubRealmAdmin(Imported());
+        admin.Flows["browser"] = StubRealmAdmin.BrowserFlow(SecondFactorFlow);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Reconcile(admin));
+
+        Assert.Contains("auth-otp-form", refused.Message);
+    }
+
     private const string BrokerFlow = "first broker login sign-up false";
 
     private const string PasswordFlow = "first broker login sign-up true";
@@ -1032,6 +1109,52 @@ public sealed class RealmSettingsReconcilerTests
             {
                 Flows[flow["alias"]!.GetValue<string>()] = Executions(flow, flows, level: 0).ToList();
             }
+
+            // Built in, so never in the file. Here as the worker leaves it; a test about the
+            // second factors replaces it with what Keycloak creates.
+            Flows.TryAdd("browser", BrowserFlow(SecondFactorFlow,
+                ("auth-otp-form", "ALTERNATIVE"),
+                ("webauthn-authenticator", "ALTERNATIVE"),
+                ("auth-recovery-authn-code-form", "ALTERNATIVE")));
+        }
+
+        /// <summary>
+        /// Keycloak's built-in browser flow as its executions endpoint lists it, with the
+        /// conditional second-factor subflow named <paramref name="subflow"/> holding
+        /// <paramref name="steps"/>.
+        /// </summary>
+        public static List<JsonObject> BrowserFlow(string subflow, params (string Authenticator, string Requirement)[] steps)
+        {
+            List<JsonObject> rows =
+            [
+                Step("auth-cookie", "ALTERNATIVE", 0),
+                Step("auth-spnego", "DISABLED", 0),
+                Step("identity-provider-redirector", "ALTERNATIVE", 0),
+                Subflow("forms", "ALTERNATIVE", 0),
+                Step("auth-username-password-form", "REQUIRED", 1),
+                Subflow(subflow, "CONDITIONAL", 1),
+                Step("conditional-user-configured", "REQUIRED", 2)
+            ];
+
+            rows.AddRange(steps.Select(step => Step(step.Authenticator, step.Requirement, 2)));
+            return rows;
+
+            static JsonObject Step(string authenticator, string requirement, int level) => new()
+            {
+                ["id"] = Guid.NewGuid().ToString(),
+                ["providerId"] = authenticator,
+                ["requirement"] = requirement,
+                ["level"] = level
+            };
+
+            static JsonObject Subflow(string alias, string requirement, int level) => new()
+            {
+                ["id"] = Guid.NewGuid().ToString(),
+                ["displayName"] = alias,
+                ["authenticationFlow"] = true,
+                ["requirement"] = requirement,
+                ["level"] = level
+            };
         }
 
         /// <summary>
@@ -1165,9 +1288,16 @@ public sealed class RealmSettingsReconcilerTests
             return Task.CompletedTask;
         }
 
+        /// <remarks>
+        /// Like Keycloak, takes the alias of a subflow as well as of a top-level flow.
+        /// </remarks>
         public Task UpdateExecutionAsync(string flowAlias, JsonObject execution, CancellationToken ct = default)
         {
-            var flow = Flows[flowAlias];
+            var flow = Flows.TryGetValue(flowAlias, out var topLevel)
+                ? topLevel
+                : Flows.Values.Single(executions => executions.Any(execution =>
+                    execution["authenticationFlow"]?.GetValue<bool>() == true
+                    && execution["displayName"]?.GetValue<string>() == flowAlias));
             var index = flow.FindIndex(existing => Id(existing) == Id(execution));
 
             flow[index] = (JsonObject)execution.DeepClone();

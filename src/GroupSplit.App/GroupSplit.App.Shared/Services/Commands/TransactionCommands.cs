@@ -211,7 +211,7 @@ public sealed class TransactionCommands(
             // flag to false, so the two are the same answer -- but a `bool` flowing into
             // the client's `bool?` put `?redivide=false` on every ordinary preview, and a
             // log full of those reads as the app asking for something it is not asking
-            // for. The CLI carries the same `? true : null`.
+            // for.
             return await transactions.PreviewUpdatedTransactionSplitsAsync(
                 transactionId, request, redivide ? true : null, ct);
         }

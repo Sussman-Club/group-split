@@ -15,7 +15,7 @@ namespace GroupSplit.API.Test.Banking;
 
 /// <summary>
 /// The sync engine's rules, one at a time, over a scripted provider. Each is a decision
-/// the Phase 3 plan wrote down, and the test is where it stays written down.
+/// made when bank sync was designed, and the test is where it stays written down.
 /// </summary>
 public class BankSyncServiceTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 {
