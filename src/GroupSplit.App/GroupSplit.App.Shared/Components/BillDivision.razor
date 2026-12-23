@@ -45,7 +45,7 @@
             @* The amount was edited on a bill that came to the saved one, and the save puts
                the difference on the tip -- see BillRetotal in the API. Said before Save,
                because it changes what the bill says as well as what people owe. *@
-            @if (Receipt.Tip - moved >= 0)
+            @if (ReceiptTips.Fits(Receipt.Tip - moved, Receipt.Total))
             {
                 @* Each sentence on one source line: Razor prints a line break inside one. *@
                 <MudAlert Severity="Severity.Info" Dense="true">
@@ -55,7 +55,7 @@
             else
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">
-                    <span>@Loc["The bill's tip is {0}, so the amount cannot come down by {1} on its own.", Receipt.Tip.ToMoney(), moved.ToMoney()]</span>
+                    <span>@Loc["The bill's tip is {0}, so the amount cannot come down by {1} on its own.", Receipt.Tip.ToMoney(), Math.Abs(moved).ToMoney()]</span>
                     <span>@Loc["Edit the receipt's items instead."]</span>
                 </MudAlert>
             }

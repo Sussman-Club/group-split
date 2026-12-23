@@ -272,8 +272,8 @@ waiting rows. The badge and the page read one `InboxStateService`, so opening th
 summary call, and rows are not fetched until a page asks for them.
 
 The filters are waiting (`New`), added (`Filed`) and ignored. A waiting row has one primary
-action, Add to group, with Keep personal and Ignore behind a menu. A credit offers only Ignore.
-An ignored row offers Put back.
+action, Add to group, with Keep personal and Ignore behind a menu. An
+ignored row offers Put back.
 
 ### Filing
 
@@ -296,7 +296,8 @@ that make sense for imported money, and then the link:
 - A row already filed is `BANK_TRANSACTION_ALREADY_FILED` (409). That includes the second of
   two requests sent at once: filing and linking hold the caller's account lock, so the second
   waits for the first and then finds the row filed.
-- A credit is `BANK_TRANSACTION_IS_CREDIT` (422).
+- A credit becomes a negative expense: its shares lower what each person spent and reverse the
+  balance of whoever received it.
 - A row in a currency other than the group's is `CURRENCY_MISMATCH` (409), carrying both
   currencies. The person's Personal group takes any currency, since nothing sums it with
   anybody else's.
@@ -320,7 +321,8 @@ no longer exists.
 
 `POST /inbox/{id}/link` points the row at an expense the caller paid, instead of making a
 second one. The expense keeps its amount, date and splits, which somebody wrote down on
-purpose, and gains the link and the merchant. It is refused for a credit, a row already filed,
+purpose, and gains the link and the merchant. A credit links only to a refund, an expense with
+a negative amount (`BANK_TRANSACTION_IS_CREDIT`). Linking is also refused for a row already filed,
 a currency mismatch, and an expense that already came from a bank row
 (`TRANSACTION_ALREADY_IMPORTED`). When the file dialog opens on a row with a possible match, it
 opens as that choice: attach to the expense, or record a new one (#285). The other order is
@@ -514,8 +516,9 @@ candidate, so the real match was off the screen. Both directions use the same or
 The two directions ask about different rows. Filing is checked for any row that can still be
 filed, ignored rows included: filing refuses only a row already filed, so a guard over waiting
 rows alone would let an ignored row through. The other direction offers only waiting rows,
-since handing back a row somebody put away is the suggestion nobody can get rid of. Credits are
-never asked about; money coming in has no expense to be a duplicate of.
+since handing back a row somebody put away is the suggestion nobody can get rid of. A credit
+is compared like any other row, and since the amounts must be equal it only ever matches a
+refund, such as one recorded from its receipt.
 
 Matching runs in memory over a candidate set bounded by the window and the caller, a handful of
 rows, so the arithmetic that decides somebody's balance stays readable instead of living in a
@@ -680,10 +683,8 @@ charges for review. There is no automatic filing or merchant-wide destination ru
 
 ### Other limits
 
-- Credits. Money coming in (a refund, a deposit, a pay cheque) arrives in the inbox and can be
-  ignored, and that is all. It cannot be filed or linked: an `Expense` is money going out,
-  there is no income transaction yet, and a negative expense would be a number every total in
-  the app had to know about.
+- Income. Money coming in is filed as a negative expense, which is right for a refund. There is
+  no transaction that means a deposit or a pay cheque.
 - Rules by merchant. Nothing remembers that Lidl always goes to Home. Filing applies the
   category's default split, so a row needs only a group and a category, but a merchant rule is
   a rule table with a UI and belongs with recurring-expense detection.

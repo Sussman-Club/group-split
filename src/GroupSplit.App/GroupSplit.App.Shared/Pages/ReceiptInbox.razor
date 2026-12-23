@@ -681,6 +681,7 @@ else if (_rows is not null)
             var failed = 0;
             var alreadyImported = 0;
             var unread = 0;
+            var datedByPhoto = 0;
             Guid? singleReceiptId = null;
             foreach (var file in files)
             {
@@ -696,6 +697,7 @@ else if (_rows is not null)
                 }, Loc["Could not upload receipt: {0}", file.Name].Value);
                 var alreadyExists = result?.Outcome is ReceiptImportOutcome.AlreadyInInbox or ReceiptImportOutcome.AlreadyInExpense;
                 if (result is not null) singleReceiptId = result.ReceiptId;
+                if (result is { PurchaseDateFromPhoto: true }) datedByPhoto++;
                 if (result is { Outcome: ReceiptImportOutcome.AddedUnread } unreadResult)
                 {
                     unread++;
@@ -707,11 +709,14 @@ else if (_rows is not null)
             }
             if (files.Count == 1 && failed == 0 && singleReceiptId is { } receiptId)
             {
+                if (datedByPhoto > 0)
+                    Snackbar.Add(Loc["We couldn't find a date on this receipt, so we used the day the photo was taken. Check it."].Value, Severity.Info);
                 Nav.NavigateTo($"/inbox/receipts/{receiptId}");
                 return;
             }
             _uploadProgress = Loc["Finished: {0} uploaded, {1} already in your inbox, {2} failed.", completed, alreadyImported, failed].Value;
             if (unread > 0) _uploadProgress += " " + Loc["{0} could not be read. They are marked Not read yet: open one to read it again or enter its details.", unread].Value;
+            if (datedByPhoto > 0) _uploadProgress += " " + Loc["{0} had no readable date, so we used the day the photo was taken. Check them.", datedByPhoto].Value;
             _filter = ReceiptFilter.Waiting;
             await Load();
         }

@@ -2,6 +2,7 @@ using System.ClientModel.Primitives;
 using GroupSplit.API.Services.ReceiptTranscription;
 using GroupSplit.API.Services.ReceiptTranscription.AzureOpenAI;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using OpenAI;
 
@@ -28,6 +29,7 @@ public static class ReceiptTranscriptionExtensions
 
         services.AddScoped<IReceiptTranscriptionService, ReceiptTranscriptionService>();
 
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AzureOpenAIReceiptTranscriptionProvider>();
         services.AddKeyedScoped<IReceiptTranscriptionProvider>("AzureOpenAI", (serviceProvider, _) =>
             serviceProvider.GetRequiredService<AzureOpenAIReceiptTranscriptionProvider>());

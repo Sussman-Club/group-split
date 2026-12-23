@@ -68,6 +68,98 @@ public class ReceiptDraftDialogTest : ComponentTest
         return (provider, reference!);
     }
 
+    /// <summary>A coupon taken back lowers the refund, so its line is the positive one.</summary>
+    private static SaveReceiptRequest Refund() => new()
+    {
+        Subtotal = -25m,
+        Tax = -2m,
+        Total = -27m,
+        Items =
+        [
+            new ReceiptItemInput { Name = "Shirt", UnitPrice = -20m, TotalPrice = -20m },
+            new ReceiptItemInput { Name = "Coupon", UnitPrice = 5m, TotalPrice = 5m },
+            new ReceiptItemInput { Name = "Socks", UnitPrice = -10m, TotalPrice = -10m }
+        ]
+    };
+
+    private async Task<(IRenderedComponent<MudDialogProvider> Provider, IDialogReference Reference)> ReviewAsync(
+        SaveReceiptRequest receipt, bool dateFromPhoto = false)
+    {
+        var provider = Render<MudDialogProvider>();
+        IDialogReference? reference = null;
+        await provider.InvokeAsync(async () => reference = await Services.GetRequiredService<IDialogService>()
+            .ShowAsync<ReceiptDraftDialog>("Check receipt", new DialogParameters<ReceiptDraftDialog>
+            {
+                { dialog => dialog.Transcription, new ReceiptTranscriptionResponse(Guid.Empty, "test", receipt)
+                    { PurchaseDateFromPhoto = dateFromPhoto } }
+            }));
+        return (provider, reference!);
+    }
+
+    private static AngleSharp.Dom.IElement UseThisReceipt(IRenderedComponent<MudDialogProvider> provider) =>
+        provider.FindAll("button").Single(button => button.TextContent.Contains("Use this receipt"));
+
+    [Fact]
+    public async Task A_refund_can_be_used_and_its_tax_goes_on_the_returned_items()
+    {
+        var (provider, reference) = await ReviewAsync(Refund());
+
+        Assert.Contains("Total refunded", provider.Markup);
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        Assert.Equal(-27m, result!.Total);
+        Assert.Equal([-1.33m, 0m, -.67m], result.Items.Select(item => item.TaxAmount));
+    }
+
+    [Fact]
+    public async Task A_refund_printed_without_minus_signs_is_turned_around_in_one_step()
+    {
+        var printed = Refund() with
+        {
+            Subtotal = 25m,
+            Tax = 2m,
+            Total = 27m,
+            Items = Refund().Items.Select(item => item with { UnitPrice = -item.UnitPrice, TotalPrice = -item.TotalPrice }).ToArray()
+        };
+        var (provider, reference) = await ReviewAsync(printed);
+        Assert.Contains("Total paid", provider.Markup);
+
+        var refund = provider.FindComponents<MudSwitch<bool>>().Single(field => field.Instance.Label == "Refund");
+        await provider.InvokeAsync(() => refund.Instance.ValueChanged.InvokeAsync(true));
+
+        Assert.Contains("Total refunded", provider.Markup);
+        Assert.DoesNotContain("Spread tax across items", provider.Markup);
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        Assert.Equal((-25m, -2m, -27m), (result!.Subtotal, result.Tax, result.Total));
+        Assert.Equal([-20m, 5m, -10m], result.Items.Select(item => item.TotalPrice));
+        Assert.Equal([-20m, 5m, -10m], result.Items.Select(item => item.UnitPrice));
+        Assert.Equal(-2m, result.Items.Sum(item => item.TaxAmount));
+    }
+
+    [Fact]
+    public async Task A_tip_added_to_a_refund_is_named_as_the_problem()
+    {
+        var (provider, _) = await ReviewAsync(Refund() with { Tip = 1m, Total = -26m });
+
+        Assert.Contains("The tip must be positive on a purchase and negative on a refund.", provider.Markup);
+        Assert.True(UseThisReceipt(provider).HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public async Task A_date_that_was_not_on_the_receipt_is_said_to_be_missing_or_guessed()
+    {
+        var (missing, _) = await ReviewAsync(Refund());
+        Assert.Contains("find a date on this receipt. Add the day", missing.Markup);
+
+        var (guessed, _) = await ReviewAsync(Refund() with { PurchaseDate = new DateOnly(2026, 12, 22) }, dateFromPhoto: true);
+        Assert.Contains("so we used the day the photo was taken", guessed.Markup);
+
+        var (read, _) = await ReviewAsync(Refund() with { PurchaseDate = new DateOnly(2026, 12, 22) });
+        Assert.DoesNotContain("find a date on this receipt", read.Markup);
+    }
+
     [Fact]
     public async Task Changing_numbers_offers_manual_tax_recalculation_for_taxable_items()
     {

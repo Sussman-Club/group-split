@@ -2661,9 +2661,6 @@
   <data name="Receipt items" xml:space="preserve">
     <value>Artigos do recibo</value>
   </data>
-  <data name="Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places." xml:space="preserve">
-    <value>O subtotal, imposto, gorjeta e total devem ser montantes não negativos com até duas casas decimais.</value>
-  </data>
   <data name="Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself." xml:space="preserve">
     <value>A leitura automática de recibos não está disponível neste momento. Pode carregar o recibo e preenchê-lo à mão.</value>
   </data>
@@ -3548,9 +3545,6 @@
   </data>
   <data name="This is in a different currency from the group, and we cannot convert it yet. You can keep it personal instead." xml:space="preserve">
     <value>A moeda é diferente da do grupo e ainda não a podemos converter. Pode guardar como pessoal.</value>
-  </data>
-  <data name="This is money coming in, so it cannot be added as an expense. You can ignore it instead." xml:space="preserve">
-    <value>É dinheiro recebido e não pode ser adicionado como despesa. Pode ignorá-lo.</value>
   </data>
   <data name="This merchant still has transactions pointing at it. Move them first." xml:space="preserve">
     <value>Este comerciante ainda tem movimentos associados. Mova-os primeiro.</value>
@@ -6251,5 +6245,38 @@
   </data>
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>Deixa de ver o grupo e já não o pode alterar. Primeiro tem de ter o seu saldo acertado.</value>
+  </data>
+  <data name="Receipt subtotal, tax, tip, and total must have at most two decimal places." xml:space="preserve">
+    <value>O subtotal, o imposto, a gorjeta e o total devem ter no máximo duas casas decimais.</value>
+  </data>
+  <data name="The tip must be positive on a purchase and negative on a refund." xml:space="preserve">
+    <value>A gorjeta deve ser positiva numa compra e negativa numa devolução.</value>
+  </data>
+  <data name="The amounts are negative because the store gave this money back." xml:space="preserve">
+    <value>Os valores são negativos porque a loja devolveu este dinheiro.</value>
+  </data>
+  <data name="Did you return something? Mark it as a refund to record the money coming back." xml:space="preserve">
+    <value>Devolveu alguma coisa? Marque como devolução para registar o dinheiro que volta.</value>
+  </data>
+  <data name="Refund" xml:space="preserve">
+    <value>Devolução</value>
+  </data>
+  <data name="Returned items are negative. A coupon taken back or a fee kept by the store is positive." xml:space="preserve">
+    <value>Os artigos devolvidos são negativos. Um cupão anulado ou uma taxa retida pela loja é positivo.</value>
+  </data>
+  <data name="Total refunded" xml:space="preserve">
+    <value>Total devolvido</value>
+  </data>
+  <data name="We couldn't find a date on this receipt. Add the day if you know it." xml:space="preserve">
+    <value>Não encontrámos a data neste recibo. Adicione o dia se souber.</value>
+  </data>
+  <data name="We couldn't find a date on this receipt, so we used the day the photo was taken. Check it." xml:space="preserve">
+    <value>Não encontrámos a data neste recibo, por isso usámos o dia em que a foto foi tirada. Verifique.</value>
+  </data>
+  <data name="{0} had no readable date, so we used the day the photo was taken. Check them." xml:space="preserve">
+    <value>Em {0} não foi possível ler a data, por isso usámos o dia em que a foto foi tirada. Verifique.</value>
+  </data>
+  <data name="This is money coming in, so it can only be linked to a refund. Add it as a new one instead." xml:space="preserve">
+    <value>É dinheiro a entrar, por isso só pode ser associado a uma devolução. Adicione-o como um novo movimento.</value>
   </data>
 </root>
