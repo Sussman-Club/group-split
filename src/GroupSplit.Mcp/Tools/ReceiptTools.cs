@@ -92,7 +92,7 @@ public sealed class ReceiptTools
     }
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "save_receipt", ReadOnly = false, Destructive = true, Idempotent = false), Description("Replace an expense's complete itemized receipt after user confirmation. This may recalculate shares and change group balances.")]
+    [McpServerTool(Name = "save_receipt", ReadOnly = false, Destructive = true, Idempotent = false), Description("Replace an expense's complete itemized receipt after user confirmation. For a refund, the returned lines, tax, subtotal and total are negative. This may recalculate shares and change group balances.")]
     public static Task<ReceiptResponse> SaveReceipt(ReceiptsClient client, Guid expenseId, SaveReceiptRequest receipt, CancellationToken ct = default) =>
         client.SaveReceiptAsync(expenseId, receipt, ct);
 

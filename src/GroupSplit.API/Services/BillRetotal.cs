@@ -1,5 +1,6 @@
 using GroupSplit.API.Errors;
 using GroupSplit.Data.Entities;
+using GroupSplit.Shared;
 using GroupSplit.Shared.Errors;
 
 namespace GroupSplit.API.Services;
@@ -27,12 +28,12 @@ public static class BillRetotal
     /// <para>
     /// Lowering the amount by more than the tip is refused rather than taken off a line:
     /// which line was mistyped is something only the person holding the paper knows, and a
-    /// tip below nothing is not one any bill has.
+    /// tip below nothing is not one any bill has. A refund is refused the other way round.
     /// </para>
     /// </remarks>
     /// <exception cref="UnprocessableException">
-    /// <see cref="ErrorCodes.ReceiptDoesNotAddUp"/>, when the amount is lower than the bill
-    /// without its tip.
+    /// <see cref="ErrorCodes.ReceiptDoesNotAddUp"/>, when the amount is less money than the
+    /// bill without its tip.
     /// </exception>
     public static void To(Receipt bill, decimal amount)
     {
@@ -40,11 +41,11 @@ public static class BillRetotal
 
         var tip = bill.Tip + amount - bill.Total;
 
-        if (tip < 0)
+        if (!ReceiptTips.Fits(tip, bill.Total))
         {
             throw new UnprocessableException(ErrorCodes.ReceiptDoesNotAddUp,
                     $"The bill's tip is {bill.Tip}, so the amount cannot come down by " +
-                    $"{bill.Total - amount} without changing what is on the bill. Correct the " +
+                    $"{Math.Abs(bill.Total - amount)} without changing what is on the bill. Correct the " +
                     "bill's lines instead, and save the bill with its new total.")
                 .WithExtension("total", bill.Total)
                 .WithExtension("amount", amount)
