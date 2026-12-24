@@ -11,8 +11,8 @@
         <PackageReference Include="Aspire.Keycloak.Authentication" Version="17.0.0-preview.1.26567.5" />
         <PackageReference Include="Aspire.OpenAI" Version="17.0.0-preview.1.26567.5" />
         <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.2" />
-        <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100" />
-        <PackageReference Include="AWSSDK.S3" Version="4.1.100.1" />
+        <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100.1" />
+        <PackageReference Include="AWSSDK.S3" Version="4.1.100.2" />
         <PackageReference Include="Going.Plaid" Version="6.69.0" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
         <PackageReference Include="Microsoft.AspNetCore.JsonPatch.SystemTextJson" Version="10.0.12" />
