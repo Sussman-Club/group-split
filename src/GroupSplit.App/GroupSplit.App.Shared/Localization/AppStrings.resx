@@ -1716,9 +1716,6 @@
   <data name="Change destination for {0} on {1:d}" xml:space="preserve">
     <value>Change destination for {0} on {1:d}</value>
   </data>
-  <data name="Change receipt file" xml:space="preserve">
-    <value>Change receipt file</value>
-  </data>
   <data name="Changing the division starts a new version of it" xml:space="preserve">
     <value>Changing the division starts a new version of it</value>
   </data>
@@ -2154,8 +2151,8 @@
   <data name="In use by a category" xml:space="preserve">
     <value>In use by a category</value>
   </data>
-  <data name="Include coupons as negative lines and free items as zero lines." xml:space="preserve">
-    <value>Include coupons as negative lines and free items as zero lines.</value>
+  <data name="Include coupons and returned items as negative lines, and free items as zero lines." xml:space="preserve">
+    <value>Include coupons and returned items as negative lines, and free items as zero lines.</value>
   </data>
   <data name="Install Group Split, then open it and sign in with your usual account." xml:space="preserve">
     <value>Install Group Split, then open it and sign in with your usual account.</value>

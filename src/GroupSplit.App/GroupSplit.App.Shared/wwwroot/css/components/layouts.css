@@ -257,20 +257,7 @@
     max-width: 100%;
 }
 
-.gs-file-picker-replace {
-    position: relative;
-}
-
-.gs-file-picker-replace-input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-}
-
-.gs-file-picker-replace:focus-within {
+.gs-file-picker-input:focus-visible ~ .gs-file-picker-attached .gs-file-picker-replace {
     outline: 3px solid color-mix(in srgb, var(--gs-primary) 35%, transparent);
     outline-offset: 3px;
 }

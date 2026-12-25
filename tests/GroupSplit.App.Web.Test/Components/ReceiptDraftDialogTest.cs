@@ -168,15 +168,13 @@ public class ReceiptDraftDialogTest : ComponentTest
         await Type("Line total", -20m);
         await Type("Line total", -10m, 1);
         await Type("Tax", -2m);
-        await Type("Total refunded", -32m);
-        await provider.FindAll("button").Single(button => button.TextContent.Contains("Distribute tax")).ClickAsync(new MouseEventArgs());
         await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
 
         var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
         Assert.Equal((-30m, -2m, -32m), (result!.Subtotal, result.Tax, result.Total));
         Assert.Equal([-20m, -10m], result.Items.Select(item => item.TotalPrice));
-        Assert.Equal(-2m, result.Items.Sum(item => item.TaxAmount));
-        Assert.All(result.Items, item => Assert.True(item.TaxAmount < 0));
+        Assert.Equal([-20m, -10m], result.Items.Select(item => item.UnitPrice));
+        Assert.Equal([-1.33m, -.67m], result.Items.Select(item => item.TaxAmount));
     }
 
     [Fact]
