@@ -115,10 +115,17 @@ public sealed class ReceiptTranscriptionService(
     {
         var taxes = ReceiptTaxes.Calculate(transcription.Tax, transcription.Items.Select(item =>
             new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray());
+        // Lines that come to the total on their own already include the tax. The rate or the
+        // tax block printed below them is information, and adding it again would leave a bill
+        // nobody could save. An exchange that comes out even adds no tax either, but there the
+        // lines' own taxes cancel out.
+        var lines = transcription.Items.Sum(item => item.TotalPrice);
+        var taxIncluded = lines + transcription.Tip == transcription.Total
+            && (transcription.Tax != 0m || taxes.Sum() != 0m);
         return new SaveReceiptRequest
         {
-            Subtotal = transcription.Subtotal,
-            Tax = transcription.Tax,
+            Subtotal = taxIncluded ? lines : transcription.Subtotal,
+            Tax = taxIncluded ? 0m : transcription.Tax,
             Tip = transcription.Tip,
             Total = transcription.Total,
             MerchantName = transcription.MerchantName,
@@ -132,8 +139,8 @@ public sealed class ReceiptTranscriptionService(
                 UnitPrice = item.UnitPrice,
                 Quantity = item.Quantity,
                 TotalPrice = item.TotalPrice,
-                TaxAmount = taxes[index],
-                TaxRate = item.TaxRate,
+                TaxAmount = taxIncluded ? 0m : taxes[index],
+                TaxRate = taxIncluded ? null : item.TaxRate,
                 IsTaxable = item.IsTaxable
             }).ToArray()
         };

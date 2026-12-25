@@ -113,6 +113,39 @@ public class ReceiptTranscriptionServiceTest
         Assert.Equal(result.Receipt.Tax, result.Receipt.Items.Sum(item => item.TaxAmount));
     }
 
+    /// <summary>
+    /// "IVA 21% incluido" is a rate with no tax to add, on a purchase and on a return, also when
+    /// the tax block below is read as a net subtotal and a tax. An even exchange adds no tax
+    /// either, but its lines keep theirs.
+    /// </summary>
+    [Theory]
+    [InlineData(29.95, 39.95, 0, 0, 0)]
+    [InlineData(-29.95, -39.95, 0, 0, 0)]
+    [InlineData(60.50, 12.10, 12.60, 0, 0)]
+    [InlineData(-60.50, -12.10, -12.60, 0, 0)]
+    [InlineData(20, -20, 0, 4.20, -4.20)]
+    public async Task Tax_already_in_the_prices_is_not_charged_again_on_each_line(
+        decimal first, decimal second, decimal readTax, decimal firstTax, decimal secondTax)
+    {
+        var provider = new StubProvider(new TranscribedReceipt(first + second - readTax, readTax, 0m, first + second,
+            [new TranscribedReceiptItem("Shirt", first, 1m, first, 0m) { TaxRate = 21m, IsTaxable = true },
+                new TranscribedReceiptItem("Trousers", second, 1m, second, 0m) { TaxRate = 21m, IsTaxable = true }]));
+        await using var content = new MemoryStream(ReceiptFileBytes.Named("receipt.jpg", 1));
+        var file = new FormFile(content, 0, content.Length, "receipt", "receipt.jpg")
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = "image/jpeg"
+        };
+
+        var receipt = (await new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider)
+            .Transcribe(file, TestContext.Current.CancellationToken)).Receipt;
+
+        Assert.Equal((first + second, 0m, first + second), (receipt.Subtotal, receipt.Tax, receipt.Total));
+        Assert.Equal([firstTax, secondTax], receipt.Items.Select(item => item.TaxAmount));
+        Assert.Equal(0m, ReceiptTaxes.Calculate(receipt.Tax, receipt.Items.Select(item =>
+            new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray()).Sum());
+    }
+
     [Fact]
     public async Task It_keeps_storage_and_provider_details_behind_the_transcription_boundary()
     {
