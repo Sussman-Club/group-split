@@ -6252,15 +6252,6 @@
   <data name="The tip must be positive on a purchase and negative on a refund." xml:space="preserve">
     <value>La propina debe ser positiva en una compra y negativa en una devolución.</value>
   </data>
-  <data name="The amounts are negative because the store gave this money back." xml:space="preserve">
-    <value>Los importes son negativos porque la tienda devolvió este dinero.</value>
-  </data>
-  <data name="Did you return something? Mark it as a refund to record the money coming back." xml:space="preserve">
-    <value>¿Devolviste algo? Márcalo como devolución para registrar el dinero que vuelve.</value>
-  </data>
-  <data name="Refund" xml:space="preserve">
-    <value>Devolución</value>
-  </data>
   <data name="Returned items are negative. A coupon taken back or a fee kept by the store is positive." xml:space="preserve">
     <value>Los artículos devueltos son negativos. Un cupón anulado o un cargo que se queda la tienda es positivo.</value>
   </data>

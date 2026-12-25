@@ -46,11 +46,6 @@
                 <MudAlert Severity="Severity.Info" Dense="true">@dateHint</MudAlert>
             }
 
-            <div class="gs-editable-receipt-tax gs-editable-receipt-refund">
-                <span>@(IsRefund ? Loc["The amounts are negative because the store gave this money back."] : Loc["Did you return something? Mark it as a refund to record the money coming back."])</span>
-                <MudSwitch T="bool" Value="IsRefund" ValueChanged="TurnAround" Disabled="@(_saving || _total == 0)" Color="Color.Primary" Label="@Loc["Refund"]" />
-            </div>
-
             <div class="gs-muted" style="font-size: .85rem">
                 @if (ExpenseAmount is { } expenseAmount)
                 {
@@ -212,22 +207,6 @@
     private bool TakesTax(EditableLine item) => item.TotalPrice * TaxDirection > 0m;
     private bool CanSpreadTax => _items.Any(item => item.IsTaxable == true && TakesTax(item))
         && (_tax - _items.Where(item => item.IsTaxable != true || !TakesTax(item)).Sum(item => item.TaxAmount)) * TaxDirection >= 0m;
-
-    /// <summary>
-    /// Turns a purchase into a refund, or back: every amount changes sign. For a refund the
-    /// store printed without minus signs, and so nobody has to type one on each line.
-    /// </summary>
-    private void TurnAround()
-    {
-        (_subtotal, _tax, _tip, _total) = (-_subtotal, -_tax, -_tip, -_total);
-        foreach (var item in _items)
-            (item.UnitPrice, item.TotalPrice, item.TaxAmount) = (-item.UnitPrice, -item.TotalPrice, -item.TaxAmount);
-
-        // Not an edit to the figures the tax has to be worked out again for.
-        _originalTotals = (-_originalTotals.Subtotal, -_originalTotals.Tax, -_originalTotals.Tip, -_originalTotals.Total);
-        _originalLines = _originalLines.Select(line => (line.Key, line.Quantity, -line.Price, -line.Total, -line.Tax, line.Rate)).ToArray();
-        _validationError = null;
-    }
 
     private DateTime? _readDate;
     private string? DateHint => Transcription is null ? null

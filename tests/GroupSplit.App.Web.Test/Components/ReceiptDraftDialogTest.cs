@@ -112,30 +112,71 @@ public class ReceiptDraftDialogTest : ComponentTest
         Assert.Equal([-1.33m, 0m, -.67m], result.Items.Select(item => item.TaxAmount));
     }
 
-    [Fact]
-    public async Task A_refund_printed_without_minus_signs_is_turned_around_in_one_step()
+    public static TheoryData<string, decimal[], decimal, decimal[]> Returns => new()
     {
-        var printed = Refund() with
+        { "one item", [-20m], -1.60m, [-1.60m] },
+        { "no tax", [-20m, -10m], 0m, [0m, 0m] },
+        { "a fee kept by the store", [-50m, 5m], -4m, [-4m, 0m] },
+        { "an exchange that costs more", [50m, -20m], 2.40m, [2.40m, 0m] },
+        { "an exchange that gives money back", [20m, -50m], -2.40m, [0m, -2.40m] },
+        { "food bought and a taxed item returned", [50m, -20m], -1.60m, [0m, -1.60m] },
+        { "food returned and a taxed item bought", [10m, -30m], .80m, [.80m, 0m] },
+        { "an even exchange", [20m, -20m], 0m, [0m, 0m] }
+    };
+
+    /// <summary>Negative lines and a negative tax are all a return needs; nothing has to be marked.</summary>
+    [Theory]
+    [MemberData(nameof(Returns))]
+    public async Task A_receipt_with_returns_can_be_used_as_it_was_read(string scenario, decimal[] lines, decimal tax, decimal[] lineTaxes)
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
         {
-            Subtotal = 25m,
-            Tax = 2m,
-            Total = 27m,
-            Items = Refund().Items.Select(item => item with { UnitPrice = -item.UnitPrice, TotalPrice = -item.TotalPrice }).ToArray()
-        };
-        var (provider, reference) = await ReviewAsync(printed);
-        Assert.Contains("Total paid", provider.Markup);
+            Subtotal = lines.Sum(),
+            Tax = tax,
+            Total = lines.Sum() + tax,
+            Items = lines.Select(price => new ReceiptItemInput { Name = scenario, UnitPrice = price, TotalPrice = price }).ToArray()
+        });
 
-        var refund = provider.FindComponents<MudSwitch<bool>>().Single(field => field.Instance.Label == "Refund");
-        await provider.InvokeAsync(() => refund.Instance.ValueChanged.InvokeAsync(true));
-
-        Assert.Contains("Total refunded", provider.Markup);
-        Assert.DoesNotContain("Spread tax across items", provider.Markup);
+        Assert.Empty(provider.FindComponents<MudSwitch<bool>>());
         await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
         var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
-        Assert.Equal((-25m, -2m, -27m), (result!.Subtotal, result.Tax, result.Total));
-        Assert.Equal([-20m, 5m, -10m], result.Items.Select(item => item.TotalPrice));
-        Assert.Equal([-20m, 5m, -10m], result.Items.Select(item => item.UnitPrice));
+        Assert.Equal(lines.Sum() + tax, result!.Total);
+        Assert.Equal(lineTaxes, result.Items.Select(item => item.TaxAmount));
+    }
+
+    [Fact]
+    public async Task A_refund_read_without_its_minus_signs_can_be_corrected_by_typing_them()
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = 30m,
+            Tax = 2m,
+            Total = 32m,
+            Items =
+            [
+                new ReceiptItemInput { Name = "Shirt", UnitPrice = 20m, TotalPrice = 20m },
+                new ReceiptItemInput { Name = "Socks", UnitPrice = 10m, TotalPrice = 10m }
+            ]
+        });
+        async Task Type(string label, decimal value, int index = 0)
+        {
+            var field = provider.FindComponents<DecimalField<decimal>>().Where(field => field.Instance.Label == label).ElementAt(index);
+            await provider.InvokeAsync(() => field.Instance.ValueChanged.InvokeAsync(value));
+        }
+
+        await Type("Line total", -20m);
+        await Type("Line total", -10m, 1);
+        await Type("Tax", -2m);
+        await Type("Total refunded", -32m);
+        await provider.FindAll("button").Single(button => button.TextContent.Contains("Distribute tax")).ClickAsync(new MouseEventArgs());
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        Assert.Equal((-30m, -2m, -32m), (result!.Subtotal, result.Tax, result.Total));
+        Assert.Equal([-20m, -10m], result.Items.Select(item => item.TotalPrice));
         Assert.Equal(-2m, result.Items.Sum(item => item.TaxAmount));
+        Assert.All(result.Items, item => Assert.True(item.TaxAmount < 0));
     }
 
     [Fact]
