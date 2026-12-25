@@ -46,11 +46,6 @@
                 <MudAlert Severity="Severity.Info" Dense="true">@dateHint</MudAlert>
             }
 
-            <div class="gs-editable-receipt-tax gs-editable-receipt-refund">
-                <span>@(IsRefund ? Loc["The amounts are negative because the store gave this money back."] : Loc["Did you return something? Mark it as a refund to record the money coming back."])</span>
-                <MudSwitch T="bool" Value="IsRefund" ValueChanged="TurnAround" Disabled="@(_saving || _total == 0)" Color="Color.Primary" Label="@Loc["Refund"]" />
-            </div>
-
             <div class="gs-muted" style="font-size: .85rem">
                 @if (ExpenseAmount is { } expenseAmount)
                 {
@@ -91,7 +86,7 @@
             <div class="gs-inline" style="justify-content: space-between; align-items: center">
                 <div>
                     <h3 style="margin: 0; font-size: 1rem">@Loc["Copy.Sentence.Items"]</h3>
-                    <span class="gs-muted" style="font-size: .8rem">@(IsRefund ? Loc["Returned items are negative. A coupon taken back or a fee kept by the store is positive."] : Loc["Include coupons as negative lines and free items as zero lines."])</span>
+                    <span class="gs-muted" style="font-size: .8rem">@(IsRefund ? Loc["Returned items are negative. A coupon taken back or a fee kept by the store is positive."] : Loc["Include coupons and returned items as negative lines, and free items as zero lines."])</span>
                 </div>
                 <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Rounded.Add"
                            OnClick="AddItem">@Loc["Add item"]</MudButton>
@@ -107,7 +102,7 @@
                                       MaxLength="ReceiptItemInput.NameLength"
                                       Validation="@(new Func<string, IEnumerable<string>>(ValidateItemName))"
                                       Error="@(itemNameError is not null)" ErrorText="@itemNameError" />
-                        <DecimalField @bind-Value="item.TotalPrice" @bind-Value:after="UpdateTotals" Label="@Loc["Line total"]" Variant="Variant.Outlined" HideSpinButtons="true" />
+                        <DecimalField @bind-Value="item.TotalPrice" @bind-Value:after="@(() => UpdateLineTotal(item))" Label="@Loc["Line total"]" Variant="Variant.Outlined" HideSpinButtons="true" />
                     </div>
                     <div class="gs-editable-receipt-line-meta">
                         <span>@item.Quantity.ToString("0.###") × @item.UnitPrice.ToMoney(Currency)@if (item.TotalPrice == 0) { <text> · @Loc["Free item"]</text> }@if (item.TaxRate is { } rate) { <text> · @rate.ToString("0.####")%</text> }</span>
@@ -151,9 +146,9 @@
             <div class="gs-editable-receipt-totals gs-receipt-fields">
                 <DecimalField @bind-Value="_subtotal" Label="@Loc["Items subtotal"]" Variant="Variant.Outlined"
                               Adornment="Adornment.Start" AdornmentText="@Currency" HideSpinButtons="true" />
-                <DecimalField @bind-Value="_tax" Label="@Loc["Tax"]" Variant="Variant.Outlined"
+                <DecimalField @bind-Value="_tax" @bind-Value:after="UpdateTotal" Label="@Loc["Tax"]" Variant="Variant.Outlined"
                               Adornment="Adornment.Start" AdornmentText="@Currency" HideSpinButtons="true" />
-                <DecimalField @bind-Value="_tip" Label="@Loc["Tip"]" Variant="Variant.Outlined"
+                <DecimalField @bind-Value="_tip" @bind-Value:after="UpdateTotal" Label="@Loc["Tip"]" Variant="Variant.Outlined"
                               Adornment="Adornment.Start" AdornmentText="@Currency" HideSpinButtons="true" />
                 <DecimalField @bind-Value="_total" Label="@(IsRefund ? Loc["Total refunded"] : Loc["Total paid"])" Variant="Variant.Outlined"
                               Adornment="Adornment.Start" AdornmentText="@Currency" HideSpinButtons="true" />
@@ -212,22 +207,6 @@
     private bool TakesTax(EditableLine item) => item.TotalPrice * TaxDirection > 0m;
     private bool CanSpreadTax => _items.Any(item => item.IsTaxable == true && TakesTax(item))
         && (_tax - _items.Where(item => item.IsTaxable != true || !TakesTax(item)).Sum(item => item.TaxAmount)) * TaxDirection >= 0m;
-
-    /// <summary>
-    /// Turns a purchase into a refund, or back: every amount changes sign. For a refund the
-    /// store printed without minus signs, and so nobody has to type one on each line.
-    /// </summary>
-    private void TurnAround()
-    {
-        (_subtotal, _tax, _tip, _total) = (-_subtotal, -_tax, -_tip, -_total);
-        foreach (var item in _items)
-            (item.UnitPrice, item.TotalPrice, item.TaxAmount) = (-item.UnitPrice, -item.TotalPrice, -item.TaxAmount);
-
-        // Not an edit to the figures the tax has to be worked out again for.
-        _originalTotals = (-_originalTotals.Subtotal, -_originalTotals.Tax, -_originalTotals.Tip, -_originalTotals.Total);
-        _originalLines = _originalLines.Select(line => (line.Key, line.Quantity, -line.Price, -line.Total, -line.Tax, line.Rate)).ToArray();
-        _validationError = null;
-    }
 
     private DateTime? _readDate;
     private string? DateHint => Transcription is null ? null
@@ -347,8 +326,24 @@
 
     private readonly HashSet<Guid> _expandedItems = [];
     private void ToggleDetails(Guid key) { if (!_expandedItems.Add(key)) _expandedItems.Remove(key); }
-    private void UpdateTotals() { _subtotal = _items.Sum(i => i.TotalPrice); _total = _subtotal + _tax + _tip; }
-    private void UpdateLine(EditableLine item) { item.TotalPrice = decimal.Round(item.Quantity * item.UnitPrice, 2, MidpointRounding.AwayFromZero); UpdateTotals(); }
+    private void UpdateTotal() => _total = _subtotal + _tax + _tip;
+    private void UpdateTotals() { _subtotal = _items.Sum(i => i.TotalPrice); UpdateTotal(); }
+    private void UpdateLine(EditableLine item)
+    {
+        item.TotalPrice = decimal.Round(item.Quantity * item.UnitPrice, 2, MidpointRounding.AwayFromZero);
+        UpdateLineTotal(item);
+    }
+
+    /// <summary>
+    /// Typing a minus on a line is all it takes to make it a returned item: its unit price and
+    /// its tax go the way its total goes.
+    /// </summary>
+    private void UpdateLineTotal(EditableLine item)
+    {
+        if (item.UnitPrice * item.TotalPrice < 0m) item.UnitPrice = -item.UnitPrice;
+        if (item.TaxAmount * item.TotalPrice < 0m) item.TaxAmount = -item.TaxAmount;
+        UpdateTotals();
+    }
     private void AddItem() => _items.Add(new EditableLine());
 
     private void RemoveItem(EditableLine item) { _items.Remove(item); _expandedItems.Remove(item.Key); UpdateTotals(); }

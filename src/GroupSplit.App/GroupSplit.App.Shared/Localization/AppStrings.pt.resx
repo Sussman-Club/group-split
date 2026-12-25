@@ -1716,9 +1716,6 @@
   <data name="Change destination for {0} on {1:d}" xml:space="preserve">
     <value>Alterar o destino de {0} de {1:d}</value>
   </data>
-  <data name="Change receipt file" xml:space="preserve">
-    <value>Alterar ficheiro do recibo</value>
-  </data>
   <data name="Changing the division starts a new version of it" xml:space="preserve">
     <value>Alterar a divisão cria uma nova versão</value>
   </data>
@@ -2154,8 +2151,8 @@
   <data name="In use by a category" xml:space="preserve">
     <value>Usada por uma categoria</value>
   </data>
-  <data name="Include coupons as negative lines and free items as zero lines." xml:space="preserve">
-    <value>Registe os cupões com valores negativos e os artigos gratuitos com valor zero.</value>
+  <data name="Include coupons and returned items as negative lines, and free items as zero lines." xml:space="preserve">
+    <value>Registe os cupões e os artigos devolvidos com valores negativos, e os artigos gratuitos com valor zero.</value>
   </data>
   <data name="Install Group Split, then open it and sign in with your usual account." xml:space="preserve">
     <value>Instale o Group Split, abra-o e inicie sessão com a sua conta habitual.</value>
@@ -6251,15 +6248,6 @@
   </data>
   <data name="The tip must be positive on a purchase and negative on a refund." xml:space="preserve">
     <value>A gorjeta deve ser positiva numa compra e negativa numa devolução.</value>
-  </data>
-  <data name="The amounts are negative because the store gave this money back." xml:space="preserve">
-    <value>Os valores são negativos porque a loja devolveu este dinheiro.</value>
-  </data>
-  <data name="Did you return something? Mark it as a refund to record the money coming back." xml:space="preserve">
-    <value>Devolveu alguma coisa? Marque como devolução para registar o dinheiro que volta.</value>
-  </data>
-  <data name="Refund" xml:space="preserve">
-    <value>Devolução</value>
   </data>
   <data name="Returned items are negative. A coupon taken back or a fee kept by the store is positive." xml:space="preserve">
     <value>Os artigos devolvidos são negativos. Um cupão anulado ou uma taxa retida pela loja é positivo.</value>
