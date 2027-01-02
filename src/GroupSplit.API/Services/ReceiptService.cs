@@ -122,7 +122,7 @@ public class ReceiptService(
             MerchantName = Clean(request.MerchantName, 128),
             PurchaseDate = request.PurchaseDate,
             Tax = request.Tax,
-            Tip = request.Tip,
+            Charges = request.ChargesToSave(existing),
             Total = request.Total
         };
         // Worked out once, and only if some line needs it.
@@ -223,7 +223,16 @@ public class ReceiptService(
             existing.MerchantName = draft.MerchantName;
             existing.PurchaseDate = draft.PurchaseDate;
             existing.Tax = draft.Tax;
-            existing.Tip = draft.Tip;
+            // Replaced rather than matched: nothing points at a charge, so it keeps no id worth
+            // keeping, and a new row is marked Added because EF cannot tell it from an old one.
+            dbContext.RemoveRange(existing.Charges);
+            existing.Charges.Clear();
+            foreach (var charge in draft.Charges)
+            {
+                charge.ReceiptId = existing.Id;
+                existing.Charges.Add(charge);
+                dbContext.Entry(charge).State = EntityState.Added;
+            }
             existing.Total = draft.Total;
             foreach (var removed in existing.Items.Where(i => draft.Items.All(d => d.Id != i.Id)).ToList())
             {
@@ -347,7 +356,7 @@ public class ReceiptService(
         {
             Subtotal = receipt.Subtotal,
             Tax = receipt.Tax,
-            Tip = receipt.Tip,
+            Charges = receipt.ChargeDtos(),
             Total = receipt.Total,
             MerchantName = receipt.MerchantName,
             PurchaseDate = receipt.PurchaseDate,

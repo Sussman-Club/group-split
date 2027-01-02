@@ -1,0 +1,41 @@
+@namespace GroupSplit.App.Shared.Components
+
+@*
+    A dialog's body that can also be drawn as a panel inside another dialog.
+
+    The receipt editor was opened on top of the expense dialog, and from the receipts view on
+    top of that: three dialogs deep on a phone, each one hiding the one it came from. Drawn
+    embedded, the editor takes the place of what the dialog was showing and the dialog around
+    it keeps its heading and its way back. The markup of the dialog using this is the same
+    either way; only what wraps it changes.
+*@
+
+@if (Embedded)
+{
+    <div class="gs-dialog-panel @Class">
+        @DialogContent
+        <div class="gs-dialog-panel-actions">@DialogActions</div>
+    </div>
+}
+else
+{
+    <MudDialog Class="@Class">
+        <TitleContent>@TitleContent</TitleContent>
+        <DialogContent>@DialogContent</DialogContent>
+        <DialogActions>@DialogActions</DialogActions>
+    </MudDialog>
+}
+
+@code {
+    /// <summary>Drawn inside the dialog that is already open, rather than as one of its own.</summary>
+    [Parameter] public bool Embedded { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The heading, used only as a dialog: embedded, the host's heading says where it is.</summary>
+    [Parameter] public RenderFragment? TitleContent { get; set; }
+
+    [Parameter] public RenderFragment? DialogContent { get; set; }
+
+    [Parameter] public RenderFragment? DialogActions { get; set; }
+}

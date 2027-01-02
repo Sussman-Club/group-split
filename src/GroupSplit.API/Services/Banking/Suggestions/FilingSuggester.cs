@@ -451,7 +451,7 @@ public sealed class FilingSuggester(
         // by ("Items: Ana") shares out lines rather than standing for a kind of expense, and
         // is usually named after the people it gives them to.
         var rules = await dbContext.Set<SplitRule>()
-            .Where(rule => !rule.BuiltIn && rule.Group.Id != me && mine.Contains(rule.Group.Id)
+            .Where(rule => !rule.BuiltIn && !rule.Inline && rule.Group.Id != me && mine.Contains(rule.Group.Id)
                            && !dbContext.Set<Category>().Any(category => category.ArchivedAt == null
                                                                         && category.DefaultSplitRuleId == rule.Id)
                            && !dbContext.Set<ReceiptItem>().Any(item => item.SplitRuleVersion != null
