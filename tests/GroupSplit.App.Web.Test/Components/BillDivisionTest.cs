@@ -196,6 +196,44 @@ public class BillDivisionTest : ComponentTest
     }
 
     /// <summary>
+    /// A wrong price is fixed from the bill being divided, and a line split differently is
+    /// tapped on the line: there is no button here for making a group rule.
+    /// </summary>
+    [Fact]
+    public void The_bill_can_be_edited_from_here_and_offers_no_new_group_rule()
+    {
+        var bill = Bill(Line("Bacalhau", 22, null, null));
+        ReceiptResponse? edited = null;
+        var page = Render<BillDivision>(p => p
+            .Add(c => c.Receipt, bill)
+            .Add(c => c.TransactionId, _expense)
+            .Add(c => c.GroupId, _group)
+            .Add(c => c.Amount, bill.Total)
+            .Add(c => c.EditRequested, value => edited = value));
+
+        page.WaitForAssertion(() => Assert.Contains("Bacalhau", page.Markup));
+        Assert.DoesNotContain("New split rule", page.Markup);
+        page.FindAll("button").Single(button => button.TextContent.Trim() == "Edit receipt").Click();
+
+        Assert.Same(bill, edited);
+    }
+
+    /// <summary>A draft has no saved bill to edit yet: it is checked before the expense exists.</summary>
+    [Fact]
+    public void A_draft_bill_offers_no_edit()
+    {
+        var page = Render<BillDivision>(p => p
+            .Add(c => c.Receipt, Bill(Line("Bacalhau", 22, null, null)))
+            .Add(c => c.IsDraft, true)
+            .Add(c => c.GroupId, _group)
+            .Add(c => c.Amount, 22m)
+            .Add(c => c.EditRequested, _ => { }));
+
+        page.WaitForAssertion(() => Assert.Contains("Bacalhau", page.Markup));
+        Assert.DoesNotContain("Edit receipt", page.Markup);
+    }
+
+    /// <summary>
     /// The division refuses outright when the paper and the expense disagree -- see
     /// ItemizedSplitRuleHandler, which raises ReceiptDoesNotAddUp. Said here rather than met
     /// at the Save button.

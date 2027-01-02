@@ -2304,9 +2304,6 @@
   <data name="Needs a decision" xml:space="preserve">
     <value>Necesita una decisión</value>
   </data>
-  <data name="New item split rule" xml:space="preserve">
-    <value>Nueva regla para artículos</value>
-  </data>
   <data name="New join link for {0}. Any link you shared before has stopped working." xml:space="preserve">
     <value>Nuevo enlace de acceso para {0}. Los anteriores ya no funcionan.</value>
   </data>
@@ -2315,9 +2312,6 @@
   </data>
   <data name="New link for {0} copied. The old one no longer works." xml:space="preserve">
     <value>Nuevo enlace de {0} copiado. El anterior ya no funciona.</value>
-  </data>
-  <data name="New split rule for this group" xml:space="preserve">
-    <value>Nueva regla de reparto para este grupo</value>
   </data>
   <data name="New transactions from your bank will show up here." xml:space="preserve">
     <value>Los movimientos nuevos de tu banco aparecerán aquí.</value>
@@ -6329,5 +6323,8 @@
   </data>
   <data name="Or use a saved split rule" xml:space="preserve">
     <value>O usa una regla guardada</value>
+  </data>
+  <data name="Edit receipt" xml:space="preserve">
+    <value>Editar recibo</value>
   </data>
 </root>

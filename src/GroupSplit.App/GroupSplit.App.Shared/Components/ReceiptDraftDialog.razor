@@ -6,7 +6,7 @@
 @namespace GroupSplit.App.Shared.Components
 @inject IReceiptCommands Receipts
 
-<MudDialog Class="gs-sheet gs-editable-receipt-dialog">
+<EmbeddableDialog Embedded="Embedded" Class="@(Embedded ? "gs-editable-receipt-dialog" : "gs-sheet gs-editable-receipt-dialog")">
     <TitleContent>
         <MudText Typo="Typo.h5" Class="font-weight-bold">
             @DialogTitle
@@ -216,7 +216,7 @@
             @(_saving ? Loc["Saving…"].Value : PrimaryActionText)
         </MudButton>
     </DialogActions>
-</MudDialog>
+</EmbeddableDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
@@ -228,6 +228,21 @@
 
     /// <summary>The already saved bill, when this dialog is correcting an itemized receipt.</summary>
     [Parameter] public ReceiptResponse? Receipt { get; set; }
+
+    /// <summary>
+    /// Drawn as a panel of the dialog already open rather than on top of it. The dialog it
+    /// sits in is not this one's to close, so the outcome is raised instead.
+    /// </summary>
+    [Parameter] public bool Embedded { get; set; }
+
+    /// <summary>Embedded: the bill saved to the expense.</summary>
+    [Parameter] public EventCallback<ReceiptResponse> Saved { get; set; }
+
+    /// <summary>Embedded, with no expense yet: the bill to record it with.</summary>
+    [Parameter] public EventCallback<SaveReceiptRequest> Drafted { get; set; }
+
+    /// <summary>Embedded: put away without saving.</summary>
+    [Parameter] public EventCallback Canceled { get; set; }
 
     private decimal _subtotal;
     private decimal _tax;
@@ -521,8 +536,14 @@
                 var saved = IsTextOnlyEdit()
                     ? await SaveTextOnlyEditAsync(transactionId, request)
                     : await Receipts.SaveAsync(transactionId, request);
-                if (saved is not null)
+                if (saved is not null && Embedded)
+                    await Saved.InvokeAsync(saved);
+                else if (saved is not null)
                     MudDialog.Close(DialogResult.Ok(saved));
+            }
+            else if (Embedded)
+            {
+                await Drafted.InvokeAsync(request);
             }
             else
             {
@@ -604,7 +625,13 @@
         return await Receipts.PatchItemAsync(transactionId, item.Id!.Value, patch);
     }
 
-    private void Cancel() => MudDialog.Cancel();
+    private async Task Cancel()
+    {
+        if (Embedded)
+            await Canceled.InvokeAsync();
+        else
+            MudDialog.Cancel();
+    }
 
     private string? GetItemNameError(EditableLine item) =>
         ValidateItemName(item.Name).FirstOrDefault();

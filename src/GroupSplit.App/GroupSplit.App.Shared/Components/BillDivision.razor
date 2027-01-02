@@ -4,7 +4,6 @@
 @namespace GroupSplit.App.Shared.Components
 @inject IReceiptCommands Bills
 @inject ISplitRuleCommands Rules
-@inject IDialogService Dialogs
 
 @*
     The bill, as an answer to "how is this divided".
@@ -196,9 +195,14 @@
             <div class="is-total"><dt>@Loc["Total"]</dt><dd class="gs-num">@Receipt.Total.ToMoney()</dd></div>
         </dl>
 
-        <MudButton Variant="Variant.Text" Class="gs-btn-quiet" Size="Size.Small"
-                   StartIcon="@Icons.Material.Rounded.Add"
-                   OnClick="CreateRule" Disabled="_busy">@Loc["New split rule for this group"]</MudButton>
+        @* A wrong price is fixed from here rather than from a receipts view a door away. No
+           button for a new group rule: a line split differently is tapped on the line. *@
+        @if (EditRequested.HasDelegate && Receipt.CanEdit && !IsDraft)
+        {
+            <MudButton Variant="Variant.Text" Class="gs-btn-quiet" Size="Size.Small"
+                       StartIcon="@Icons.Material.Rounded.Edit"
+                       OnClick="@(() => EditRequested.InvokeAsync(Receipt))" Disabled="_busy">@Loc["Edit receipt"]</MudButton>
+        }
 
         @* One sentence per element. Razor keeps the source's line breaks and indentation, so
            a sentence wrapped across two lines is printed with the wrap inside it. *@
@@ -258,6 +262,9 @@
     /// and not an Action: the caller re-reads its preview in response, which is async.
     /// </remarks>
     [Parameter] public EventCallback<ReceiptResponse> ReceiptChanged { get; set; }
+
+    /// <summary>Opens the bill's editor, where a price or a fee on it is wrong.</summary>
+    [Parameter] public EventCallback<ReceiptResponse> EditRequested { get; set; }
 
     /// <summary>The rule the expense's category divides by, or null under no category.</summary>
     [Parameter] public Guid? CategoryRuleId { get; set; }
@@ -440,18 +447,6 @@
             }
         }
         finally { _busy = false; }
-    }
-
-    private async Task CreateRule()
-    {
-        if (!_ready || _busy || GroupId is not { } groupId) return;
-
-        var dialog = await Dialogs.ShowAsync<CreateRuleDialog>(Loc["New item split rule"].Value,
-            new DialogParameters<CreateRuleDialog> { { d => d.GroupId, groupId } });
-
-        await dialog.Result;
-
-        await Load();
     }
 
     /// <summary>

@@ -705,11 +705,12 @@
 /* Small disclosures use one stable triangle label; receipts open a dedicated view. */
 .gs-disclosure-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--gs-line-strong); border-radius: var(--gs-radius-pill); background: var(--gs-surface-2); color: var(--gs-ink); font: 700 .75rem var(--gs-font-body); text-align: left; cursor: pointer; }
 .gs-disclosure-toggle:focus-visible { outline: 2px solid var(--gs-teal); outline-offset: 3px; border-radius: 4px; }
-.gs-receipt-workspace { max-height: 90dvh; }
-.gs-receipt-workspace > .mud-dialog-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
-.gs-receipt-workspace .gs-receipt-itemized-panel { overflow: visible; }
-
-.gs-receipt-workspace .gs-slip-lines { max-height: none; overflow: visible; overscroll-behavior: auto; }
+/* The receipts and the receipt editor as panels of the expense dialog: the dialog scrolls, not the slip inside it. */
+.gs-receipts-panel .gs-receipt-itemized-panel { overflow: visible; }
+.gs-receipts-panel .gs-slip-lines { max-height: none; overflow: visible; overscroll-behavior: auto; }
+.gs-dialog-panel-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 16px; }
+.gs-panel-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gs-panel-head .gs-dialog-title { min-width: 0; }
 
 .gs-expense-chip.is-readonly { cursor: default; max-width: 100%; height: auto; min-height: 36px; white-space: normal; overflow-wrap: anywhere; }
 
