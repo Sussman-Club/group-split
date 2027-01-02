@@ -1,3 +1,4 @@
+using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking.Suggestions;
 using Moq;
 using System.Net;
@@ -41,6 +42,44 @@ public class SupportReportsEndpointTest : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var history = await db.Set<SupportTicketStatusChange>().SingleAsync(x => x.TicketId == created.Id, ct);
         Assert.Equal(SupportTicketStatus.New, history.ToStatus);
+    }
+
+    [Fact]
+    public async Task Reports_are_listed_by_their_latest_activity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var first = await CreateAsync("First question", ct);
+        var second = await CreateAsync("Second question", ct);
+        (await _host.Client.PostAsJsonAsync($"/support-reports/{first.Id}/messages", new CreateSupportMessageRequest { Body = "Any news?" }, ct)).EnsureSuccessStatusCode();
+        var mine = (await _host.Client.GetFromJsonAsync<List<SupportReportResponse>>("/support-reports", ct))!;
+        Assert.Equal([first.Id, second.Id], mine.Select(r => r.Id));
+        Assert.True(mine[0].UpdatedAt > first.UpdatedAt);
+        Assert.Equal(second.CreatedAt, second.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task A_staff_note_does_not_date_the_report()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var first = await CreateAsync("First question", ct);
+        var second = await CreateAsync("Second question", ct);
+        using (var scope = _host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<SupportTicketService>()
+                .AddNoteAsync(first.Id, new CreateSupportNoteRequest("Looks like a duplicate"), Guid.NewGuid(), ct);
+        }
+
+        var mine = (await _host.Client.GetFromJsonAsync<List<SupportReportResponse>>("/support-reports", ct))!;
+
+        Assert.Equal([second.Id, first.Id], mine.Select(r => r.Id));
+        Assert.Equal(first.CreatedAt, mine[1].UpdatedAt);
+    }
+
+    private async Task<SupportReportResponse> CreateAsync(string description, CancellationToken ct)
+    {
+        var response = await _host.Client.PostAsJsonAsync("/support-reports", new CreateSupportReportRequest { Description = description }, ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<SupportReportResponse>(ct))!;
     }
 
     [Fact]
