@@ -3,6 +3,7 @@ using GroupSplit.API.Services.BackgroundJobs;
 using GroupSplit.API.Services.Banking;
 using GroupSplit.API.Services.ReceiptForwarding;
 using GroupSplit.Data;
+using GroupSplit.Jobs;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
@@ -141,7 +142,14 @@ public static class WebhooksApi
                         .ToList();
                     foreach (var owner in owners)
                     {
-                        foreach (var file in files)
+                        // No file attached: the receipt is the email itself, as an online order
+                        // confirmation usually is. Pictures the body shows go with it: the
+                        // confirmation's logos, which the job skips as small, or a photo pasted
+                        // into the message.
+                        IEnumerable<IJob> imports = files.Count == 0 || embedded
+                            ? [new ImportForwardedEmailBody(owner, emailId), .. files.Select(file => new ImportForwardedReceipt(owner, emailId, file, Embedded: true))]
+                            : files.Select(file => new ImportForwardedReceipt(owner, emailId, file));
+                        foreach (var import in imports)
                         {
                             if (!limiter.TryAcquire(owner))
                             {
@@ -150,7 +158,7 @@ public static class WebhooksApi
                                 break;
                             }
 
-                            jobs.Enqueue(new ImportForwardedReceipt(owner, emailId, file, embedded));
+                            jobs.Enqueue(import);
                         }
                     }
 
