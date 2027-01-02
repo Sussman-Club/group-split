@@ -76,7 +76,7 @@
                         <summary><span><strong>@report.Title</strong><small>@TypeLabel(report.Type) · @Loc["Updated {0}", Clock.Local(report.UpdatedAt).ToString("d MMM yyyy")]</small></span><span class="gs-tag @StatusTone(report.Status)">@StatusLabel(report.Status)</span></summary>
                         <p class="support-description">@report.Description</p>
                         <small class="gs-muted">@Loc["Report ID"]: @report.Id</small>
-                        @if (_opened == report.Id) { <SupportConversation @ref="_conversation" TicketId="report.Id" ForReporter="true" OnPosted="LoadAsync" /> }
+                        @if (_opened == report.Id) { <SupportConversation @ref="_conversation" TicketId="report.Id" ForReporter="true" OnPosted="PostedAsync" /> }
                         else { <button class="staff-button" type="button" @onclick="() => ShowAsync(report.Id)">@(waiting ? Loc["Reply"] : Loc["Open conversation"])</button> }
                     </details>
                 }
@@ -114,6 +114,16 @@
         try { _reports = [.. await Reports.ListAsync()]; }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { _loadFailed = true; }
         finally { _loading = false; }
+    }
+
+    /// <summary>
+    /// A reply reopens a closed conversation, so the list follows it to the open ones rather
+    /// than leaving the thread just answered off the page.
+    /// </summary>
+    private async Task PostedAsync()
+    {
+        await LoadAsync();
+        if (_opened is { } id && _reports.FirstOrDefault(r => r.Id == id) is { } opened) _showClosed = IsClosed(opened);
     }
 
     private async Task SendAsync()

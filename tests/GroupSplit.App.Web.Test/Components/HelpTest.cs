@@ -140,6 +140,24 @@ public class HelpTest : ComponentTest
         Assert.Equal("Reply sent.", page.Find(".staff-success").TextContent);
     }
 
+    /// <summary>A reply reopens the only closed conversation, and the list follows it.</summary>
+    [Fact]
+    public async Task Replying_to_a_closed_conversation_keeps_it_on_screen()
+    {
+        var done = Report("All done", "Resolved", Now);
+        _reports.SetupSequence(r => r.ListAsync()).ReturnsAsync([done]).ReturnsAsync([done with { Status = "New" }]);
+        var page = Render<Help>();
+        await page.FindAll(".support-filter button")[1].ClickAsync();
+        await page.FindAll(".support-report button").Single(b => b.TextContent == "Open conversation").ClickAsync();
+        await page.Find(".staff-message-compose textarea").ChangeAsync(new() { Value = "It happened again" });
+
+        await page.Find(".staff-message-compose").SubmitAsync();
+
+        page.WaitForAssertion(() => Assert.Contains("All done", page.Find(".support-list").TextContent));
+        Assert.DoesNotContain("No open conversations.", page.Markup);
+        Assert.Single(page.FindAll(".staff-conversation"));
+    }
+
     private static SupportReportResponse Report(string title, string status, DateTimeOffset updated) =>
         new(Guid.NewGuid(), "Support", status, title, title, null, updated.AddDays(-1), updated);
 }
