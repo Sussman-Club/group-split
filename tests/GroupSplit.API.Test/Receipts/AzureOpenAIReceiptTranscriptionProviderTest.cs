@@ -273,7 +273,8 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
     public async Task Money_comes_back_in_cents_and_quantities_and_rates_to_what_a_bill_keeps()
     {
         var provider = new AzureOpenAIReceiptTranscriptionProvider(
-            new StubChatClient("{\"subtotal\":10.004,\"tax\":0.8255,\"tip\":1.005,\"total\":11.8345," +
+            new StubChatClient("{\"subtotal\":10.004,\"tax\":0.8255,\"total\":11.8345," +
+                "\"charges\":[{\"name\":null,\"kind\":\"tip\",\"basis\":\"items\",\"amount\":1.005,\"rate\":null,\"taxAmount\":null,\"taxRate\":null}]," +
                 "\"items\":[{\"name\":\"Bananas\",\"unitPrice\":3.33333,\"quantity\":3.00049," +
                 "\"totalPrice\":10.004,\"taxAmount\":0.8255,\"taxRate\":8.250049,\"isTaxable\":true}," +
                 "{\"name\":\"Bag\",\"unitPrice\":0.1,\"quantity\":0,\"totalPrice\":0.1,\"taxAmount\":0,\"taxRate\":825}]}"),
@@ -285,7 +286,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProviderTest
 
         Assert.Equal(10.00m, receipt.Subtotal);
         Assert.Equal(0.83m, receipt.Tax);
-        Assert.Equal(1.01m, receipt.Tip);
+        Assert.Equal(1.01m, Assert.Single(receipt.Charges).Amount);
         Assert.Equal(11.83m, receipt.Total);
         var bananas = receipt.Items[0];
         Assert.Equal(3.33m, bananas.UnitPrice);

@@ -142,8 +142,8 @@
                 <dd>@Receipt.Subtotal.ToMoney()</dd>
             </div>
 
-            @* Tax and tip only where there are any: a supermarket receipt has neither, and
-               two rows of 0.00 say nothing. *@
+            @* Tax and charges only where there are any: a supermarket receipt has neither,
+               and two rows of 0.00 say nothing. *@
             @if (Receipt.Tax != 0)
             {
                 <div>
@@ -152,11 +152,11 @@
                 </div>
             }
 
-            @if (Receipt.Tip != 0)
+            @foreach (var charge in Receipt.Charges)
             {
                 <div>
-                    <dt>@Loc["Tip"]</dt>
-                    <dd>@Receipt.Tip.ToMoney()</dd>
+                    <dt>@ReceiptChargeCopy.Label(charge)@if (charge.Rate is { } rate) { <text> · @rate.ToString("0.####")%</text> }</dt>
+                    <dd>@charge.Amount.ToMoney()</dd>
                 </div>
             }
 
@@ -290,7 +290,7 @@
                 same.First().TaxRate,
                 same.First().IsTaxable,
                 same.First().SplitRuleVersionId is null,
-                same.First().SplitRuleName,
+                same.First().RuleName(),
                 same.First().Description))
     ];
 

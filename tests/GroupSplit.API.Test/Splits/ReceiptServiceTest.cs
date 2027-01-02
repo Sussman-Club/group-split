@@ -125,6 +125,26 @@ public class ReceiptServiceTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.Equal(-11m, expense.Splits.Single(split => split.UserId == other).Amount);
     }
 
+    /// <summary>Something bought and something returned on one receipt, whichever way the money ends up going.</summary>
+    [Theory]
+    [InlineData(50, -20, 2.40, 16.20)]
+    [InlineData(20, -50, -2.40, -16.20)]
+    [InlineData(50, -20, -1.60, 14.20)]
+    public async Task An_exchange_is_split_for_what_it_came_to(decimal bought, decimal returned, decimal tax, decimal each)
+    {
+        var (group, _, _, _) = await TwoPeople();
+        var even = await Rules.Create(new CreateSplitRuleRequest
+        {
+            GroupId = group,
+            Name = "Both",
+            Definition = new EvenSplitRuleDto()
+        }, Ct);
+        var expense = await Refund(group, bought + returned + tax,
+            [Item("Bought", bought, even.Current!.Id), Item("Returned", returned, even.Current!.Id)], tax);
+
+        Assert.All(expense.Splits, split => Assert.Equal(each, split.Amount));
+    }
+
     [Fact]
     public async Task A_refund_does_not_charge_somebody_who_returned_nothing()
     {

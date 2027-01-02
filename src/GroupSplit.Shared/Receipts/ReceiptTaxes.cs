@@ -4,6 +4,20 @@ public readonly record struct ReceiptTaxLine(decimal TotalPrice, decimal TaxAmou
 
 public static class ReceiptTaxes
 {
+    /// <summary>A bill's lines and then its charges, as the tax calculation reads them.</summary>
+    public static ReceiptTaxLine[] Lines(SaveReceiptRequest receipt) =>
+    [
+        .. receipt.Items.Select(item => new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)),
+        .. receipt.Charges.Select(charge => ReceiptCharges.TaxLine(charge.Amount, charge.TaxAmount, charge.TaxRate))
+    ];
+
+    /// <summary>The bill with the taxes <see cref="Lines"/> was worked out into written back.</summary>
+    public static SaveReceiptRequest WithTaxes(SaveReceiptRequest receipt, IReadOnlyList<decimal> taxes) => receipt with
+    {
+        Items = [.. receipt.Items.Select((item, index) => item with { TaxAmount = taxes[index] })],
+        Charges = [.. receipt.Charges.Select((charge, index) => charge with { TaxAmount = taxes[receipt.Items.Count + index] })]
+    };
+
     /// <summary>Allocates otherwise unassigned tax by price, retaining explicit line tax and exemptions.</summary>
     /// <remarks>A refund's tax is negative and goes on the returned lines, which are negative too.</remarks>
     public static decimal[]? DistributeUnassigned(decimal totalTax, IReadOnlyList<ReceiptTaxLine> items)

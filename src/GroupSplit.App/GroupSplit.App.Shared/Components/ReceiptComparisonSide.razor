@@ -73,5 +73,5 @@
             row.Receipt.Items.Select(item => new ReceiptItemResponse(item.Id ?? Guid.NewGuid(), item.Name, item.UnitPrice, item.Quantity,
                 item.TotalPrice, item.TaxAmount, null, null, null)
             { NormalizedName = item.NormalizedName ?? string.Empty, Description = item.Description, TaxRate = item.TaxRate, IsTaxable = item.IsTaxable }).ToList())
-        { MerchantName = row.Receipt.MerchantName, PurchaseDate = row.Receipt.PurchaseDate };
+        { MerchantName = row.Receipt.MerchantName, PurchaseDate = row.Receipt.PurchaseDate, Charges = row.Receipt.Charges };
 }

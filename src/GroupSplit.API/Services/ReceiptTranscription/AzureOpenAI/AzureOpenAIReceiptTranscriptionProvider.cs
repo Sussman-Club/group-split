@@ -42,7 +42,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
 
         Returns and refunds
         - A refund, return or credit receipt gives money back. Its returned items, their tax,
-          the subtotal, tax, tip and total are negative, also when the receipt prints them
+          the subtotal, tax, charges and total are negative, also when the receipt prints them
           without a minus under a heading such as REFUND. Quantity stays positive.
         - Where lines carry their own signs, copy each one, including a trailing minus such
           as 21.99-. A coupon taken back on a return is printed without a minus among returned
@@ -61,7 +61,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
         - Read the document's decimal convention: 1.234,56 and 1,234.56 both mean 1234.56.
           Return plain decimal numbers, without currency symbols or thousands separators.
 
-        Tax and tip: extract evidence; the backend calculates
+        Tax: extract evidence; the backend calculates
         - tax is tax added to line prices. If prices include tax and a tax block only restates
           it, set receipt tax and line taxAmount to 0 to avoid counting it twice.
         - taxAmount is the printed signed item tax, including explicit zero or coupon tax.
@@ -69,11 +69,28 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
           spread receipt tax: code applies rates, allocates residual tax and rounds to cents.
         - taxRate is the printed percentage in percentage points: 8% is 8, not 0.08. Use null
           if no rate is identified. Apply printed tax-code legends to their matching lines.
+          A line marked with several taxes, such as GST and QST, or state and city tax, gets
+          the sum of their rates.
         - isTaxable is true when established by a printed tax flag, positive tax/rate, or an
           explicit receipt-wide taxable statement; false when explicitly exempt; otherwise
           null. Zero tax alone does not establish exemption. Do not infer tax law from an
           item name or assume unidentified items are taxable.
-        - Put service, cover and gratuity charges in tip. Use 0 for absent receipt tax or tip.
+        - Use 0 for absent receipt tax.
+
+        Charges
+        - charges are amounts added to the bill that are not items and not tax, in printed
+          order: tip, gratuity, service charge, cover, delivery, bag, packaging, booking,
+          convenience, card or payment surcharges. Use [] when there are none.
+        - name is the printed label, or null when none is printed. kind is tip for a tip or
+          gratuity, suggested or added, and fee for every other charge.
+        - amount is the printed signed amount, going the way the total goes. A fee the store
+          keeps from money it pays back, such as a restocking fee, is a positive item instead.
+        - rate is the printed percentage of the charge in percentage points, or null.
+        - basis is runningTotal when the charge is worked out on an amount that already
+          includes tax or earlier charges, such as a card surcharge on the total; otherwise
+          items, including flat charges and tips on the subtotal.
+        - taxAmount is the printed tax on the charge, or null; taxRate its printed tax rate,
+          or null. A charge's tax is part of receipt tax.
 
         Receipt identity
         - For an Amazon order, set identityKind to amazon and identityValue to the printed
@@ -102,7 +119,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
         Merchant and totals
         - merchantName is the printed merchant, normalized only when unambiguous; otherwise
           retain its printed name.
-        - subtotal represents all signed item totals, excluding added tax and tip. total is
+        - subtotal represents all signed item totals, excluding added tax and charges. total is
           the printed grand total. Check the lines against subtotal and grand total; re-read
           uncertain lines on disagreement. Preserve the printed grand total and real line
           amounts if the receipt still disagrees; never invent an adjustment or omit a line.
@@ -243,13 +260,15 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
             .. (receipt.Items ?? []).OfType<AzureReceiptItem>().Select(ToItem).OfType<TranscribedReceiptItem>()
         ];
 
+        var subtotal = RoundMoney(receipt.Subtotal);
         return new TranscribedReceipt(
-            RoundMoney(receipt.Subtotal),
+            subtotal,
             RoundMoney(receipt.Tax),
-            RoundMoney(receipt.Tip),
             RoundMoney(receipt.Total),
             ReceiptTaxRates.Normalize(RoundMoney(receipt.Tax), items))
         {
+            Charges = [.. (receipt.Charges ?? []).OfType<AzureReceiptCharge>().Select(charge => ToCharge(charge, subtotal))
+                .Where(charge => charge.Amount != 0m || charge.TaxAmount != 0m)],
             MerchantName = Clip(receipt.MerchantName, MerchantNameLength),
             // A warehouse receipt's date is read a second time for its identity.
             PurchaseDate = PurchaseDateFrom(receipt.PurchaseDate, today) ?? PurchaseDateFrom(receipt.WarehouseDate, today),
@@ -292,6 +311,26 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
         {
             TaxRate = item.TaxRate,
             IsTaxable = item.IsTaxable
+        };
+    }
+
+    private static ReceiptChargeDto ToCharge(AzureReceiptCharge charge, decimal subtotal)
+    {
+        var amount = RoundMoney(charge.Amount);
+        var tax = RoundMoney(charge.TaxAmount ?? 0m);
+        return new ReceiptChargeDto
+        {
+            Name = Clip(charge.Name, MerchantNameLength),
+            Kind = string.Equals(charge.Kind, "tip", StringComparison.OrdinalIgnoreCase)
+                ? ReceiptChargeKind.Tip
+                : ReceiptChargeKind.Fee,
+            Basis = string.Equals(charge.Basis, "runningTotal", StringComparison.OrdinalIgnoreCase)
+                ? ReceiptChargeBasis.RunningTotal
+                : ReceiptChargeBasis.Items,
+            Amount = amount,
+            Rate = ReceiptTaxRates.Normalize(charge.Rate, subtotal, amount),
+            TaxAmount = tax,
+            TaxRate = ReceiptTaxRates.Normalize(charge.TaxRate, amount, tax)
         };
     }
 
@@ -387,11 +426,23 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
         public decimal Subtotal { get; init; }
         [JsonPropertyName("tax")]
         public decimal Tax { get; init; }
-        [JsonPropertyName("tip")]
-        public decimal Tip { get; init; }
         [JsonPropertyName("total")]
         public decimal Total { get; init; }
         [JsonPropertyName("items")] public IReadOnlyList<AzureReceiptItem> Items { get; init; } = [];
+        [JsonPropertyName("charges")] public IReadOnlyList<AzureReceiptCharge> Charges { get; init; } = [];
+    }
+
+    internal sealed class AzureReceiptCharge
+    {
+        [JsonPropertyName("name")] public string? Name { get; init; }
+        /// <summary>tip or fee. A string, so an unexpected word reads as a fee rather than failing the reading.</summary>
+        [JsonPropertyName("kind")] public string? Kind { get; init; }
+        /// <summary>items or runningTotal.</summary>
+        [JsonPropertyName("basis")] public string? Basis { get; init; }
+        [JsonPropertyName("amount")] public decimal Amount { get; init; }
+        [JsonPropertyName("rate")] public decimal? Rate { get; init; }
+        [JsonPropertyName("taxAmount")] public decimal? TaxAmount { get; init; }
+        [JsonPropertyName("taxRate")] public decimal? TaxRate { get; init; }
     }
 
     internal sealed class AzureReceiptItem

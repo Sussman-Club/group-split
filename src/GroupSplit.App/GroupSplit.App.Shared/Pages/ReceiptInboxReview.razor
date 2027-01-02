@@ -223,7 +223,7 @@ else if (_row is { } row)
                 NormalizedName = item.NormalizedName ?? string.Empty,
                 Description = item.Description, TaxRate = item.TaxRate, IsTaxable = item.IsTaxable
             }).ToList())
-        { MerchantName = row.Receipt.MerchantName, PurchaseDate = row.Receipt.PurchaseDate };
+        { MerchantName = row.Receipt.MerchantName, PurchaseDate = row.Receipt.PurchaseDate, Charges = row.Receipt.Charges };
     private Task OpenExpense(Guid id) => Dialogs.ShowAsync<TransactionDetailsDialog>(Loc["Transaction Details"].Value,
         new DialogParameters<TransactionDetailsDialog> { { x => x.TransactionId, id } }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium });
     private Task SetIgnored() => Run(async () =>

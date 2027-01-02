@@ -117,6 +117,9 @@ public sealed class ReceiptTaxesTest
             }
             Assert.Equal(amounts, ReceiptTaxes.Calculate(printedTax,
                 items.Select((item, index) => item with { TaxAmount = amounts[index] }).ToArray()));
+            // Returning the same receipt gives back exactly what was charged, line by line.
+            Assert.Equal(amounts.Select(amount => -amount), ReceiptTaxes.Calculate(-printedTax,
+                items.Select(item => item with { TotalPrice = -item.TotalPrice }).ToArray()));
         }
     }
 

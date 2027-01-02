@@ -1524,9 +1524,6 @@
   <data name="A receipt draft or saved receipt is required." xml:space="preserve">
     <value>Se necesita un borrador de recibo o un recibo guardado.</value>
   </data>
-  <data name="A rule divides its line's price, the tax on it, and its share of the tip." xml:space="preserve">
-    <value>Una regla reparte el precio del artículo, su impuesto y su parte de la propina.</value>
-  </data>
   <data name="A rule keeps the shape it was written with." xml:space="preserve">
     <value>Una regla conserva su tipo original.</value>
   </data>
@@ -1715,9 +1712,6 @@
   </data>
   <data name="Change destination for {0} on {1:d}" xml:space="preserve">
     <value>Cambiar el destino de {0} del {1:d}</value>
-  </data>
-  <data name="Change receipt file" xml:space="preserve">
-    <value>Cambiar archivo del recibo</value>
   </data>
   <data name="Changing the division starts a new version of it" xml:space="preserve">
     <value>Cambiar el reparto crea una nueva versión</value>
@@ -2154,8 +2148,8 @@
   <data name="In use by a category" xml:space="preserve">
     <value>Utilizada por una categoría</value>
   </data>
-  <data name="Include coupons as negative lines and free items as zero lines." xml:space="preserve">
-    <value>Registra los cupones como importes negativos y los artículos gratis con importe cero.</value>
+  <data name="Include coupons and returned items as negative lines, and free items as zero lines." xml:space="preserve">
+    <value>Registra los cupones y los artículos devueltos con importe negativo, y los artículos gratis con importe cero.</value>
   </data>
   <data name="Install Group Split, then open it and sign in with your usual account." xml:space="preserve">
     <value>Instala Group Split, ábrelo e inicia sesión con tu cuenta habitual.</value>
@@ -2310,9 +2304,6 @@
   <data name="Needs a decision" xml:space="preserve">
     <value>Necesita una decisión</value>
   </data>
-  <data name="New item split rule" xml:space="preserve">
-    <value>Nueva regla para artículos</value>
-  </data>
   <data name="New join link for {0}. Any link you shared before has stopped working." xml:space="preserve">
     <value>Nuevo enlace de acceso para {0}. Los anteriores ya no funcionan.</value>
   </data>
@@ -2321,9 +2312,6 @@
   </data>
   <data name="New link for {0} copied. The old one no longer works." xml:space="preserve">
     <value>Nuevo enlace de {0} copiado. El anterior ya no funciona.</value>
-  </data>
-  <data name="New split rule for this group" xml:space="preserve">
-    <value>Nueva regla de reparto para este grupo</value>
   </data>
   <data name="New transactions from your bank will show up here." xml:space="preserve">
     <value>Los movimientos nuevos de tu banco aparecerán aquí.</value>
@@ -2972,9 +2960,6 @@
   </data>
   <data name="Stop offering this category" xml:space="preserve">
     <value>Dejar de ofrecer esta categoría</value>
-  </data>
-  <data name="Subtotal, tax, and tip must add up to the total." xml:space="preserve">
-    <value>El subtotal, impuesto y propina deben sumar el total.</value>
   </data>
   <data name="Suggested for this payment. Change it if it is not right." xml:space="preserve">
     <value>Sugerencia para este pago. Cámbiala si no es correcta.</value>
@@ -6252,27 +6237,6 @@
   <data name="{0} files were left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time." xml:space="preserve">
     <value>Se dejaron fuera {0} archivos: solo se pueden leer como recibo fotos y PDF de hasta 10 MB, 20 por vez.</value>
   </data>
-  <data name="Receipt subtotal, tax, tip, and total must have at most two decimal places." xml:space="preserve">
-    <value>El subtotal, el impuesto, la propina y el total deben tener como máximo dos decimales.</value>
-  </data>
-  <data name="The tip must be positive on a purchase and negative on a refund." xml:space="preserve">
-    <value>La propina debe ser positiva en una compra y negativa en una devolución.</value>
-  </data>
-  <data name="The amounts are negative because the store gave this money back." xml:space="preserve">
-    <value>Los importes son negativos porque la tienda devolvió este dinero.</value>
-  </data>
-  <data name="Did you return something? Mark it as a refund to record the money coming back." xml:space="preserve">
-    <value>¿Devolviste algo? Márcalo como devolución para registrar el dinero que vuelve.</value>
-  </data>
-  <data name="Refund" xml:space="preserve">
-    <value>Devolución</value>
-  </data>
-  <data name="Returned items are negative. A coupon taken back or a fee kept by the store is positive." xml:space="preserve">
-    <value>Los artículos devueltos son negativos. Un cupón anulado o un cargo que se queda la tienda es positivo.</value>
-  </data>
-  <data name="Total refunded" xml:space="preserve">
-    <value>Total devuelto</value>
-  </data>
   <data name="We couldn't find a date on this receipt. Add the day if you know it." xml:space="preserve">
     <value>No encontramos la fecha en este recibo. Añade el día si lo sabes.</value>
   </data>
@@ -6284,5 +6248,89 @@
   </data>
   <data name="This is money coming in, so it can only be linked to a refund. Add it as a new one instead." xml:space="preserve">
     <value>Es dinero que entra, así que solo se puede vincular a una devolución. Añádelo como un movimiento nuevo.</value>
+  </data>
+  <data name="Total received" xml:space="preserve">
+    <value>Total recibido</value>
+  </data>
+  <data name="Lines that brought money back are negative. A coupon taken back or a fee kept by the store is positive." xml:space="preserve">
+    <value>Las líneas que devolvieron dinero van en negativo. Un cupón que se retira o un cargo que se queda la tienda van en positivo.</value>
+  </data>
+  <data name="Receipt subtotal, tax, charges, and total must have at most two decimal places." xml:space="preserve">
+    <value>El subtotal, el impuesto, los cargos y el total del recibo deben tener como máximo dos decimales.</value>
+  </data>
+  <data name="A tip or fee must go the way the total goes: positive when you paid, negative when money came back." xml:space="preserve">
+    <value>Una propina o un cargo va en el mismo sentido que el total: positivo si pagaste, negativo si te devolvieron dinero.</value>
+  </data>
+  <data name="Subtotal, tax, tips and fees must add up to the total." xml:space="preserve">
+    <value>El subtotal, el impuesto, las propinas y los cargos deben sumar el total.</value>
+  </data>
+  <data name="A rule divides its line's price, the tax on it, and its share of the tip and fees." xml:space="preserve">
+    <value>Una regla divide el precio de su línea, el impuesto de esa línea y su parte de la propina y los cargos.</value>
+  </data>
+  <data name="Fee" xml:space="preserve">
+    <value>Cargo</value>
+  </data>
+  <data name="Charge amount" xml:space="preserve">
+    <value>Importe del cargo</value>
+  </data>
+  <data name="Tips and fees" xml:space="preserve">
+    <value>Propinas y cargos</value>
+  </data>
+  <data name="Service, delivery, a card surcharge: anything that is not an item." xml:space="preserve">
+    <value>Servicio, envío, recargo por tarjeta: todo lo que no es un artículo.</value>
+  </data>
+  <data name="Add tip" xml:space="preserve">
+    <value>Añadir propina</value>
+  </data>
+  <data name="Add fee" xml:space="preserve">
+    <value>Añadir cargo</value>
+  </data>
+  <data name="On the items" xml:space="preserve">
+    <value>Sobre los artículos</value>
+  </data>
+  <data name="On the total so far" xml:space="preserve">
+    <value>Sobre el total hasta aquí</value>
+  </data>
+  <data name="Remove charge" xml:space="preserve">
+    <value>Quitar cargo</value>
+  </data>
+  <data name="Works out the amount from the base below." xml:space="preserve">
+    <value>Calcula el importe sobre la base de abajo.</value>
+  </data>
+  <data name="Charged on" xml:space="preserve">
+    <value>Se cobra sobre</value>
+  </data>
+  <data name="Tax on this charge" xml:space="preserve">
+    <value>Impuesto de este cargo</value>
+  </data>
+  <data name="Who shares {0}" xml:space="preserve">
+    <value>Quién comparte {0}</value>
+  </data>
+  <data name="How it is shared" xml:space="preserve">
+    <value>Cómo se reparte</value>
+  </data>
+  <data name="Equally" xml:space="preserve">
+    <value>A partes iguales</value>
+  </data>
+  <data name="One share less for {0}" xml:space="preserve">
+    <value>Una parte menos para {0}</value>
+  </data>
+  <data name="One share more for {0}" xml:space="preserve">
+    <value>Una parte más para {0}</value>
+  </data>
+  <data name="Percentage for {0}" xml:space="preserve">
+    <value>Porcentaje de {0}</value>
+  </data>
+  <data name="These add up to {0}%. They have to come to 100%." xml:space="preserve">
+    <value>Suman {0} %. Tienen que sumar 100 %.</value>
+  </data>
+  <data name="Split on this line" xml:space="preserve">
+    <value>Reparto de esta línea</value>
+  </data>
+  <data name="Or use a saved split rule" xml:space="preserve">
+    <value>O usa una regla guardada</value>
+  </data>
+  <data name="Edit receipt" xml:space="preserve">
+    <value>Editar recibo</value>
   </data>
 </root>

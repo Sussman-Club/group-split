@@ -325,6 +325,52 @@ public class CreateTransactionDialogTest : ComponentTest
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// Using a checked receipt still has the place to look up and a filing to suggest: until
+    /// then the expense has only half of what the receipt gave it, and cannot be added.
+    /// </summary>
+    [Fact]
+    public async Task A_checked_receipt_keeps_the_form_locked_until_it_is_applied()
+    {
+        var receipt = new SaveReceiptRequest
+        {
+            Subtotal = 12m,
+            Total = 12m,
+            MerchantName = "Corner shop",
+            Items = [new ReceiptItemInput { Name = "Milk", Quantity = 1m, UnitPrice = 12m, TotalPrice = 12m }]
+        };
+        var receipts = new Mock<IReceiptCommands>();
+        receipts.Setup(service => service.TranscribeAsync(It.IsAny<Microsoft.AspNetCore.Components.Forms.IBrowserFile>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptDraftResponse("test", receipt));
+        Services.AddSingleton(receipts.Object);
+        var lookup = new TaskCompletionSource<IReadOnlyList<MerchantResponse>>();
+        var merchants = new Mock<IMerchantCommands>();
+        merchants.Setup(service => service.SearchAsync("Corner shop", It.IsAny<CancellationToken>()))
+            .Returns(lookup.Task);
+        Services.AddSingleton(merchants.Object);
+        var provider = Render<MudDialogProvider>();
+        await provider.InvokeAsync(() => Services.GetRequiredService<IDialogService>()
+            .ShowAsync<CreateTransactionDialog>("Add expense", new DialogParameters<CreateTransactionDialog>
+            {
+                { component => component.SelectedGroupId, GroupId }
+            }));
+        var picker = provider.FindComponent<ReceiptFilePicker>();
+        var reading = provider.InvokeAsync(() => picker.Instance.FileChanged.InvokeAsync(new Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs(
+            [new BufferedBrowserFile("receipt.jpg", "image/jpeg", DateTimeOffset.UtcNow, [1, 2, 3])])));
+        provider.WaitForAssertion(() => Assert.Single(provider.FindComponents<ReceiptDraftDialog>()));
+        var applying = provider.FindAll("button").Single(button => button.TextContent.Contains("Use this receipt")).ClickAsync(new MouseEventArgs());
+
+        provider.WaitForAssertion(() => Assert.True(provider.FindAll("button")
+            .Single(button => button.TextContent.Trim() == "Add expense").HasAttribute("disabled")));
+
+        lookup.SetResult([]);
+        await applying;
+        await reading;
+        provider.WaitForAssertion(() => Assert.Contains("Corner shop", provider.FindAll("button.gs-expense-chip").Single(button =>
+            button.GetAttribute("aria-label")!.StartsWith("where:")).TextContent));
+    }
+
     [Fact]
     public async Task A_suggested_rule_is_used_instead_of_a_category()
     {
