@@ -252,6 +252,7 @@ which falls back to its default.
 | `plaid-env` | variable `PLAID_ENV` | no, defaults to `Sandbox` | Which Plaid environment to talk to: `Sandbox` or `Production`. |
 | `plaid-redirect-uri` | variable `PLAID_REDIRECT_URI` | no | Optional. Where an OAuth bank returns to; empty keeps Plaid's popup flow. See [Linking a bank that redirects](#linking-a-bank-that-redirects). |
 | `bank-key-certificate` | secret `BANK_KEY_CERTIFICATE` | when bank sync is enabled, or whenever both Plaid credentials are set | PKCS#12 certificate, base64 encoded, that encrypts the bank access-token key ring. Missing then fails the publish, and outside Development the API refuses to start with Plaid configured and no certificate. Empty is only for local development. See [The bank access-token key ring](#the-bank-access-token-key-ring). |
+| `bank-key-previous-certificate` | secret `BANK_KEY_PREVIOUS_CERTIFICATE` | no | Only while replacing `bank-key-certificate`: the certificate it replaced. Empty the rest of the time. See [Replacing the certificate](#replacing-the-certificate). |
 | `azure-openai-enabled` | variable `AZURE_OPENAI_ENABLED` | no, defaults to `false` | Whether Azure OpenAI receipt transcription is enabled. |
 | `azure-openai-endpoint`, `azure-openai-model` | secrets `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_MODEL` | when Azure OpenAI is enabled | The v1 base URL and deployment/model name. The AppHost puts them in the `receipt-transcription` model reference. |
 | `azure-openai-api-key` | secret `AZURE_OPENAI_API_KEY` | when Azure OpenAI is enabled | Azure OpenAI API key. |
@@ -349,7 +350,7 @@ is itself encrypted with a certificate the deployment holds as a secret and the 
 never sees. Data Protection keeps doing what it is good at, rotating its keys and reading
 what older ones wrote, and the thing that unlocks it lives somewhere else.
 
-Generate one once, with a long life because rotating it is not wired up yet:
+Generate one with a long life:
 
 ```bash
 openssl req -x509 -newkey rsa:2048 -nodes -days 7300 \
@@ -463,6 +464,40 @@ while an unwrapped key and a token sat in it held both. Once step 3 is done, the
 it are dead at Plaid. Until then, and for any connection that could not be removed at
 Plaid, keep those backups as tightly held as the Plaid secret itself, and delete the ones
 nobody needs.
+
+### Replacing the certificate
+
+Replace it when it may have been seen by somebody who should not have it. Data Protection
+never rewraps a key it has stored, so pointing the API at a new certificate is not enough:
+every stored token would still be under a key only the old one opens, and the startup check
+would refuse to start. The API moves the ring itself while it is given both certificates.
+
+1. Generate a new certificate as above.
+2. On the `production` environment, set `BANK_KEY_PREVIOUS_CERTIFICATE` to the certificate in
+   use now (`base64 -w0` of its saved `.pfx`, since GitHub does not show a stored secret), set `BANK_KEY_CERTIFICATE` to the new one, and deploy.
+3. Before it accepts a request, the API (`BankKeyRingRotation`):
+   - revokes any key the old certificate wrapped that is not active yet;
+   - makes a key the new certificate wraps, unless new values are already written with one;
+   - checks that they are;
+   - re-encrypts every stored access token and pending link with it.
+
+   The `api` log says how many values it re-encrypted. Nobody has to stop linking banks
+   meanwhile.
+
+   From here the old certificate alone no longer starts the API. If this deploy fails later
+   on and Komodo puts the previous configuration back, the API stays down, with every token
+   still stored: fix what failed and deploy again with both certificates.
+4. If the log also warned that some values "could not be read with either certificate", find
+   out why first. The startup check reads only one stored token, so it would not notice.
+   Then delete `BANK_KEY_PREVIOUS_CERTIFICATE` and deploy again.
+
+The old keys stay in `DataProtectionKeys`, still wrapped with the old certificate, but nothing
+stored is encrypted with them any more.
+
+This does not change the tokens themselves. A copy of the database taken before step 2,
+together with the old certificate, still opens the same live tokens. If the old certificate
+leaked, treat those copies as bank credentials until the tokens are dead at Plaid: unlinking
+and linking again ends them, as in steps 3 and 5 of the section above.
 
 ## The sign-in key ring
 

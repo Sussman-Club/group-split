@@ -118,6 +118,7 @@ jobs:
           PLAID_ENV: ${{ vars.PLAID_ENV }}
           PLAID_REDIRECT_URI: ${{ vars.PLAID_REDIRECT_URI }}
           BANK_KEY_CERTIFICATE: ${{ secrets.BANK_KEY_CERTIFICATE }}
+          BANK_KEY_PREVIOUS_CERTIFICATE: ${{ secrets.BANK_KEY_PREVIOUS_CERTIFICATE }}
           PUSH_ENABLED: ${{ vars.PUSH_ENABLED || 'false' }}
           PUSH_PROJECT_ID: ${{ vars.PUSH_PROJECT_ID }}
           WEBPUSH_APIKEY: ${{ vars.WEBPUSH__APIKEY }}

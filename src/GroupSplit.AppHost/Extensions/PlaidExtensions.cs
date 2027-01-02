@@ -20,6 +20,8 @@ public static class PlaidExtensions
 
     private const string KeyRingCertificateParameterName = "bank-key-certificate";
 
+    private const string PreviousKeyRingCertificateParameterName = "bank-key-previous-certificate";
+
     extension<T>(IResourceBuilder<T> resource) where T : IResourceWithEnvironment
     {
         /// <summary>
@@ -94,6 +96,14 @@ public static class PlaidExtensions
                     + "encrypted with. Required whenever bank sync is on outside development. Generate one "
                     + "with the command in docs/deployment.md.");
 
+            // Only while the ring moves to a new certificate: the API re-encrypts what is
+            // stored and the parameter is emptied again. See docs/deployment.md.
+            var previousKeyCertificate = builder.AddOptionalParameter(
+                PreviousKeyRingCertificateParameterName, secret: true)
+                .WithDescription(
+                    "The bank key-ring certificate bank-key-certificate replaced, while the API moves the "
+                    + "stored tokens to the new one. Empty the rest of the time.");
+
             builder.Pipeline.AddStep(
                 "validate-plaid",
                 async context =>
@@ -109,7 +119,8 @@ public static class PlaidExtensions
                 .WithEnvironment("Plaid__Secret", secret)
                 .WithEnvironment("Plaid__Environment", environment)
                 .WithEnvironment("Plaid__RedirectUri", redirectUri)
-                .WithEnvironment("Banking__KeyRingCertificate", keyCertificate);
+                .WithEnvironment("Banking__KeyRingCertificate", keyCertificate)
+                .WithEnvironment("Banking__PreviousKeyRingCertificate", previousKeyCertificate);
         }
     }
 

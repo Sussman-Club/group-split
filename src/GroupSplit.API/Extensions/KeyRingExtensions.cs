@@ -44,13 +44,30 @@ public static class KeyRingExtensions
                 .SetApplicationName("GroupSplit");
 
             var certificate = options[nameof(BankingOptions.KeyRingCertificate)];
+            var previous = options[nameof(BankingOptions.PreviousKeyRingCertificate)];
 
             if (string.IsNullOrWhiteSpace(certificate))
             {
+                if (!string.IsNullOrWhiteSpace(previous))
+                {
+                    throw new InvalidOperationException(
+                        $"{BankingOptions.SectionName}:{nameof(BankingOptions.PreviousKeyRingCertificate)} is set but "
+                        + $"{BankingOptions.SectionName}:{nameof(BankingOptions.KeyRingCertificate)} is not, so there is "
+                        + "no certificate to move the key ring to.");
+                }
+
                 return builder;
             }
 
             protection.ProtectKeysWithCertificate(Load(certificate));
+
+            if (!string.IsNullOrWhiteSpace(previous))
+            {
+                // Reads what the old certificate wrapped; new keys are still wrapped with the
+                // current one only. BankKeyRingRotation does the rest at startup.
+                protection.UnprotectKeysWithAnyCertificate(
+                    Load(previous, nameof(BankingOptions.PreviousKeyRingCertificate)));
+            }
 
             return builder;
         }
@@ -66,7 +83,8 @@ public static class KeyRingExtensions
     /// the default writes it to a user key store, which a container does not really have and
     /// which would leave it on disk if it did.
     /// </remarks>
-    internal static X509Certificate2 Load(string base64Pkcs12)
+    internal static X509Certificate2 Load(string base64Pkcs12,
+        string setting = nameof(BankingOptions.KeyRingCertificate))
     {
         byte[] bytes;
 
@@ -77,7 +95,7 @@ public static class KeyRingExtensions
         catch (FormatException e)
         {
             throw new InvalidOperationException(
-                $"{BankingOptions.SectionName}:{nameof(BankingOptions.KeyRingCertificate)} is not valid base64. "
+                $"{BankingOptions.SectionName}:{setting} is not valid base64. "
                 + "It should be a PKCS#12 certificate, base64 encoded.", e);
         }
 
@@ -89,7 +107,7 @@ public static class KeyRingExtensions
             if (!certificate.HasPrivateKey)
             {
                 throw new InvalidOperationException(
-                    $"{BankingOptions.SectionName}:{nameof(BankingOptions.KeyRingCertificate)} has no private key, "
+                    $"{BankingOptions.SectionName}:{setting} has no private key, "
                     + "so it could wrap the key ring but never unwrap it.");
             }
 
@@ -98,7 +116,7 @@ public static class KeyRingExtensions
         catch (CryptographicException e)
         {
             throw new InvalidOperationException(
-                $"{BankingOptions.SectionName}:{nameof(BankingOptions.KeyRingCertificate)} could not be read as a "
+                $"{BankingOptions.SectionName}:{setting} could not be read as a "
                 + "PKCS#12 certificate.", e);
         }
     }
