@@ -1,0 +1,73 @@
+@namespace GroupSplit.App.Shared.Components
+@using GroupSplit.Shared
+@using GroupSplit.App.Shared.Services.Errors
+@inject IReceiptsClient Client
+@inject ApiErrorPresenter Errors
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<MudDialog Class="gs-receipt-forwarding-dialog">
+    <TitleContent><h2 class="gs-dialog-title">@Loc["Forward receipt emails"]</h2></TitleContent>
+    <DialogContent>
+        <p>@Loc["Forward an order confirmation or receipt email to this address. Attached PDFs and photos appear in your receipt inbox, ready to check before you add them to an expense."]</p>
+        @* Read-only and selectable, so it can be copied by hand when the clipboard says no. *@
+        <MudTextField T="string" Value="@Address" ReadOnly Variant="Variant.Outlined" Label="@Loc["Your forwarding address"]"
+                      Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Rounded.ContentCopy"
+                      AdornmentAriaLabel="@Loc["Copy the forwarding address"]" OnAdornmentClick="Copy" Class="gs-receipt-forwarding-address" />
+        <p class="gs-muted">@Loc["Only files attached to the email are read. Anyone with this address can send you receipts, so keep it to yourself."]</p>
+        @if (_confirmingRotation)
+        {
+            <div class="gs-receipt-forwarding-rotate" role="alert">
+                <p>@Loc["Emails sent to the current address will be ignored. Change the address in any forwarding rules you set up."]</p>
+                <div class="gs-btn-row">
+                    <MudButton Variant="Variant.Filled" Color="Color.Warning" Class="gs-btn-pill" Disabled="_busy" OnClick="Rotate">@Loc["Get a new address"]</MudButton>
+                    <MudButton Variant="Variant.Text" Disabled="_busy" OnClick="() => _confirmingRotation = false">@Loc["Keep this address"]</MudButton>
+                </div>
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (!_confirmingRotation)
+        {
+            <MudButton Variant="Variant.Text" Disabled="_busy" OnClick="() => _confirmingRotation = true">@Loc["Get a new address"]</MudButton>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="gs-btn-pill" StartIcon="@Icons.Material.Rounded.ContentCopy" OnClick="Copy">@Loc["Copy"]</MudButton>
+        <MudButton OnClick="Close">@Loc["Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public string Address { get; set; } = "";
+    private bool _confirmingRotation;
+    private bool _busy;
+
+    private async Task Copy()
+    {
+        var copied = false;
+        try { copied = await JS.InvokeAsync<bool>("gs.copy", Address); }
+        catch (JSException) { /* The clipboard is the browser's to refuse. The address is on screen either way. */ }
+        Snackbar.Add(copied ? Loc["Forwarding address copied."].Value : Loc["Could not copy it. Select the address and copy it by hand."].Value,
+            copied ? Severity.Success : Severity.Warning);
+    }
+
+    private async Task Rotate()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            ReceiptForwardingResponse? rotated = null;
+            if (await Errors.TryAsync(async () => rotated = await Client.RotateReceiptForwardingAddressAsync(), Loc["Could not change the forwarding address."].Value)
+                && rotated?.Address is { } address)
+            {
+                Address = address;
+                _confirmingRotation = false;
+                Snackbar.Add(Loc["You have a new forwarding address."].Value, Severity.Success);
+            }
+        }
+        finally { _busy = false; }
+    }
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(Address));
+}

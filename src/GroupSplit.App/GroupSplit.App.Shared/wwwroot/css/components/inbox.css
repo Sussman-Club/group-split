@@ -252,7 +252,8 @@
 /* The heading row keeps the height of the import button even where there is none, so both inbox headers line up. */
 .gs-receipt-context { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(40px, auto) auto; align-items: center; column-gap: 12px; }
 .gs-receipt-context > .gs-muted { grid-column: 1 / -1; }
-.gs-receipt-context .gs-receipt-import-action { justify-self: end; min-height: 40px; white-space: nowrap; }
+.gs-receipt-context-actions { justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
+.gs-receipt-context-actions .mud-button-root { min-height: 40px; white-space: nowrap; }
 .gs-receipt-import-help { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--gs-line); border-radius: var(--gs-radius); background: var(--gs-surface-3); color: var(--gs-ink); font-size: .8125rem; }
 .gs-receipt-import-help .mud-icon-root { flex: 0 0 auto; color: var(--gs-teal-deep); }
 .gs-receipt-import-help p { margin: 3px 0 0; color: var(--gs-muted); line-height: 1.45; }

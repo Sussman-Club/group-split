@@ -2,6 +2,7 @@ using GroupSplit.API.Errors;
 using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Services.Banking.Suggestions;
+using GroupSplit.API.Services.ReceiptForwarding;
 using GroupSplit.Shared;
 using Microsoft.AspNetCore.Mvc;
 using System.Net.ServerSentEvents;
@@ -68,6 +69,13 @@ public static class ReceiptInboxApi
         group.MapGet("/inbox/changes", (ReceiptInboxEvents events, ICurrentUser user, CancellationToken ct) =>
                 TypedResults.ServerSentEvents(Changes(events.Subscribe(user.User.Id), ct)))
             .ExcludeFromDescription();
+
+        // Where to forward a receipt email; made on first ask, null when email is not received.
+        group.MapGet("/forwarding-address", async (ReceiptForwardingService service, CancellationToken ct) => Results.Ok(await service.Get(ct)))
+            .WithName("GetReceiptForwardingAddress").Produces<ReceiptForwardingResponse>();
+
+        group.MapPost("/forwarding-address", async (ReceiptForwardingService service, CancellationToken ct) => Results.Ok(await service.Rotate(ct)))
+            .WithName("RotateReceiptForwardingAddress").Produces<ReceiptForwardingResponse>();
 
         group.MapGet("/inbox", async (ReceiptInboxService service, CancellationToken ct) => Results.Ok(await service.List(ct)))
             .WithName("ListReceiptInbox").Produces<IReadOnlyList<ReceiptInboxResponse>>();

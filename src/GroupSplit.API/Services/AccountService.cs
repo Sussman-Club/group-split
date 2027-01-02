@@ -157,6 +157,9 @@ public sealed class AccountService(
             .Where(device => device.UserId == user.Id).ToListAsync(cancellationToken));
         context.RemoveRange(await context.Set<Notification>()
             .Where(notification => notification.UserId == user.Id).ToListAsync(cancellationToken));
+        // So nothing forwarded to the old address lands anywhere.
+        context.RemoveRange(await context.Set<ReceiptForwardingAddress>()
+            .Where(address => address.UserId == user.Id).ToListAsync(cancellationToken));
 
         context.RemoveRange(await context.Set<StaffSavedView>().Where(v => v.UserId == user.Id).ToListAsync(cancellationToken));
         // Support conversations can contain free-form personal data, including in replies

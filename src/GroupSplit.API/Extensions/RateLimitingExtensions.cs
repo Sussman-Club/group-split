@@ -25,6 +25,13 @@ public sealed class ApiRateLimits
     /// Each one is a paid call to Azure OpenAI.
     /// </summary>
     public RateLimit Transcription { get; set; } = new() { PermitLimit = 500, Window = TimeSpan.FromHours(1) };
+
+    /// <summary>
+    /// Receipts read from email forwarded to one person's address. No request of theirs is
+    /// behind one, and whoever has the address can send them.
+    /// </summary>
+    public RateLimit ForwardedReceipts { get; set; } = new() { PermitLimit = 100, Window = TimeSpan.FromDays(1) };
+
     /// <summary>Suggestion batches are limited separately from receipt transcription.</summary>
     public RateLimit Suggestions { get; set; } = new() { PermitLimit = 1000, Window = TimeSpan.FromHours(1) };
     /// <summary>Provider calls on suggestion cache misses, shared by bank and receipt suggestions.</summary>

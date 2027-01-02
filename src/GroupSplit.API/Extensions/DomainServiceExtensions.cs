@@ -3,6 +3,7 @@ using GroupSplit.API.Services;
 using GroupSplit.API.Services.BackgroundJobs;
 using GroupSplit.API.Services.PersonalData;
 using GroupSplit.API.Services.Push;
+using GroupSplit.API.Services.ReceiptForwarding;
 using GroupSplit.API.Services.RecurringExpenses;
 using GroupSplit.Jobs;
 using GroupSplit.Jobs.DependencyInjection;
@@ -46,7 +47,8 @@ public static class DomainServiceExtensions
             services.AddSingleton(new BackgroundJobRegistry()
                 .Add<DeleteReceiptFile>(DeleteReceiptFile.Name)
                 .Add<SendExpensePush>(SendExpensePush.Name)
-                .Add<SendPushNotification>(SendPushNotification.Name));
+                .Add<SendPushNotification>(SendPushNotification.Name)
+                .Add<ImportForwardedReceipt>(ImportForwardedReceipt.Name));
             services.TryAddSingleton<IPushSender, FirebasePushSender>();
             services.AddScoped<PushNotificationQueue>();
             services.AddScoped<NotificationRetention>();
@@ -59,6 +61,7 @@ public static class DomainServiceExtensions
                     .AddJobHandler<DeleteReceiptFile, DeleteReceiptFileHandler>()
                     .AddJobHandler<SendExpensePush, SendExpensePushHandler>()
                     .AddJobHandler<SendPushNotification, SendPushNotificationHandler>()
+                    .AddJobHandler<ImportForwardedReceipt, ImportForwardedReceiptHandler>()
                     .AddJobHandler<SweepPendingLoginDeletions, SweepPendingLoginDeletionsHandler>()
                     .AddJobHandler<SweepStaffActivity, SweepStaffActivityHandler>()
                     .AddJobHandler<SweepNotifications, SweepNotificationsHandler>()
@@ -112,6 +115,10 @@ public static class DomainServiceExtensions
             services.AddScoped<SupportUserService>();
             services.AddScoped<SignUpFunnelService>();
             services.AddScoped<ReceiptImportService>();
+            services.AddOptions<ReceiptForwardingOptions>().BindConfiguration(ReceiptForwardingOptions.SectionName);
+            services.AddScoped<ReceiptForwardingService>();
+            services.AddSingleton<ForwardedReceiptLimiter>();
+            services.AddHttpClient<IResendInbound, ResendInbound>(client => client.BaseAddress = ResendInbound.BaseAddress);
 
             return services;
         }

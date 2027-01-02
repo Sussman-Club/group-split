@@ -128,6 +128,7 @@ var api = builder.AddDotnetProject("api", "../GroupSplit.API")
     // which leaves the API running with bank sync reported as off.
     .WithPlaid()
     .WithAzureOpenAIReceiptTranscription(azureOpenAiParameters)
+    .WithReceiptForwarding()
     // Deleting an account deletes its Keycloak login, through a client that can manage users
     // in the app's realm and do nothing else.
     .WithAccountDeletionClient(accountDeletionSecret)

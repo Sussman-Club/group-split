@@ -38,9 +38,9 @@ public class EndpointAuthorizationTest(SharedApiEndpointHost shared) : IClassFix
         var open = Endpoints.Where(Open).Select(Name).Select(name => name.Split('{')[0])
             .Order(StringComparer.Ordinal).ToList();
 
-        // A Plaid webhook carries its own signature, which is checked before anything is
-        // read; a merchant logo is public and only staff can upload one.
-        Assert.Equal(["GET /merchant-images/", "POST /webhooks/"], open);
+        // A Plaid or Resend webhook carries its own signature, which is checked before
+        // anything is read; a merchant logo is public and only staff can upload one.
+        Assert.Equal(["GET /merchant-images/", "POST /webhooks/", "POST /webhooks/email"], open);
     }
 
     [Fact]
