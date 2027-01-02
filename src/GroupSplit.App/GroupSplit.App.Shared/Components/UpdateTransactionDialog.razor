@@ -39,7 +39,15 @@
    on a small screen is the dialog's business, not its caller's. *@
 <MudDialog Class="gs-sheet gs-transaction-dialog gs-expandable-expense">
     <TitleContent>
-        <MudText Typo="Typo.h5" Class="font-weight-bold">@MudDialog.Title</MudText>
+        @if (_receiptsOpen)
+        {
+            <PanelHead Title="@(_editingReceipt?.Title ?? Loc["Receipts"].Value)" Back="BackFromReceipts"
+                       Disabled="@(_transcribingAttachmentId is not null)" />
+        }
+        else
+        {
+            <MudText Typo="Typo.h5" Class="font-weight-bold">@MudDialog.Title</MudText>
+        }
     </TitleContent>
 
     <DialogContent>
@@ -60,6 +68,9 @@
         }
         else
         {
+            @* Hidden rather than dropped while a receipt panel is showing, so what has been typed
+               into the expense is still there on the way back. *@
+            <div hidden="@_receiptsOpen">
             <MudForm @ref="_form" Model="@_model" Disabled="@(_reviewing || _transcribingAttachmentId is not null)">
                 <div class="gs-stack" style="gap: 16px">
 
@@ -182,6 +193,7 @@
                                      TransactionId="@Original.Id"
                                      GroupId="@_model.GroupId"
                                      BillChanged="@OnBillChangedAsync"
+                                     BillEditRequested="@EditReceiptFromSplit"
                                      Preview="@_preview"
                                      PreviewError="@_previewError"
                                      Awaiting="@_awaiting"
@@ -200,24 +212,68 @@
                                  UploadRequested="UploadAttachment"
                                  TranscribeRequested="TranscribeAttachmentAsync"
                                  DeleteRequested="DeleteAttachmentAsync"
-                                 EditRequested="EditReceiptAsync" />
+                                 OpenRequested="OpenReceipts" />
                 </div>
             </MudForm>
+            </div>
+
+            @if (_editingReceipt is { } editing)
+            {
+                @* Saved against the persisted amount: a dirty amount in the form has not
+                   reached the API yet, and passing it could refuse a valid receipt edit. *@
+                <ReceiptDraftDialog Embedded="true"
+                                    TransactionId="@Original.Id"
+                                    ExpenseAmount="@Original.Amount"
+                                    Currency="@Original.Currency"
+                                    Receipt="@editing.Receipt"
+                                    Transcription="@editing.Transcription"
+                                    Saved="ReceiptSavedAsync"
+                                    Canceled="BackFromReceipts" />
+            }
+            else if (_receiptsOpen)
+            {
+                <ReceiptSection Expanded="true"
+                                TransactionId="@Original.Id"
+                                Title="@(_merchantName ?? _model.Name)"
+                                Where="@WhenSpent"
+                                Receipt="@_receipt"
+                                Attachments="@_attachments"
+                                IsUploading="@_uploading"
+                                TranscribingAttachmentId="@_transcribingAttachmentId"
+                                UploadRequested="UploadAttachment"
+                                TranscribeRequested="TranscribeAttachmentAsync"
+                                DeleteRequested="DeleteAttachmentAsync"
+                                EditRequested="EditReceipt" />
+            }
         }
         </ReceiptReadLock>
     </DialogContent>
 
     <DialogActions>
+        @* The editor panel carries its own Cancel and Save. *@
+        @if (_receiptsOpen && _editingReceipt is null)
+        {
+            <MudButton Variant="Variant.Text" Disabled="@(_transcribingAttachmentId is not null)" OnClick="BackFromReceipts">@Loc["Back"]</MudButton>
+        }
+        else if (!_receiptsOpen)
+        {
         <MudButton Variant="Variant.Text" Disabled="@(_transcribingAttachmentId is not null)" OnClick="Cancel">@Loc["Cancel"]</MudButton>
 
         <MudButton Variant="Variant.Filled" Class="gs-btn-pill" Color="Color.Primary"
                    Disabled="@(_initializing || _failed || CurrencyRefusal is not null || _reviewing || _transcribingAttachmentId is not null)"
                    OnClick="Submit">@Loc["Review changes"]</MudButton>
+        }
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>The dialog is showing the receipts rather than the expense.</summary>
+    private bool _receiptsOpen;
+
+    /// <summary>The receipt editor the dialog is showing, or null.</summary>
+    private ReceiptEdit? _editingReceipt;
 
     /// <summary>The row the edit was opened from.</summary>
     [Parameter] public TransactionResponse Original { get; set; } = null!;
@@ -699,58 +755,61 @@
             if (transcription is null)
                 return;
 
-            var dialog = await DialogService.ShowAsync<ReceiptDraftDialog>(
-                Loc["Review receipt"].Value, new DialogParameters<ReceiptDraftDialog>
-                {
-                    { x => x.TransactionId, Original.Id },
-                    // The receipt endpoint compares against the persisted expense. The
-                    // amount field may still be dirty in this parent dialog, so passing the
-                    // unsaved value could disable an otherwise valid receipt edit.
-                    { x => x.ExpenseAmount, Original.Amount },
-                    { x => x.Currency, Original.Currency },
-                    { x => x.Transcription, transcription }
-                }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true });
-            var result = await dialog.Result;
-            if (result is { Canceled: false, Data: ReceiptResponse saved })
-            {
-                _receipt = saved;
-                _attachments = await ReceiptAttachments.GetAsync(Original.Id);
-
-                if (UsesReceiptForDivision(saved))
-                    await RefreshPreviewAsync();
-            }
+            // In place of the receipts panel, not over it; Saved takes it from here.
+            _receiptsOpen = true;
+            _editingReceipt = new ReceiptEdit(Loc["Review receipt"].Value, Transcription: transcription);
         }
         finally
         {
             _transcribingAttachmentId = null;
+            MudDialog.StateHasChanged();
         }
     }
 
-    private async Task EditReceiptAsync(ReceiptResponse bill)
+    private void OpenReceipts()
+    {
+        _receiptsOpen = true;
+        // TitleContent is drawn in the dialog provider's tree and does not re-render with
+        // this component: the heading has to be told it now names a panel.
+        MudDialog.StateHasChanged();
+    }
+
+    private void EditReceipt(ReceiptResponse bill) => OpenEditor(bill, fromSplit: false);
+
+    private void EditReceiptFromSplit(ReceiptResponse bill) => OpenEditor(bill, fromSplit: true);
+
+    private void OpenEditor(ReceiptResponse bill, bool fromSplit)
     {
         if (!bill.CanEdit)
             return;
+        _receiptsOpen = true;
+        _editingReceipt = new ReceiptEdit(Loc["Edit itemized receipt"].Value, Receipt: bill, FromSplit: fromSplit);
+        MudDialog.StateHasChanged();
+    }
 
-        var dialog = await DialogService.ShowAsync<ReceiptDraftDialog>(
-            Loc["Edit itemized receipt"].Value, new DialogParameters<ReceiptDraftDialog>
-            {
-                { x => x.TransactionId, Original.Id },
-                // Receipt edits are saved against the persisted transaction amount. A dirty
-                // amount in this parent dialog has not reached the API yet.
-                { x => x.ExpenseAmount, Original.Amount },
-                { x => x.Currency, Original.Currency },
-                { x => x.Receipt, bill }
-            }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true });
+    /// <summary>
+    /// One step back: from the editor to the receipts it was opened from, or to the expense.
+    /// </summary>
+    private void BackFromReceipts()
+    {
+        if (_transcribingAttachmentId is not null)
+            return;
+        if (_editingReceipt is { FromSplit: false })
+            _editingReceipt = null;
+        else
+            (_editingReceipt, _receiptsOpen) = (null, false);
+        MudDialog.StateHasChanged();
+    }
 
-        var result = await dialog.Result;
-        if (result is { Canceled: false, Data: ReceiptResponse saved })
-        {
-            _receipt = saved;
-            if (UsesReceiptForDivision(saved))
-                await RefreshPreviewAsync();
-            else
-                StateHasChanged();
-        }
+    private async Task ReceiptSavedAsync(ReceiptResponse saved)
+    {
+        var wasRead = _editingReceipt?.Transcription is not null;
+        BackFromReceipts();
+        _receipt = saved;
+        if (wasRead)
+            _attachments = await ReceiptAttachments.GetAsync(Original.Id);
+        if (UsesReceiptForDivision(saved))
+            await RefreshPreviewAsync();
     }
 
     private async Task DeleteAttachmentAsync(ReceiptAttachmentResponse attachment)

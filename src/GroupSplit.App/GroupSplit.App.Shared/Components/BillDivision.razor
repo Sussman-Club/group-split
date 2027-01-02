@@ -4,7 +4,6 @@
 @namespace GroupSplit.App.Shared.Components
 @inject IReceiptCommands Bills
 @inject ISplitRuleCommands Rules
-@inject IDialogService Dialogs
 
 @*
     The bill, as an answer to "how is this divided".
@@ -45,17 +44,17 @@
             @* The amount was edited on a bill that came to the saved one, and the save puts
                the difference on the tip -- see BillRetotal in the API. Said before Save,
                because it changes what the bill says as well as what people owe. *@
-            @if (ReceiptTips.Fits(Receipt.Tip - moved, Receipt.Total))
+            @if (ReceiptCharges.Fits(Tip - moved, Receipt.Total))
             {
                 @* Each sentence on one source line: Razor prints a line break inside one. *@
                 <MudAlert Severity="Severity.Info" Dense="true">
-                    <span>@Loc["Saving changes the bill's tip from {0} to {1}, so the bill comes to {2} and is divided again.", Receipt.Tip.ToMoney(), (Receipt.Tip - moved).ToMoney(), Amount.ToMoney()]</span>
+                    <span>@Loc["Saving changes the bill's tip from {0} to {1}, so the bill comes to {2} and is divided again.", Tip.ToMoney(), (Tip - moved).ToMoney(), Amount.ToMoney()]</span>
                 </MudAlert>
             }
             else
             {
                 <MudAlert Severity="Severity.Warning" Dense="true">
-                    <span>@Loc["The bill's tip is {0}, so the amount cannot come down by {1} on its own.", Receipt.Tip.ToMoney(), Math.Abs(moved).ToMoney()]</span>
+                    <span>@Loc["The bill's tip is {0}, so the amount cannot come down by {1} on its own.", Tip.ToMoney(), Math.Abs(moved).ToMoney()]</span>
                     <span>@Loc["Edit the receipt's items instead."]</span>
                 </MudAlert>
             }
@@ -137,6 +136,10 @@
                         <span class="gs-divide-line-note">@Loc["tax {0}", item.TaxAmount.ToMoney()].Value</span>
                     }
 
+                    @* The easy answer first: tap who had it. *@
+                    <LineSplitPicker ItemName="@item.Name" Members="Members" Definition="@item.SplitRule"
+                                     Disabled="_busy" OnSplit="@(split => SplitLine(item.Id, split))" />
+
                     @* No label: the item name above is the label, and MudBlazor's would print
                        it a second time inside the control. ToStringFunc, because the options
                        load after the first render and MudSelect works its display text out
@@ -144,7 +147,7 @@
                        the raw version id it was holding. *@
                     <MudSelect T="Guid?" Value="item.SplitRuleVersionId"
                                Variant="Variant.Outlined" Margin="Margin.Dense"
-                               Placeholder="@Loc["Choose a split rule"]"
+                               Placeholder="@Loc["Or use a saved split rule"]"
                                ToStringFunc="@NameOfRule"
                                aria-label="@(Loc["How {0} is split", item.Name].Value)"
                                ValueChanged="@(value => SetRule(item.Id, value))"
@@ -154,7 +157,7 @@
                            select shows a blank for a line that is in fact answered. *@
                         @if (item.SplitRuleVersionId is { } held && _rules.All(rule => rule.VersionId != held))
                         {
-                            <MudSelectItem T="Guid?" Value="@((Guid?)held)">@Loc["{0} (as saved)", item.SplitRuleName].Value</MudSelectItem>
+                            <MudSelectItem T="Guid?" Value="@((Guid?)held)">@(item.SplitRuleInline ? Loc["Split on this line"].Value : Loc["{0} (as saved)", item.SplitRuleName].Value)</MudSelectItem>
                         }
 
                         @foreach (var rule in _rules)
@@ -185,20 +188,25 @@
             {
                 <div><dt>@Loc["Tax"]</dt><dd class="gs-num">@Receipt.Tax.ToMoney()</dd></div>
             }
-            @if (Receipt.Tip != 0)
+            @foreach (var charge in Receipt.Charges)
             {
-                <div><dt>@Loc["Tip"]</dt><dd class="gs-num">@Receipt.Tip.ToMoney()</dd></div>
+                <div><dt>@ReceiptChargeCopy.Label(charge)</dt><dd class="gs-num">@charge.Amount.ToMoney()</dd></div>
             }
             <div class="is-total"><dt>@Loc["Total"]</dt><dd class="gs-num">@Receipt.Total.ToMoney()</dd></div>
         </dl>
 
-        <MudButton Variant="Variant.Text" Class="gs-btn-quiet" Size="Size.Small"
-                   StartIcon="@Icons.Material.Rounded.Add"
-                   OnClick="CreateRule" Disabled="_busy">@Loc["New split rule for this group"]</MudButton>
+        @* A wrong price is fixed from here rather than from a receipts view a door away. No
+           button for a new group rule: a line split differently is tapped on the line. *@
+        @if (EditRequested.HasDelegate && Receipt.CanEdit && !IsDraft)
+        {
+            <MudButton Variant="Variant.Text" Class="gs-btn-quiet" Size="Size.Small"
+                       StartIcon="@Icons.Material.Rounded.Edit"
+                       OnClick="@(() => EditRequested.InvokeAsync(Receipt))" Disabled="_busy">@Loc["Edit receipt"]</MudButton>
+        }
 
         @* One sentence per element. Razor keeps the source's line breaks and indentation, so
            a sentence wrapped across two lines is printed with the wrap inside it. *@
-        <MudText Typo="Typo.caption">@Loc["A rule divides its line's price, the tax on it, and its share of the tip."]</MudText>
+        <MudText Typo="Typo.caption">@Loc["A rule divides its line's price, the tax on it, and its share of the tip and fees."]</MudText>
         <MudText Typo="Typo.caption">@Loc["Save the expense to divide it this way."]</MudText>
     }
 </div>
@@ -206,6 +214,9 @@
 @code {
     /// <summary>The bill being divided by.</summary>
     [Parameter, EditorRequired] public ReceiptResponse Receipt { get; set; } = null!;
+
+    /// <summary>The tip an amount edit moves: the bill's last one, or none yet.</summary>
+    private decimal Tip => Receipt.Charges.LastOrDefault(charge => charge.Kind == ReceiptChargeKind.Tip)?.Amount ?? 0m;
 
     /// <summary>The expense the bill belongs to, so a line's rule can be written to it.</summary>
     [Parameter, EditorRequired] public Guid TransactionId { get; set; }
@@ -251,6 +262,9 @@
     /// and not an Action: the caller re-reads its preview in response, which is async.
     /// </remarks>
     [Parameter] public EventCallback<ReceiptResponse> ReceiptChanged { get; set; }
+
+    /// <summary>Opens the bill's editor, where a price or a fee on it is wrong.</summary>
+    [Parameter] public EventCallback<ReceiptResponse> EditRequested { get; set; }
 
     /// <summary>The rule the expense's category divides by, or null under no category.</summary>
     [Parameter] public Guid? CategoryRuleId { get; set; }
@@ -350,10 +364,43 @@
     /// </summary>
     private string NameOfRule(Guid? versionId) =>
         versionId is not { } held
-            ? Loc["Choose a split rule"].Value
+            ? Loc["Or use a saved split rule"].Value
             : _rules.FirstOrDefault(rule => rule.VersionId == held)?.Name
+              ?? (_inline.ContainsKey(held) || Receipt.Items.Any(item => item.SplitRuleVersionId == held && item.SplitRuleInline)
+                  ? Loc["Split on this line"].Value
+                  : null)
               ?? Receipt.Items.FirstOrDefault(item => item.SplitRuleVersionId == held)?.SplitRuleName
               ?? Loc["A saved version of a rule"].Value;
+
+    /// <summary>The rules written for splits typed on lines, by version, for a draft's lines.</summary>
+    private readonly Dictionary<Guid, SplitRuleDetailsResponse> _inline = [];
+
+    /// <summary>
+    /// Gives a line the split tapped on it: the group's rule for that division, found or
+    /// written, and then pinned like any rule picked from the list.
+    /// </summary>
+    private async Task SplitLine(Guid itemId, SplitRuleDto? split)
+    {
+        if (split is null)
+        {
+            await SetRule(itemId, null);
+            return;
+        }
+
+        if (!_ready || _busy || GroupId is not { } groupId) return;
+
+        SplitRuleDetailsResponse? rule;
+        _busy = true;
+        try
+        {
+            rule = await Rules.InlineAsync(new InlineSplitRuleRequest { GroupId = groupId, Definition = split });
+        }
+        finally { _busy = false; }
+
+        if (rule is null) return;
+        _inline[rule.VersionId] = rule;
+        await SetRule(itemId, rule.VersionId);
+    }
 
     /// <summary>
     /// Points one line at a rule, or stops pointing it anywhere.
@@ -375,9 +422,11 @@
             if (IsDraft)
             {
                 var rule = _rules.FirstOrDefault(candidate => candidate.VersionId == versionId);
+                var inline = versionId is { } id ? _inline.GetValueOrDefault(id) : null;
                 var items = Receipt.Items.Select(item => item.Id == itemId ? item with
                 {
-                    SplitRuleVersionId = versionId, SplitRuleName = rule?.Name, SplitRule = rule?.Definition
+                    SplitRuleVersionId = versionId, SplitRuleName = (rule ?? inline)?.Name,
+                    SplitRule = (rule ?? inline)?.Definition, SplitRuleInline = inline is not null
                 } : item).ToArray();
                 updated = Receipt with { Items = items, MissingRuleItemCount = items.Count(item => item.SplitRuleVersionId is null) };
             }
@@ -398,18 +447,6 @@
             }
         }
         finally { _busy = false; }
-    }
-
-    private async Task CreateRule()
-    {
-        if (!_ready || _busy || GroupId is not { } groupId) return;
-
-        var dialog = await Dialogs.ShowAsync<CreateRuleDialog>(Loc["New item split rule"].Value,
-            new DialogParameters<CreateRuleDialog> { { d => d.GroupId, groupId } });
-
-        await dialog.Result;
-
-        await Load();
     }
 
     /// <summary>

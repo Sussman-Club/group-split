@@ -24,37 +24,65 @@ public static class BillRetotal
     /// The tip, because it is the one figure on the bill that belongs to no line and is
     /// spread over all of them by price -- so the difference reaches everybody in proportion
     /// to what they had, and no line's price is made up. It is also what the amount moves
-    /// for nearly every time: the tip added on the card after the bill was typed in.
+    /// for nearly every time: the tip added on the card after the bill was typed in. A bill
+    /// with several tips moves the last one; a bill with none gets one.
     /// <para>
-    /// Lowering the amount by more than the tip is refused rather than taken off a line:
-    /// which line was mistyped is something only the person holding the paper knows, and a
-    /// tip below nothing is not one any bill has. A refund is refused the other way round.
+    /// Lowering the amount by more than the tip is refused rather than taken off a line or a
+    /// fee: which figure was mistyped is something only the person holding the paper knows,
+    /// and a tip below nothing is not one any bill has. A bill that paid money back is
+    /// refused the other way round.
     /// </para>
     /// </remarks>
     /// <exception cref="UnprocessableException">
     /// <see cref="ErrorCodes.ReceiptDoesNotAddUp"/>, when the amount is less money than the
     /// bill without its tip.
     /// </exception>
-    public static void To(Receipt bill, decimal amount)
+    /// <returns>The tip it added, for a tracked bill to mark as new; null when it moved one.</returns>
+    public static ReceiptCharge? To(Receipt bill, decimal amount)
     {
         ArgumentNullException.ThrowIfNull(bill);
 
-        var tip = bill.Tip + amount - bill.Total;
+        if (amount == bill.Total)
+        {
+            return null;
+        }
 
-        if (!ReceiptTips.Fits(tip, bill.Total))
+        var charge = bill.ChargesInOrder().LastOrDefault(charge => charge.Kind == ReceiptChargeKind.Tip);
+        var current = charge?.Amount ?? 0m;
+        var tip = current + amount - bill.Total;
+
+        if (!ReceiptCharges.Fits(tip, bill.Total))
         {
             throw new UnprocessableException(ErrorCodes.ReceiptDoesNotAddUp,
-                    $"The bill's tip is {bill.Tip}, so the amount cannot come down by " +
+                    $"The bill's tip is {current}, so the amount cannot come down by " +
                     $"{Math.Abs(bill.Total - amount)} without changing what is on the bill. Correct the " +
                     "bill's lines instead, and save the bill with its new total.")
                 .WithExtension("total", bill.Total)
                 .WithExtension("amount", amount)
-                .WithExtension("tip", bill.Tip)
+                .WithExtension("tip", current)
                 .WithExtension("difference", amount - bill.Total);
         }
 
-        bill.Tip = tip;
+        ReceiptCharge? added = null;
+        if (charge is null)
+        {
+            added = new ReceiptCharge
+            {
+                ReceiptId = bill.Id,
+                Position = bill.Charges.Count == 0 ? 0 : bill.Charges.Max(other => other.Position) + 1,
+                Kind = ReceiptChargeKind.Tip,
+                Basis = ReceiptChargeBasis.Items,
+                Amount = tip
+            };
+            bill.Charges.Add(added);
+        }
+        else
+        {
+            charge.Amount = tip;
+        }
+
         bill.Total = amount;
+        return added;
     }
 
     /// <summary>
@@ -75,7 +103,7 @@ public static class BillRetotal
             ExpenseId = bill.ExpenseId,
             Subtotal = bill.Subtotal,
             Tax = bill.Tax,
-            Tip = bill.Tip,
+            Charges = bill.Charges.Select(Copy).ToList(),
             Total = bill.Total,
             MerchantName = bill.MerchantName,
             PurchaseDate = bill.PurchaseDate
@@ -104,6 +132,20 @@ public static class BillRetotal
 
         return copy;
     }
+
+    public static ReceiptCharge Copy(ReceiptCharge charge) => new()
+    {
+        Id = charge.Id,
+        ReceiptId = charge.ReceiptId,
+        Position = charge.Position,
+        Name = charge.Name,
+        Kind = charge.Kind,
+        Basis = charge.Basis,
+        Amount = charge.Amount,
+        Rate = charge.Rate,
+        TaxAmount = charge.TaxAmount,
+        TaxRate = charge.TaxRate
+    };
 
     /// <summary>
     /// Takes every line's rule off a bill whose expense has moved to another group.

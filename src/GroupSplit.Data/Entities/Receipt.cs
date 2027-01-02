@@ -32,11 +32,22 @@ public class Receipt : Entity
     public decimal Tax { get; set; }
 
     /// <summary>
-    /// Belongs to no line, and is spread over them by price when the bill is divided.
+    /// What the bill adds that belongs to no line -- tips, service, delivery, a card
+    /// surcharge -- in printed order, spread over the lines when the bill is divided.
     /// </summary>
-    public decimal Tip { get; set; }
+    /// <remarks>
+    /// Loaded with every bill (see <c>AutoInclude</c> in the context), so a query that
+    /// forgets them cannot divide the bill as if it had none. A set has no order: read them
+    /// through <see cref="ChargesInOrder"/>, as a charge on the running total depends on the
+    /// ones printed above it.
+    /// </remarks>
+    public virtual ICollection<ReceiptCharge> Charges { get; set; } = new List<ReceiptCharge>();
 
-    /// <summary>Subtotal, tax and tip -- and the expense's amount, or it will not divide.</summary>
+    /// <summary>The charges as printed, top to bottom.</summary>
+    public IReadOnlyList<ReceiptCharge> ChargesInOrder() =>
+        [.. Charges.OrderBy(charge => charge.Position).ThenBy(charge => charge.Id)];
+
+    /// <summary>Subtotal, tax and charges -- and the expense's amount, or it will not divide.</summary>
     public required decimal Total { get; set; }
     public virtual ICollection<ReceiptItem> Items { get; } = [];
 

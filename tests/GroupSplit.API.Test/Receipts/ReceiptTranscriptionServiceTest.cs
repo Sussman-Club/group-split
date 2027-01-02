@@ -30,7 +30,7 @@ public class ReceiptTranscriptionServiceTest
     public async Task Supported_files_and_generic_scanner_types_use_the_canonical_provider_type(
         string name, string type, string expected)
     {
-        var provider = new StubProvider(new TranscribedReceipt(1m, 0m, 0m, 1m,
+        var provider = new StubProvider(new TranscribedReceipt(1m, 0m, 1m,
             [new TranscribedReceiptItem("Item", 1m, 1m, 1m, 0m)]));
         await using var content = new MemoryStream(ReceiptFileBytes.Named(name, 1, 2, 3));
         var file = new FormFile(content, 0, content.Length, "receipt", name)
@@ -52,7 +52,7 @@ public class ReceiptTranscriptionServiceTest
     public async Task Unsupported_extensions_and_conflicting_types_are_refused_before_the_provider(
         string name, string type)
     {
-        var provider = new StubProvider(new TranscribedReceipt(0m, 0m, 0m, 0m, []));
+        var provider = new StubProvider(new TranscribedReceipt(0m, 0m, 0m, []));
         await using var content = new MemoryStream([1, 2, 3]);
         var file = new FormFile(content, 0, content.Length, "receipt", name)
         {
@@ -78,7 +78,7 @@ public class ReceiptTranscriptionServiceTest
     public async Task A_file_that_is_not_what_its_name_says_is_refused_before_the_provider(
         string name, string type, byte[] bytes)
     {
-        var provider = new StubProvider(new TranscribedReceipt(0m, 0m, 0m, 0m, []));
+        var provider = new StubProvider(new TranscribedReceipt(0m, 0m, 0m, []));
         await using var content = new MemoryStream(bytes);
         var file = new FormFile(content, 0, content.Length, "receipt", name)
         {
@@ -97,7 +97,7 @@ public class ReceiptTranscriptionServiceTest
     [Fact]
     public async Task A_scan_with_rates_but_no_item_taxes_returns_calculated_taxes_before_review()
     {
-        var provider = new StubProvider(new TranscribedReceipt(10m, .75m, 0m, 10.75m,
+        var provider = new StubProvider(new TranscribedReceipt(10m, .75m, 10.75m,
             [new TranscribedReceiptItem("Milk", 4m, 1m, 4m, 0m) { TaxRate = 7.5m },
                 new TranscribedReceiptItem("Bread", 3m, 1m, 3m, 0m) { TaxRate = 7.5m },
                 new TranscribedReceiptItem("Apples", 3m, 1m, 3m, 0m) { TaxRate = 7.5m }]));
@@ -113,6 +113,39 @@ public class ReceiptTranscriptionServiceTest
         Assert.Equal(result.Receipt.Tax, result.Receipt.Items.Sum(item => item.TaxAmount));
     }
 
+    /// <summary>
+    /// "IVA 21% incluido" is a rate with no tax to add, on a purchase and on a return, also when
+    /// the tax block below is read as a net subtotal and a tax. An even exchange adds no tax
+    /// either, but its lines keep theirs.
+    /// </summary>
+    [Theory]
+    [InlineData(29.95, 39.95, 0, 0, 0)]
+    [InlineData(-29.95, -39.95, 0, 0, 0)]
+    [InlineData(60.50, 12.10, 12.60, 0, 0)]
+    [InlineData(-60.50, -12.10, -12.60, 0, 0)]
+    [InlineData(20, -20, 0, 4.20, -4.20)]
+    public async Task Tax_already_in_the_prices_is_not_charged_again_on_each_line(
+        decimal first, decimal second, decimal readTax, decimal firstTax, decimal secondTax)
+    {
+        var provider = new StubProvider(new TranscribedReceipt(first + second - readTax, readTax, first + second,
+            [new TranscribedReceiptItem("Shirt", first, 1m, first, 0m) { TaxRate = 21m, IsTaxable = true },
+                new TranscribedReceiptItem("Trousers", second, 1m, second, 0m) { TaxRate = 21m, IsTaxable = true }]));
+        await using var content = new MemoryStream(ReceiptFileBytes.Named("receipt.jpg", 1));
+        var file = new FormFile(content, 0, content.Length, "receipt", "receipt.jpg")
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = "image/jpeg"
+        };
+
+        var receipt = (await new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider)
+            .Transcribe(file, TestContext.Current.CancellationToken)).Receipt;
+
+        Assert.Equal((first + second, 0m, first + second), (receipt.Subtotal, receipt.Tax, receipt.Total));
+        Assert.Equal([firstTax, secondTax], receipt.Items.Select(item => item.TaxAmount));
+        Assert.Equal(0m, ReceiptTaxes.Calculate(receipt.Tax, receipt.Items.Select(item =>
+            new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray()).Sum());
+    }
+
     [Fact]
     public async Task It_keeps_storage_and_provider_details_behind_the_transcription_boundary()
     {
@@ -121,9 +154,10 @@ public class ReceiptTranscriptionServiceTest
         var attachments = new Mock<IReceiptAttachmentService>(MockBehavior.Strict);
         attachments.Setup(service => service.Download(expenseId, attachmentId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReceiptAttachmentDownload([1, 2, 3], "image/jpeg", "dinner.jpg"));
-        var provider = new StubProvider(new TranscribedReceipt(18m, 1.5m, 3m, 22.5m,
+        var provider = new StubProvider(new TranscribedReceipt(18m, 1.5m, 22.5m,
             [new TranscribedReceiptItem("Pizza, large", 18m, 1m, 18m, 1.5m)
-                { NormalizedName = "pizza large", Description = "PZA LG" }]));
+                { NormalizedName = "pizza large", Description = "PZA LG" }])
+        { Charges = [Tip(3m)] });
 
         var response = await new ReceiptTranscriptionService(attachments.Object, provider)
             .Transcribe(expenseId, attachmentId, TestContext.Current.CancellationToken);
@@ -148,7 +182,7 @@ public class ReceiptTranscriptionServiceTest
         var attachments = new Mock<IReceiptAttachmentService>(MockBehavior.Strict);
         attachments.Setup(service => service.Download(Guid.Empty, attachmentId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReceiptAttachmentDownload([1], "image/jpeg", "store.jpg"));
-        var provider = new StubProvider(new TranscribedReceipt(17.50m, 1.35m, 0m, 18.85m,
+        var provider = new StubProvider(new TranscribedReceipt(17.50m, 1.35m, 18.85m,
             [new TranscribedReceiptItem("Coffee", 20m, 1m, 20m, 1.35m)
             {
                 TaxRate = 6.75m, IsTaxable = true
@@ -175,7 +209,7 @@ public class ReceiptTranscriptionServiceTest
     [InlineData("2026-12-20", "2026-12-20", false)]
     public async Task A_receipt_with_no_date_is_dated_by_its_photo_and_says_so(string? read, string expected, bool fromPhoto)
     {
-        var provider = new StubProvider(new TranscribedReceipt(18m, 0m, 0m, 18m,
+        var provider = new StubProvider(new TranscribedReceipt(18m, 0m, 18m,
             [new TranscribedReceiptItem("Pizza", 18m, 1m, 18m, 0m)])
         {
             PurchaseDate = read is null ? null : DateOnly.Parse(read, System.Globalization.CultureInfo.InvariantCulture)
@@ -197,8 +231,9 @@ public class ReceiptTranscriptionServiceTest
     [Fact]
     public async Task It_can_read_a_receipt_before_an_expense_exists()
     {
-        var provider = new StubProvider(new TranscribedReceipt(18m, 1.5m, 3m, 22.5m,
-            [new TranscribedReceiptItem("Pizza, large", 18m, 1m, 18m, 1.5m)]));
+        var provider = new StubProvider(new TranscribedReceipt(18m, 1.5m, 22.5m,
+            [new TranscribedReceiptItem("Pizza, large", 18m, 1m, 18m, 1.5m)])
+        { Charges = [Tip(3m)] });
         await using var content = new MemoryStream(ReceiptFileBytes.Named("dinner.jpg", 1, 2, 3));
         var file = new FormFile(content, 0, content.Length, "receipt", "dinner.jpg")
         {
@@ -217,6 +252,9 @@ public class ReceiptTranscriptionServiceTest
         Assert.Equal("image/jpeg", provider.Document.ContentType);
         Assert.Equal(ReceiptFileBytes.Named("dinner.jpg", 1, 2, 3), provider.Document.Content);
     }
+
+    private static ReceiptChargeDto Tip(decimal amount) =>
+        new() { Kind = ReceiptChargeKind.Tip, Basis = ReceiptChargeBasis.Items, Amount = amount };
 
     private sealed class StubProvider(TranscribedReceipt response) : IReceiptTranscriptionProvider
     {
