@@ -125,9 +125,15 @@ public static class WebhooksApi
                         return Results.Ok();
                     }
 
-                    var files = (email.Attachments ?? [])
-                        .Where(file => !file.IsDecoration)
+                    var readable = (email.Attachments ?? [])
                         .Where(file => ReceiptFileTypes.Resolve(file.FileName ?? "", file.ContentType) is not null)
+                        .ToList();
+                    // A picture the body shows is a logo beside a file that is attached. When it is
+                    // all the email has, it may be a photo pasted into the message, as iOS Mail
+                    // and Gmail send one; the job tells the two apart by size.
+                    var embedded = readable.Count > 0 && readable.All(file => file.IsDecoration);
+                    var files = readable
+                        .Where(file => embedded || !file.IsDecoration)
                         .Select(file => Guid.TryParse(file.Id, out var id) ? id : (Guid?)null)
                         .OfType<Guid>()
                         .Distinct()
@@ -144,7 +150,7 @@ public static class WebhooksApi
                                 break;
                             }
 
-                            jobs.Enqueue(new ImportForwardedReceipt(owner, emailId, file));
+                            jobs.Enqueue(new ImportForwardedReceipt(owner, emailId, file, embedded));
                         }
                     }
 

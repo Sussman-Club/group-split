@@ -189,6 +189,56 @@ public sealed class ReceiptForwardingTest
         Assert.Equal(new[] { pdf, photo }.Order(), (await Queued(host)).Select(job => job.AttachmentId).Order());
     }
 
+    /// <summary>
+    /// A photo pasted into the message is sent as a picture the body shows, like a logo. Beside
+    /// an attached file such pictures are logos; on their own they go to be read.
+    /// </summary>
+    [Fact]
+    public async Task Pictures_in_the_body_are_read_only_when_nothing_is_attached()
+    {
+        await using var host = await Start();
+        var address = await Address(host.Client);
+        var pasted = Guid.NewGuid();
+
+        await host.AnonymousClient().SendAsync(Signed(Received(address!,
+            File(pasted, "IMG_0042.jpeg", "image/jpeg", disposition: "inline", contentId: "photo"))), Ct);
+
+        var job = Assert.Single(await Queued(host));
+        Assert.Equal(pasted, job.AttachmentId);
+        Assert.True(job.Embedded);
+    }
+
+    [Fact]
+    public async Task A_small_picture_from_the_body_is_a_logo_and_a_large_one_a_receipt()
+    {
+        _transcription.Setup(service => service.Transcribe(It.IsAny<IFormFile>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiptDraftResponse("stub", new SaveReceiptRequest
+            {
+                MerchantName = "Cafe",
+                Subtotal = 4,
+                Total = 4,
+                Items = [new ReceiptItemInput { Name = "Coffee", UnitPrice = 4, TotalPrice = 4 }]
+            }));
+        await using var host = await Start();
+        await Address(host.Client);
+        var logo = Guid.NewGuid();
+        var photo = Guid.NewGuid();
+        _resend.Files[logo] = ("logo.png", "image/png", ReceiptFileBytes.Named("logo.png", 1, 2, 3));
+        _resend.Files[photo] = ("IMG_0042.jpeg", "image/jpeg",
+            [.. ReceiptFileBytes.Named("IMG_0042.jpeg", 1, 2, 3), .. new byte[ImportForwardedReceipt.SmallestEmbeddedPhoto]]);
+        Guid userId;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            userId = (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<ReceiptForwardingAddress>().SingleAsync(Ct)).UserId;
+        }
+
+        await Run(host, new ImportForwardedReceipt(userId, EmailId, logo, Embedded: true));
+        Assert.Empty((await host.Client.GetFromJsonAsync<IReadOnlyList<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!);
+
+        await Run(host, new ImportForwardedReceipt(userId, EmailId, photo, Embedded: true));
+        Assert.Equal("Cafe", Assert.Single((await host.Client.GetFromJsonAsync<IReadOnlyList<ReceiptInboxResponse>>("/receipts/inbox", Json, Ct))!).Receipt.MerchantName);
+    }
+
     [Fact]
     public async Task An_email_to_two_peoples_addresses_reaches_both()
     {
