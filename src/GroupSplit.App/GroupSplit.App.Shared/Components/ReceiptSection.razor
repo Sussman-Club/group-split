@@ -2,8 +2,19 @@
 @using GroupSplit.Shared
 @using Microsoft.AspNetCore.Components.Forms
 @namespace GroupSplit.App.Shared.Components
-@inject IDialogService Dialogs
 
+@*
+    The receipts on an expense: a one-line summary in the expense, and the files and the
+    itemized bill themselves as a panel the dialog switches to (Expanded). It used to open
+    a dialog of its own over the expense, and editing the bill opened a third.
+*@
+
+@if (Expanded)
+{
+    <div class="gs-receipts-panel">@ReceiptContent</div>
+}
+else
+{
 <section class="gs-receipts" aria-labelledby="@_headingId">
     <div class="gs-receipts-head">
         <div class="gs-receipts-heading">
@@ -22,7 +33,7 @@
                 <MudButton Variant="Variant.Text"
                            Size="Size.Small"
                            Class="gs-btn-quiet"
-                           OnClick="OpenWorkspaceAsync">@Loc["Open receipts"]</MudButton>
+                           OnClick="@(() => OpenRequested.InvokeAsync())">@Loc["Open receipts"]</MudButton>
             }
             else
             {
@@ -30,12 +41,13 @@
                            Size="Size.Small"
                            Class="gs-btn-quiet"
                            StartIcon="@Icons.Material.Rounded.Add"
-                           OnClick="OpenUploader">@Loc["Add receipt"]</MudButton>
+                           OnClick="@(() => OpenRequested.InvokeAsync())">@Loc["Add receipt"]</MudButton>
             }
         </div>
     </div>
 
 </section>
+}
 
 
 @code {
@@ -210,6 +222,14 @@
     [Parameter]
     public EventCallback<ReceiptResponse> EditRequested { get; set; }
 
+    /// <summary>The files and the bill themselves, drawn as the panel, rather than the summary.</summary>
+    [Parameter]
+    public bool Expanded { get; set; }
+
+    /// <summary>The summary's button: the dialog holding it switches to the receipts panel.</summary>
+    [Parameter]
+    public EventCallback OpenRequested { get; set; }
+
     private bool HasItemizedReceipt => Receipt is { Items.Count: > 0 };
 
     private bool HasContent => Attachments.Count > 0 || HasItemizedReceipt;
@@ -227,6 +247,8 @@
 
         if (!_parametersInitialised)
         {
+            // Opened with nothing in it, the panel is there to add a file.
+            _showUploader = Expanded && !HasContent;
             _knownAttachmentCount = Attachments.Count;
             _parametersInitialised = true;
             return;
@@ -241,41 +263,17 @@
         }
 
         _knownAttachmentCount = Attachments.Count;
-        _refreshWorkspace?.Invoke();
     }
 
-    private bool _workspaceOpen;
-    private Action? _refreshWorkspace;
-    private async Task OpenWorkspaceAsync()
-    {
-        if (_workspaceOpen) return;
-        _workspaceOpen = true;
-        var dialog = await Dialogs.ShowAsync<ReceiptWorkspaceDialog>(Loc["Receipts"].Value,
-            new DialogParameters<ReceiptWorkspaceDialog>
-            {
-                { x => x.Content, ReceiptContent },
-                { x => x.RegisterRefresh, new Action<Action>(refresh => _refreshWorkspace = refresh) }
-            }, new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Medium });
-        _ = ObserveWorkspaceCloseAsync(dialog);
-    }
-    private async Task ObserveWorkspaceCloseAsync(IDialogReference dialog)
-    {
-        await dialog.Result!;
-        _workspaceOpen = false;
-        _refreshWorkspace = null;
-    }
-    private async Task OpenUploader()
+    private void OpenUploader()
     {
         if (Attachments.Count > 0) return;
         _showUploader = true;
-        _refreshWorkspace?.Invoke();
-        await OpenWorkspaceAsync();
     }
-    private void CloseUploader() { _showUploader = false; _refreshWorkspace?.Invoke(); }
+    private void CloseUploader() => _showUploader = false;
     private void TogglePreview(Guid attachmentId)
     {
         _previewingAttachmentId = _previewingAttachmentId == attachmentId ? null : attachmentId;
-        _refreshWorkspace?.Invoke();
     }
 
     private async Task RequestDeleteAsync(ReceiptAttachmentResponse attachment)

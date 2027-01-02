@@ -1524,9 +1524,6 @@
   <data name="A receipt draft or saved receipt is required." xml:space="preserve">
     <value>A receipt draft or saved receipt is required.</value>
   </data>
-  <data name="A rule divides its line's price, the tax on it, and its share of the tip." xml:space="preserve">
-    <value>A rule divides its line's price, the tax on it, and its share of the tip.</value>
-  </data>
   <data name="A rule keeps the shape it was written with." xml:space="preserve">
     <value>A rule keeps the shape it was written with.</value>
   </data>
@@ -1715,9 +1712,6 @@
   </data>
   <data name="Change destination for {0} on {1:d}" xml:space="preserve">
     <value>Change destination for {0} on {1:d}</value>
-  </data>
-  <data name="Change receipt file" xml:space="preserve">
-    <value>Change receipt file</value>
   </data>
   <data name="Changing the division starts a new version of it" xml:space="preserve">
     <value>Changing the division starts a new version of it</value>
@@ -2154,8 +2148,8 @@
   <data name="In use by a category" xml:space="preserve">
     <value>In use by a category</value>
   </data>
-  <data name="Include coupons as negative lines and free items as zero lines." xml:space="preserve">
-    <value>Include coupons as negative lines and free items as zero lines.</value>
+  <data name="Include coupons and returned items as negative lines, and free items as zero lines." xml:space="preserve">
+    <value>Include coupons and returned items as negative lines, and free items as zero lines.</value>
   </data>
   <data name="Install Group Split, then open it and sign in with your usual account." xml:space="preserve">
     <value>Install Group Split, then open it and sign in with your usual account.</value>
@@ -2310,9 +2304,6 @@
   <data name="Needs a decision" xml:space="preserve">
     <value>Needs a decision</value>
   </data>
-  <data name="New item split rule" xml:space="preserve">
-    <value>New item split rule</value>
-  </data>
   <data name="New join link for {0}. Any link you shared before has stopped working." xml:space="preserve">
     <value>New join link for {0}. Any link you shared before has stopped working.</value>
   </data>
@@ -2321,9 +2312,6 @@
   </data>
   <data name="New link for {0} copied. The old one no longer works." xml:space="preserve">
     <value>New link for {0} copied. The old one no longer works.</value>
-  </data>
-  <data name="New split rule for this group" xml:space="preserve">
-    <value>New split rule for this group</value>
   </data>
   <data name="New transactions from your bank will show up here." xml:space="preserve">
     <value>New transactions from your bank will show up here.</value>
@@ -2661,9 +2649,6 @@
   <data name="Receipt items" xml:space="preserve">
     <value>Receipt items</value>
   </data>
-  <data name="Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places." xml:space="preserve">
-    <value>Receipt subtotal, tax, tip, and total must be non-negative amounts with at most two decimal places.</value>
-  </data>
   <data name="Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself." xml:space="preserve">
     <value>Receipt transcription is not available right now. You can still upload the receipt and fill it in yourself.</value>
   </data>
@@ -2975,9 +2960,6 @@
   </data>
   <data name="Stop offering this category" xml:space="preserve">
     <value>Stop offering this category</value>
-  </data>
-  <data name="Subtotal, tax, and tip must add up to the total." xml:space="preserve">
-    <value>Subtotal, tax, and tip must add up to the total.</value>
   </data>
   <data name="Suggested for this payment. Change it if it is not right." xml:space="preserve">
     <value>Suggested for this payment. Change it if it is not right.</value>
@@ -3548,9 +3530,6 @@
   </data>
   <data name="This is in a different currency from the group, and we cannot convert it yet. You can keep it personal instead." xml:space="preserve">
     <value>This is in a different currency from the group, and we cannot convert it yet. You can keep it personal instead.</value>
-  </data>
-  <data name="This is money coming in, so it cannot be added as an expense. You can ignore it instead." xml:space="preserve">
-    <value>This is money coming in, so it cannot be added as an expense. You can ignore it instead.</value>
   </data>
   <data name="This merchant still has transactions pointing at it. Move them first." xml:space="preserve">
     <value>This merchant still has transactions pointing at it. Move them first.</value>
@@ -6251,6 +6230,108 @@
   </data>
   <data name="You stop seeing the group and can no longer change it. Your balance needs to be settled first." xml:space="preserve">
     <value>You stop seeing the group and can no longer change it. Your balance needs to be settled first.</value>
+  </data>
+  <data name="1 file was left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time." xml:space="preserve">
+    <value>1 file was left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time.</value>
+  </data>
+  <data name="{0} files were left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time." xml:space="preserve">
+    <value>{0} files were left out: only photos and PDFs up to 10 MB can be read as receipts, 20 at a time.</value>
+  </data>
+  <data name="We couldn't find a date on this receipt. Add the day if you know it." xml:space="preserve">
+    <value>We couldn't find a date on this receipt. Add the day if you know it.</value>
+  </data>
+  <data name="We couldn't find a date on this receipt, so we used the day the photo was taken. Check it." xml:space="preserve">
+    <value>We couldn't find a date on this receipt, so we used the day the photo was taken. Check it.</value>
+  </data>
+  <data name="{0} had no readable date, so we used the day the photo was taken. Check them." xml:space="preserve">
+    <value>{0} had no readable date, so we used the day the photo was taken. Check them.</value>
+  </data>
+  <data name="This is money coming in, so it can only be linked to a refund. Add it as a new one instead." xml:space="preserve">
+    <value>This is money coming in, so it can only be linked to a refund. Add it as a new one instead.</value>
+  </data>
+  <data name="Total received" xml:space="preserve">
+    <value>Total received</value>
+  </data>
+  <data name="Lines that brought money back are negative. A coupon taken back or a fee kept by the store is positive." xml:space="preserve">
+    <value>Lines that brought money back are negative. A coupon taken back or a fee kept by the store is positive.</value>
+  </data>
+  <data name="Receipt subtotal, tax, charges, and total must have at most two decimal places." xml:space="preserve">
+    <value>Receipt subtotal, tax, charges, and total must have at most two decimal places.</value>
+  </data>
+  <data name="A tip or fee must go the way the total goes: positive when you paid, negative when money came back." xml:space="preserve">
+    <value>A tip or fee must go the way the total goes: positive when you paid, negative when money came back.</value>
+  </data>
+  <data name="Subtotal, tax, tips and fees must add up to the total." xml:space="preserve">
+    <value>Subtotal, tax, tips and fees must add up to the total.</value>
+  </data>
+  <data name="A rule divides its line's price, the tax on it, and its share of the tip and fees." xml:space="preserve">
+    <value>A rule divides its line's price, the tax on it, and its share of the tip and fees.</value>
+  </data>
+  <data name="Fee" xml:space="preserve">
+    <value>Fee</value>
+  </data>
+  <data name="Charge amount" xml:space="preserve">
+    <value>Charge amount</value>
+  </data>
+  <data name="Tips and fees" xml:space="preserve">
+    <value>Tips and fees</value>
+  </data>
+  <data name="Service, delivery, a card surcharge: anything that is not an item." xml:space="preserve">
+    <value>Service, delivery, a card surcharge: anything that is not an item.</value>
+  </data>
+  <data name="Add tip" xml:space="preserve">
+    <value>Add tip</value>
+  </data>
+  <data name="Add fee" xml:space="preserve">
+    <value>Add fee</value>
+  </data>
+  <data name="On the items" xml:space="preserve">
+    <value>On the items</value>
+  </data>
+  <data name="On the total so far" xml:space="preserve">
+    <value>On the total so far</value>
+  </data>
+  <data name="Remove charge" xml:space="preserve">
+    <value>Remove charge</value>
+  </data>
+  <data name="Works out the amount from the base below." xml:space="preserve">
+    <value>Works out the amount from the base below.</value>
+  </data>
+  <data name="Charged on" xml:space="preserve">
+    <value>Charged on</value>
+  </data>
+  <data name="Tax on this charge" xml:space="preserve">
+    <value>Tax on this charge</value>
+  </data>
+  <data name="Who shares {0}" xml:space="preserve">
+    <value>Who shares {0}</value>
+  </data>
+  <data name="How it is shared" xml:space="preserve">
+    <value>How it is shared</value>
+  </data>
+  <data name="Equally" xml:space="preserve">
+    <value>Equally</value>
+  </data>
+  <data name="One share less for {0}" xml:space="preserve">
+    <value>One share less for {0}</value>
+  </data>
+  <data name="One share more for {0}" xml:space="preserve">
+    <value>One share more for {0}</value>
+  </data>
+  <data name="Percentage for {0}" xml:space="preserve">
+    <value>Percentage for {0}</value>
+  </data>
+  <data name="These add up to {0}%. They have to come to 100%." xml:space="preserve">
+    <value>These add up to {0}%. They have to come to 100%.</value>
+  </data>
+  <data name="Split on this line" xml:space="preserve">
+    <value>Split on this line</value>
+  </data>
+  <data name="Or use a saved split rule" xml:space="preserve">
+    <value>Or use a saved split rule</value>
+  </data>
+  <data name="Edit receipt" xml:space="preserve">
+    <value>Edit receipt</value>
   </data>
   <data name="estimate" xml:space="preserve">
     <value>estimate</value>

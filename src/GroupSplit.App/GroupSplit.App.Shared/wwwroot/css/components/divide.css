@@ -165,3 +165,113 @@
     gap: 12px;
     min-width: 0;
 }
+
+/* Who had a line: people as toggles, lit when they share it. Big enough to tap on a phone,
+   and the check mark says "on" without relying on the colour alone. */
+.gs-line-split {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.gs-line-split-people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.gs-line-split-person {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+    padding: 4px 12px;
+    border: 1px solid var(--gs-line-strong);
+    border-radius: var(--gs-radius-pill);
+    background: var(--gs-surface-2);
+    color: var(--gs-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.gs-line-split-person.is-on {
+    border-color: var(--gs-teal);
+    background: var(--gs-teal-soft);
+    color: var(--gs-teal-deep);
+    font-weight: 600;
+}
+
+.gs-line-split-person:focus-visible,
+.gs-line-split-mode:focus-visible {
+    outline: 2px solid var(--gs-teal);
+    outline-offset: 2px;
+}
+
+.gs-line-split-person:disabled,
+.gs-line-split-mode:disabled {
+    opacity: .6;
+    cursor: default;
+}
+
+.gs-line-split-weight {
+    color: var(--gs-muted);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.gs-line-split-modes {
+    display: inline-flex;
+    align-self: flex-start;
+    border: 1px solid var(--gs-line-strong);
+    border-radius: var(--gs-radius-pill);
+    overflow: hidden;
+}
+
+.gs-line-split-mode {
+    min-height: 32px;
+    padding: 4px 14px;
+    border: 0;
+    background: transparent;
+    color: var(--gs-ink-2);
+    font: inherit;
+    font-size: .875rem;
+    cursor: pointer;
+}
+
+.gs-line-split-mode + .gs-line-split-mode {
+    border-left: 1px solid var(--gs-line-strong);
+}
+
+.gs-line-split-mode.is-on {
+    background: var(--gs-teal);
+    color: var(--gs-on-primary);
+}
+
+.gs-line-split-weights {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.gs-line-split-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.gs-line-split-row .mud-input-control {
+    max-width: 120px;
+}
+
+.gs-line-split-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.gs-line-split-stepper .gs-num {
+    min-width: 2ch;
+    text-align: center;
+    font-weight: 600;
+}

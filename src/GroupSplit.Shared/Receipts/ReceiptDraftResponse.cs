@@ -6,4 +6,11 @@ namespace GroupSplit.Shared;
 /// </summary>
 public sealed record ReceiptDraftResponse(
     string Provider,
-    SaveReceiptRequest Receipt);
+    SaveReceiptRequest Receipt)
+{
+    /// <summary>
+    /// No date could be read, so the purchase date is the day the photo was taken: a guess
+    /// for the person to check.
+    /// </summary>
+    public bool PurchaseDateFromPhoto { get; init; }
+}
