@@ -723,4 +723,35 @@ public class ReceiptInboxTest : ComponentTest
         var nav = Services.GetRequiredService<NavigationManager>();
         page.WaitForAssertion(() => Assert.EndsWith($"/inbox/receipts/{receiptId}", nav.Uri));
     }
+
+    /// <summary>
+    /// A share that arrives during an import waits for it, and keeps the page on the inbox, so
+    /// its summary shows instead of the first receipt opening over it.
+    /// </summary>
+    [Fact]
+    public async Task A_share_that_arrives_during_an_import_is_imported_after_it_on_the_inbox()
+    {
+        var first = new TaskCompletionSource<ReceiptImportResponse>();
+        var client = new Mock<IReceiptsClient>();
+        client.Setup(x => x.ListReceiptInboxAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.SetupSequence(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()))
+            .Returns(first.Task)
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.Added, Guid.NewGuid(), null))
+            .ReturnsAsync(new ReceiptImportResponse(ReceiptImportOutcome.Added, Guid.NewGuid(), null));
+        Services.AddSingleton(client.Object);
+        var shared = new GroupSplit.App.Shared.Services.SharedReceipts();
+        shared.Offer(new(new[] { Shared("first.jpg") }, Refused: 0));
+        Services.AddSingleton(shared);
+        var page = Render<ReceiptInbox>(parameters => parameters.AddCascadingValue(Reader));
+        page.WaitForAssertion(() => Assert.Contains("Reading receipt…", page.Markup));
+
+        shared.Offer(new(new[] { Shared("two.jpg"), Shared("three.jpg") }, Refused: 0));
+        Assert.True(shared.HasPending);
+        await page.InvokeAsync(() => first.SetResult(new ReceiptImportResponse(ReceiptImportOutcome.Added, Guid.NewGuid(), null)));
+
+        page.WaitForAssertion(() => Assert.Contains("Finished: 2 uploaded", page.Markup));
+        Assert.False(shared.HasPending);
+        client.Verify(x => x.ImportInboxReceiptAsync(It.IsAny<FileParameter>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+        Assert.DoesNotContain("/inbox/receipts/", Services.GetRequiredService<NavigationManager>().Uri);
+    }
 }

@@ -214,15 +214,15 @@ else if (_rows is not null)
     [JSInvokable] public void SelectDraggedRows(string[] ids) { if (!_selectMode || _busy) return; foreach (var id in ids) if (Guid.TryParse(id, out var value) && _pageRows.Any(row => row.Id == value)) _selected.Add(value); StateHasChanged(); }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        Changes.ReceiptsChanged += ReloadAfterChange;
-        try { _selectionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/GroupSplit.App.Shared/js/inbox-selection.js"); _selectionReference = DotNetObjectReference.Create(this); _selectionBinding = await _selectionModule.InvokeAsync<IJSObjectReference>("attach", _selectionRoot, _selectionReference); }
-        catch (JSException) { }
-        if (Shared is { } shared)
+        if (firstRender)
         {
-            shared.Offered += OnShared;
-            await TakeSharedAsync();
+            Changes.ReceiptsChanged += ReloadAfterChange;
+            try { _selectionModule = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/GroupSplit.App.Shared/js/inbox-selection.js"); _selectionReference = DotNetObjectReference.Create(this); _selectionBinding = await _selectionModule.InvokeAsync<IJSObjectReference>("attach", _selectionRoot, _selectionReference); }
+            catch (JSException) { }
+            if (Shared is { } shared) shared.Offered += OnShared;
         }
+        // A share that arrived while the page was busy waited for it, and is taken once it is not.
+        await TakeSharedAsync();
     }
     private async Task BulkDelete()
     {
@@ -722,7 +722,8 @@ else if (_rows is not null)
                 else if (alreadyExists) alreadyImported++;
                 else completed++;
             }
-            if (files.Count == 1 && failed == 0 && refused == 0 && singleReceiptId is { } receiptId)
+            // A share waiting for this import keeps the page here, where its summary shows.
+            if (files.Count == 1 && failed == 0 && refused == 0 && Shared is not { HasPending: true } && singleReceiptId is { } receiptId)
             {
                 if (datedByPhoto > 0)
                     Snackbar.Add(Loc["We couldn't find a date on this receipt, so we used the day the photo was taken. Check it."].Value, Severity.Info);
@@ -737,8 +738,6 @@ else if (_rows is not null)
             await Load();
         }
         finally { _busy = false; _uploading = false; }
-        // A share that arrived while this import ran waited for it.
-        if (Shared is { HasPending: true }) await TakeSharedAsync();
     }
     private bool _importingShare;
     private SharedReceipts? Shared => ServiceProvider.GetService(typeof(SharedReceipts)) as SharedReceipts;
@@ -749,7 +748,7 @@ else if (_rows is not null)
     /// </summary>
     private async Task TakeSharedAsync()
     {
-        if (Shared is not { HasPending: true } shared || _uploading) return;
+        if (Shared is not { HasPending: true } shared || _busy || _uploading) return;
         if (Reader is null)
         {
             Nav.NavigateTo("/login?returnUrl=" + Uri.EscapeDataString("/inbox/receipts"));

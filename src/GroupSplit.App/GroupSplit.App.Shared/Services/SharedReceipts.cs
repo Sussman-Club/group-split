@@ -18,10 +18,6 @@ public sealed class SharedReceipts
     /// </summary>
     public const int MaximumFiles = 20;
 
-    /// <summary>What the receipt reader takes: photos and PDFs.</summary>
-    public static readonly IReadOnlySet<string> ContentTypes =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "image/jpeg", "image/png", "image/webp", "application/pdf" };
-
     private readonly Lock _gate = new();
     private Share? _pending;
 
@@ -39,9 +35,6 @@ public sealed class SharedReceipts
             }
         }
     }
-
-    public static bool Accepts(string? contentType, long length) =>
-        contentType is not null && ContentTypes.Contains(contentType) && length is > 0 and <= MaximumLength;
 
     /// <summary>Replaces anything not yet taken: the newest share is the one somebody means.</summary>
     public void Offer(Share share)

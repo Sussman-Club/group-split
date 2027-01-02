@@ -1,7 +1,9 @@
 using Android.Content;
 using Android.Provider;
+using Android.Webkit;
 using GroupSplit.App.Shared.Services;
 using GroupSplit.App.Shared.Services.Commands;
+using GroupSplit.Shared;
 using Microsoft.AspNetCore.Components.Forms;
 
 namespace GroupSplit.App;
@@ -72,8 +74,11 @@ internal static class SharedReceiptIntent
     {
         try
         {
-            var type = resolver.GetType(uri);
-            if (type is null || !SharedReceipts.ContentTypes.Contains(type))
+            // Some apps report no type, a generic one or image/jpg. The name's extension decides,
+            // as it does for Add receipt and in the API, which refuses a name without one.
+            var reported = resolver.GetType(uri);
+            var name = Name(resolver, uri, reported);
+            if (ReceiptFileTypes.Resolve(name, reported) is not { } type)
             {
                 return null;
             }
@@ -97,8 +102,8 @@ internal static class SharedReceiptIntent
                 buffer.Write(chunk, 0, count);
             }
 
-            return SharedReceipts.Accepts(type, buffer.Length)
-                ? new BufferedBrowserFile(Name(resolver, uri, type), type, DateTimeOffset.UtcNow, buffer.ToArray())
+            return buffer.Length > 0
+                ? new BufferedBrowserFile(name, type, DateTimeOffset.UtcNow, buffer.ToArray())
                 : null;
         }
         catch (Exception exception) when (exception is Java.Lang.Exception or IOException or UnauthorizedAccessException)
@@ -107,14 +112,17 @@ internal static class SharedReceiptIntent
         }
     }
 
-    private static string Name(ContentResolver resolver, Android.Net.Uri uri, string type)
+    private static string Name(ContentResolver resolver, Android.Net.Uri uri, string? type)
     {
         using var cursor = resolver.Query(uri, [IOpenableColumns.DisplayName], null, null, null);
-        if (cursor is not null && cursor.MoveToFirst() && cursor.GetString(0) is { Length: > 0 } name)
-        {
-            return name;
-        }
+        var name = cursor is not null && cursor.MoveToFirst() && cursor.GetString(0) is { Length: > 0 } shown
+            ? Path.GetFileName(shown)
+            : "receipt";
 
-        return type == "application/pdf" ? "receipt.pdf" : "receipt" + type.Replace("image/", ".");
+        // A name without a receipt's extension takes the one of the type the app reported.
+        return ReceiptFileTypes.Resolve(name, null) is null
+               && MimeTypeMap.Singleton?.GetExtensionFromMimeType(type) is { Length: > 0 } extension
+            ? $"{name}.{extension}"
+            : name;
     }
 }
