@@ -78,6 +78,7 @@ public static class DomainServiceExtensions
             services.AddScoped<IJoinLinkService, JoinLinkService>();
             services.AddScoped<ITransactionService, TransactionService>();
             services.AddScoped<IRecurringExpenseService, RecurringExpenseService>();
+            services.AddScoped<IContributionAgreementService, ContributionAgreementService>();
             services.AddScoped<IRecurringCharges, RecurringCharges>();
             services.AddScoped<IDueOccurrences, DueOccurrences>();
             services.AddScoped<IRecurringSeries, RecurringSeries>();
@@ -135,6 +136,7 @@ public static class DomainServiceExtensions
             routes.MapSplitRulesApi();
             routes.MapMerchantsApi();
             routes.MapRecurringExpensesApi();
+            routes.MapContributionAgreementsApi();
             routes.MapBankConnectionsApi();
             routes.MapInboxApi();
             routes.MapSupportReportsApi();

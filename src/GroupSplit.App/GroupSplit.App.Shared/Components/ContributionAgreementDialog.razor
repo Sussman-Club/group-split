@@ -1,0 +1,116 @@
+@using GroupSplit.Shared
+@namespace GroupSplit.App.Shared.Components
+
+@* Sets up or changes a monthly contribution (#524): who puts in how much, toward which
+   categories, shared with whom, and from which month. *@
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form" Model="_model">
+            <MudSelect T="Guid" Value="_model.ContributorId" ValueChanged="@ContributorChanged" Label="@Loc["Who contributes?"]" Variant="Variant.Outlined"
+                       data-testid="contribution-contributor">
+                @foreach (var member in Members)
+                {
+                    <MudSelectItem T="Guid" Value="@member.Id">@member.Label()</MudSelectItem>
+                }
+            </MudSelect>
+            <DecimalField @bind-Value="_model.Amount"
+                          For="@(() => _model.Amount)"
+                          Label="@Loc["How much a month?"]"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.Start"
+                          AdornmentText="@MoneyExtensions.CurrencySymbol(Currency)"
+                          HideSpinButtons="true"/>
+            <MudSelect T="Guid" MultiSelection="true" @bind-SelectedValues="_categories" Label="@Loc["Toward"]"
+                       Variant="Variant.Outlined" ToStringFunc="@CategoryName" data-testid="contribution-categories">
+                @foreach (var category in Categories)
+                {
+                    <MudSelectItem T="Guid" Value="@category.Id">@category.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="Guid" MultiSelection="true" @bind-SelectedValues="_participants" Label="@Loc["Shared with"]"
+                       Variant="Variant.Outlined" ToStringFunc="@MemberName" data-testid="contribution-participants">
+                @foreach (var member in Members.Where(member => member.Id != _model.ContributorId))
+                {
+                    <MudSelectItem T="Guid" Value="@member.Id">@member.Label()</MudSelectItem>
+                }
+            </MudSelect>
+            <MudDatePicker ShowToolbar="false" @bind-Date="_start" Label="@Loc["From"]" Variant="Variant.Outlined"
+                           OpenTo="OpenTo.Month" FixDay="1" DateFormat="MMMM yyyy" data-testid="contribution-start"/>
+            <MudDatePicker ShowToolbar="false" @bind-Date="_end" Label="@Loc["Until (optional)"]" Variant="Variant.Outlined"
+                           OpenTo="OpenTo.Month" FixDay="1" DateFormat="MMMM yyyy" Clearable="true"/>
+            <MudText Typo="Typo.body2" Class="gs-muted">
+                @Loc["Each month, their contribution pays for these expenses first. Whatever is left is shared as usual; in a month that costs less, they only put in what was spent."]
+            </MudText>
+            @if (_problem is { } problem)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">@problem</MudAlert>
+            }
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="@(() => MudDialog.Cancel())">@Loc["Cancel"]</MudButton>
+        <MudButton Variant="Variant.Filled" Class="gs-btn-pill" Color="Color.Primary" OnClick="@SubmitAsync">@(Adding ? Loc["Add"] : Loc["Save"])</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ContributionAgreementRequest Details { get; set; } = null!;
+    [Parameter] public IReadOnlyList<UserInfo> Members { get; set; } = [];
+    [Parameter] public IReadOnlyList<CategoryResponse> Categories { get; set; } = [];
+    [Parameter] public string? Currency { get; set; }
+    [Parameter] public bool Adding { get; set; }
+
+    private MudForm _form = null!;
+    private ContributionAgreementRequest _model = null!;
+    private IReadOnlyCollection<Guid> _categories = [];
+    private IReadOnlyCollection<Guid> _participants = [];
+    private DateTime? _start;
+    private DateTime? _end;
+    private string? _problem;
+
+    protected override void OnInitialized()
+    {
+        _model = Details with { };
+        _categories = [.. Details.CategoryIds];
+        _participants = Details.ParticipantIds.Where(id => id != Details.ContributorId).ToList();
+        _start = Details.StartMonth.ToDateTime(TimeOnly.MinValue);
+        _end = Details.EndMonth?.ToDateTime(TimeOnly.MinValue);
+    }
+
+    /// <summary>The new contributor leaves the people they share with; the old one joins them.</summary>
+    private void ContributorChanged(Guid contributor)
+    {
+        var previous = _model.ContributorId;
+        _model.ContributorId = contributor;
+        _participants = [.. _participants.Where(id => id != contributor).Append(previous).Where(id => id != Guid.Empty).Distinct()];
+    }
+
+    private string CategoryName(Guid id) => Categories.FirstOrDefault(category => category.Id == id)?.Name ?? string.Empty;
+
+    private string MemberName(Guid id) => Members.FirstOrDefault(member => member.Id == id)?.Label() ?? string.Empty;
+
+    private static DateOnly FirstOf(DateTime day) => new(day.Year, day.Month, 1);
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+            return;
+
+        var participants = _participants.Where(id => id != _model.ContributorId).ToList();
+        _problem = _start is null ? Loc["Choose the first month."].Value
+            : !_categories.Any() ? Loc["Choose at least one category."].Value
+            : participants.Count == 0 ? Loc["Choose at least one person to share with."].Value
+            : null;
+        if (_problem is not null)
+            return;
+
+        _model.StartMonth = FirstOf(_start!.Value);
+        _model.EndMonth = _end is { } end ? FirstOf(end) : null;
+        _model.CategoryIds = [.. _categories];
+        _model.ParticipantIds = participants;
+        MudDialog.Close(DialogResult.Ok(_model));
+    }
+}

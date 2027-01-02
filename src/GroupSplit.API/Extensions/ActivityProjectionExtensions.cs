@@ -35,7 +35,9 @@ public static class ActivityProjectionExtensions
                    select new GroupActivityResponse
                    {
                        Id = transaction.Id,
-                       Kind = transaction is Transfer ? ActivityKind.Transfer : ActivityKind.Expense,
+                       Kind = transaction is Transfer ? ActivityKind.Transfer
+                           : transaction is ContributionAdjustment ? ActivityKind.Contribution
+                           : ActivityKind.Expense,
                        Name = transaction.Name,
                        Description = transaction.Description,
                        CoversThrough = transaction is Transfer ? ((Transfer)transaction).CoversThrough : null,
@@ -53,12 +55,13 @@ public static class ActivityProjectionExtensions
                                        transaction.Group.Guests.Any(guest =>
                                            guest.ParticipantUserId == transaction.UserId),
                        // A transfer has exactly one split, to whoever was paid, and that is
-                       // what makes it a transfer. On an expense the shares say who carried
+                       // what makes it a transfer. A contribution has one too: the member
+                       // whose money covered the share. On an expense the shares say who carried
                        // it, and there is no single other party to name.
-                       PaidToUserId = transaction is Transfer
+                       PaidToUserId = transaction is Transfer || transaction is ContributionAdjustment
                            ? transaction.Splits.Select(split => (Guid?)split.UserId).FirstOrDefault()
                            : null,
-                       PaidToUserName = transaction is Transfer
+                       PaidToUserName = transaction is Transfer || transaction is ContributionAdjustment
                            ? transaction.Splits.Select(split =>
                                split.User.FirstName +
                                (split.User.LastName != null ? " " + split.User.LastName : "")).FirstOrDefault()
@@ -83,7 +86,7 @@ public static class ActivityProjectionExtensions
                        // Null on a transfer, and null rather than zero on an expense the
                        // reader has no split of: both mean "this did not cost you", and a
                        // 0.00 in the column would be claiming their part of it was nothing.
-                       Share = transaction is Transfer
+                       Share = transaction is Transfer || transaction is ContributionAdjustment
                            ? null
                            : transaction.Splits
                                .Where(split => split.UserId == readerId)
@@ -116,6 +119,7 @@ public static class ActivityProjectionExtensions
             {
                 ActivityKind.Expense => activity.Where(transaction => transaction is Expense),
                 ActivityKind.Transfer => activity.Where(transaction => transaction is Transfer),
+                ActivityKind.Contribution => activity.Where(transaction => transaction is ContributionAdjustment),
                 _ => activity
             };
 
@@ -166,7 +170,9 @@ public static class ActivityProjectionExtensions
                    select new GroupLedgerEntryResponse
                    {
                        Id = transaction.Id,
-                       Kind = transaction is Transfer ? ActivityKind.Transfer : ActivityKind.Expense,
+                       Kind = transaction is Transfer ? ActivityKind.Transfer
+                           : transaction is ContributionAdjustment ? ActivityKind.Contribution
+                           : ActivityKind.Expense,
                        Name = transaction.Name,
                        Description = transaction.Description,
                        CoversThrough = transaction is Transfer ? ((Transfer)transaction).CoversThrough : null,
@@ -183,10 +189,10 @@ public static class ActivityProjectionExtensions
                        PaidByIsGuest = transaction.Group != null &&
                                        transaction.Group.Guests.Any(guest =>
                                            guest.ParticipantUserId == transaction.UserId),
-                       PaidToUserId = transaction is Transfer
+                       PaidToUserId = transaction is Transfer || transaction is ContributionAdjustment
                            ? transaction.Splits.Select(split => (Guid?)split.UserId).FirstOrDefault()
                            : null,
-                       PaidToUserName = transaction is Transfer
+                       PaidToUserName = transaction is Transfer || transaction is ContributionAdjustment
                            ? transaction.Splits.Select(split =>
                                split.User.FirstName +
                                (split.User.LastName != null ? " " + split.User.LastName : "")).FirstOrDefault()
@@ -208,7 +214,7 @@ public static class ActivityProjectionExtensions
                        // to show it at all.
                        MerchantName = transaction.Merchant != null ? transaction.Merchant.Name : null,
                        MerchantLogoUrl = transaction.Merchant != null ? transaction.Merchant.LogoUrl : null,
-                       Share = transaction is Transfer
+                       Share = transaction is Transfer || transaction is ContributionAdjustment
                            ? null
                            : transaction.Splits
                                .Where(split => split.UserId == readerId)
@@ -285,7 +291,9 @@ public static class ActivityProjectionExtensions
                    select new UserActivityResponse
                    {
                        Id = transaction.Id,
-                       Kind = transaction is Transfer ? ActivityKind.Transfer : ActivityKind.Expense,
+                       Kind = transaction is Transfer ? ActivityKind.Transfer
+                           : transaction is ContributionAdjustment ? ActivityKind.Contribution
+                           : ActivityKind.Expense,
                        Name = transaction.Name,
                        Description = transaction.Description,
                        CoversThrough = transaction is Transfer ? ((Transfer)transaction).CoversThrough : null,
@@ -302,10 +310,10 @@ public static class ActivityProjectionExtensions
                        PaidByIsGuest = transaction.Group != null &&
                                        transaction.Group.Guests.Any(guest =>
                                            guest.ParticipantUserId == transaction.UserId),
-                       PaidToUserId = transaction is Transfer
+                       PaidToUserId = transaction is Transfer || transaction is ContributionAdjustment
                            ? transaction.Splits.Select(split => (Guid?)split.UserId).FirstOrDefault()
                            : null,
-                       PaidToUserName = transaction is Transfer
+                       PaidToUserName = transaction is Transfer || transaction is ContributionAdjustment
                            ? transaction.Splits.Select(split =>
                                split.User.FirstName +
                                (split.User.LastName != null ? " " + split.User.LastName : "")).FirstOrDefault()
@@ -327,7 +335,7 @@ public static class ActivityProjectionExtensions
                        // to show it at all.
                        MerchantName = transaction.Merchant != null ? transaction.Merchant.Name : null,
                        MerchantLogoUrl = transaction.Merchant != null ? transaction.Merchant.LogoUrl : null,
-                       Share = transaction is Transfer
+                       Share = transaction is Transfer || transaction is ContributionAdjustment
                            ? null
                            : transaction.Splits
                                .Where(split => split.UserId == readerId)

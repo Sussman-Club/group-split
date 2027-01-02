@@ -7,7 +7,13 @@ public enum ActivityKind
     Expense = 0,
 
     /// <summary>One member paying another back.</summary>
-    Transfer = 1
+    Transfer = 1,
+
+    /// <summary>
+    /// What a monthly contribution covered of one member's share that month (#524). Not
+    /// spending and not a payment; nobody edits it.
+    /// </summary>
+    Contribution = 2
 }
 
 /// <summary>

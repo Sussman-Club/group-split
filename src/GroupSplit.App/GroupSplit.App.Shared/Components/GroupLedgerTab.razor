@@ -201,6 +201,10 @@
                     {
                         <span class="gs-row-icon transfer"><MudIcon Icon="@Icons.Material.Rounded.SwapHoriz" /></span>
                     }
+                    else if (entry.Kind is ActivityKind.Contribution)
+                    {
+                        <span class="gs-row-icon transfer"><MudIcon Icon="@Icons.Material.Rounded.Savings" /></span>
+                    }
                     else
                     {
                         <MerchantMark PaidByUserName="@entry.PaidByUserName"
@@ -215,7 +219,7 @@
                         <span class="gs-muted gs-feed-mobile-time">@Clock.Day(entry.DateTime).ToString("d MMM yyyy")@if (Clock.TimeOf(entry.DateTime) is { } time) { <text> · @Clock.FormatTime(time)</text> }</span>
                     </span>
                     <span class="gs-feed-desktop-meta">
-                        <span class="gs-feed-category">@(entry.Kind is ActivityKind.Transfer ? Loc["Settlement"].Value : string.IsNullOrWhiteSpace(entry.Category) ? Loc["Uncategorized"].Value : entry.Category)</span>
+                        <span class="gs-feed-category">@(entry.Kind is ActivityKind.Transfer ? Loc["Settlement"].Value : entry.Kind is ActivityKind.Contribution ? Loc["Contribution"].Value : string.IsNullOrWhiteSpace(entry.Category) ? Loc["Uncategorized"].Value : entry.Category)</span>
                         <span class="gs-muted gs-feed-date">@Clock.Day(entry.DateTime).ToString("d MMM yyyy")@if (Clock.TimeOf(entry.DateTime) is { } desktopTime) { <text> · @Clock.FormatTime(desktopTime)</text> }</span>
                     </span>
                     <span class="gs-feed-money">
@@ -226,11 +230,15 @@
                         }
                     </span>
                 </button>
+                @* A contribution is the server's arithmetic, changed through its agreement. *@
+                @if (entry.Kind is not ActivityKind.Contribution)
+                {
                 <MudMenu Icon="@Icons.Material.Rounded.MoreVert"
                          aria-label="@(Loc["Actions for {0}", Headline(entry)].Value)" PopoverClass="gs-menu">
                     <MudMenuItem OnClick="@(() => EditAsync(entry))">@Loc["Edit"]</MudMenuItem>
                     <MudMenuItem OnClick="@(() => DeleteAsync(entry))">@Loc["Delete"]</MudMenuItem>
                 </MudMenu>
+                }
                         </div>
                     </div>
                 </ItemContent>
@@ -294,6 +302,10 @@
                             {
                                 <span class="gs-row-icon transfer"><MudIcon Icon="@Icons.Material.Rounded.Handshake" /></span>
                             }
+                            else if (context.Item.Kind is ActivityKind.Contribution)
+                            {
+                                <span class="gs-row-icon transfer"><MudIcon Icon="@Icons.Material.Rounded.Savings" /></span>
+                            }
                             else
                             {
                                 <MerchantMark PaidByUserName="@context.Item.PaidByUserName"
@@ -334,6 +346,10 @@
                         @if (context.Item.Kind is ActivityKind.Transfer)
                         {
                             <span class="gs-tag clay">@Loc["Settlement"]</span>
+                        }
+                        else if (context.Item.Kind is ActivityKind.Contribution)
+                        {
+                            <span class="gs-tag neutral">@Loc["Contribution"]</span>
                         }
                         else if (!string.IsNullOrWhiteSpace(context.Item.Category))
                         {
@@ -388,6 +404,8 @@
                                behind the editor, and with it on the container the whole
                                column -- the blank half of it included -- swallowed the click
                                that opens the row. *@
+                            @if (context.Item.Kind is not ActivityKind.Contribution)
+                            {
                             <span class="gs-inline" style="gap: 2px; flex-wrap: nowrap"
                                   @onclick:stopPropagation="true">
                             <MudTooltip Text="@Loc["Edit"]" ShowOnFocus="false">
@@ -404,6 +422,7 @@
                                                OnClick="@(async () => await DeleteAsync(context.Item))" />
                             </MudTooltip>
                             </span>
+                            }
                         </div>
                     </CellTemplate>
                 </TemplateColumn>
@@ -916,10 +935,10 @@
     }
 
     /// <summary>
-    /// Every expense and settlement row opens its details.
+    /// Every expense and settlement row opens its details: compact rows can truncate either
+    /// participant. A contribution has nothing more to show than its row.
     /// </summary>
-    // Every movement opens its details: compact rows can truncate either participant.
-    private static bool Opens(GroupLedgerEntryResponse entry) => true;
+    private static bool Opens(GroupLedgerEntryResponse entry) => entry.Kind is not ActivityKind.Contribution;
 
     /// <summary>The pointer says which rows open, so the cursor is not a lie over a settlement.</summary>
     private string RowClass(GroupLedgerEntryResponse entry, int _) => Opens(entry) ? "is-openable" : "";
@@ -1111,10 +1130,12 @@
         await Transactions.DeleteAsync(entry.Id, entry.Name, settlement ? Loc["Copy.Lower.settlement"].Value : Loc["Copy.Lower.expense"].Value);
     }
 
-    private string Headline(GroupLedgerEntryResponse entry) =>
-        entry.Kind is ActivityKind.Transfer
-            ? Loc["{0} paid {1}", entry.PaidByUserName, entry.PaidToUserName].Value
-            : entry.Name;
+    private string Headline(GroupLedgerEntryResponse entry) => entry.Kind switch
+    {
+        ActivityKind.Transfer => Loc["{0} paid {1}", entry.PaidByUserName, entry.PaidToUserName].Value,
+        ActivityKind.Contribution => Loc["Monthly contribution"].Value,
+        _ => entry.Name
+    };
 
     /// <summary>
     /// A transfer's note when it has one, and who paid on an expense. The column has always
@@ -1122,7 +1143,9 @@
     /// same: "Settling up", with no way to tell one from another.
     /// </summary>
     private string Detail(GroupLedgerEntryResponse entry) =>
-        (entry.Kind is ActivityKind.Transfer
+        entry.Kind is ActivityKind.Contribution
+            ? Loc["{0}'s contribution toward {1}'s share", entry.PaidToUserName, entry.PaidByUserName].Value
+            : (entry.Kind is ActivityKind.Transfer
             ? (entry.Description is { Length: > 0 } note ? note : Loc["Settling up"].Value) + entry.CoversThrough.ThroughSuffix()
             : Loc["{0} paid", entry.PaidByUserName].Value) + entry.EnteredBySuffix();
 

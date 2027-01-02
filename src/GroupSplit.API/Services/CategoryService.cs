@@ -137,6 +137,13 @@ public class CategoryService(ICurrentUser userContext, AppDbContext dbContext, T
                 "This category still has expenses filed under it. Archive it instead.");
         }
 
+        if (await dbContext.Set<ContributionAgreement>()
+                .AnyAsync(agreement => agreement.Categories.Any(counted => counted.Id == id), ct))
+        {
+            throw new ConflictException(ErrorCodes.CategoryInContribution,
+                "A monthly contribution counts this category. Archive it instead, or take it out of the contribution.");
+        }
+
         dbContext.Remove(category);
         await dbContext.SaveChangesAsync(ct);
     }

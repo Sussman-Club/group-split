@@ -53,7 +53,7 @@ public sealed class PersonalDataReader(AppDbContext db, ICurrentUser currentUser
                 .OrderBy(row => row.GroupId).Select(row => new ExportMembership(row.GroupId, row.JoinedAt,
                     row.ArchivedAt, row.LeftAt, row.LeftReason)).AsAsyncEnumerable(),
             activity.OrderBy(row => row.Id).Select(row => new ExportTransaction(
-                row.Id, row is Expense ? "expense" : "transfer", row.GroupId, row.UserId,
+                row.Id, row is Expense ? "expense" : row is ContributionAdjustment ? "contribution" : "transfer", row.GroupId, row.UserId,
                 row.Name, row.Description, row.Amount, row.Currency, row.DateTime,
                 row is Expense ? ((Expense)row).CategoryId : null,
                 row.Group.Name, row is Expense && ((Expense)row).Category != null ? ((Expense)row).Category!.Name : null,

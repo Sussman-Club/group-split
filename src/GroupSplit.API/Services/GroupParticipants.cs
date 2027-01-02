@@ -384,6 +384,7 @@ public sealed class GroupParticipants(
 
         var shares = await context.Set<TransactionSplit>()
             .Where(split => split.Transaction.GroupId == groupId && split.UserId == fromUserId &&
+                            !(split.Transaction is ContributionAdjustment) &&
                             !cancelled.Contains(split.TransactionId))
             .ToListAsync(ct);
 
@@ -414,6 +415,7 @@ public sealed class GroupParticipants(
 
         var paid = await context.Set<Transaction>()
             .Where(transaction => transaction.GroupId == groupId && transaction.UserId == fromUserId &&
+                                  !(transaction is ContributionAdjustment) &&
                                   !cancelled.Contains(transaction.Id))
             .ToListAsync(ct);
 
@@ -424,6 +426,8 @@ public sealed class GroupParticipants(
             amountPaid += transaction.Amount;
             transaction.UserId = toUserId;
         }
+
+        await HandOverContributions(groupId, fromUserId, toUserId, ct);
 
         // The rule the group holds for them first, because it is the one rule that is
         // theirs rather than one that merely names them: it becomes the receiver's, or is
@@ -439,5 +443,81 @@ public sealed class GroupParticipants(
         return new ParticipantHandover(
             shares.Count, amountOwed, paid.Count, amountPaid, rewrite.Rules, rewrite.Emptied,
             between.Count, between.Sum(transfer => transfer.Amount));
+    }
+
+    /// <summary>
+    /// The monthly contributions that name them, and what those did to the balances. Moved
+    /// here rather than left to the next recompute, because the claimer has not joined yet
+    /// and an agreement naming somebody outside the group is left alone.
+    /// </summary>
+    private async Task HandOverContributions(Guid groupId, Guid fromUserId, Guid toUserId, CancellationToken ct)
+    {
+        var agreements = await context.Set<ContributionAgreement>()
+            .Include(agreement => agreement.Participants)
+            .Where(agreement => agreement.GroupId == groupId &&
+                                agreement.Participants.Any(person => person.Id == fromUserId))
+            .ToListAsync(ct);
+        if (agreements.Count == 0)
+        {
+            return;
+        }
+
+        var receiver = await context.Set<User>().FirstAsync(user => user.Id == toUserId, ct);
+        var agreementIds = agreements.Select(agreement => agreement.Id).ToList();
+        var rows = await context.Set<ContributionAdjustment>()
+            .Include(row => row.Splits)
+            .Where(row => agreementIds.Contains(row.AgreementId))
+            .ToListAsync(ct);
+
+        foreach (var agreement in agreements)
+        {
+            agreement.Participants.Remove(agreement.Participants.First(person => person.Id == fromUserId));
+            if (agreement.Participants.All(person => person.Id != toUserId))
+            {
+                agreement.Participants.Add(receiver);
+            }
+
+            if (agreement.ContributorId == fromUserId)
+            {
+                agreement.ContributorId = toUserId;
+            }
+
+            foreach (var month in rows.Where(row => row.AgreementId == agreement.Id).GroupBy(row => row.Month))
+            {
+                foreach (var row in month)
+                {
+                    var paidBy = row.UserId == fromUserId ? toUserId : row.UserId;
+                    var existing = month.FirstOrDefault(other => other != row && other.UserId == paidBy);
+                    if (paidBy == agreement.ContributorId)
+                    {
+                        // Between the two of them: one person now, with nothing to credit.
+                        Drop(row);
+                    }
+                    else if (row.UserId == fromUserId && existing is not null)
+                    {
+                        existing.Amount += row.Amount;
+                        existing.Splits.Single().Amount += row.Amount;
+                        Drop(row);
+                    }
+                    else
+                    {
+                        row.UserId = paidBy;
+                        row.Splits.Single().UserId = agreement.ContributorId;
+                    }
+                }
+            }
+
+            // It was between the two of them and nobody else.
+            if (agreement.Participants.Count < 2)
+            {
+                context.Remove(agreement);
+            }
+        }
+
+        void Drop(ContributionAdjustment row)
+        {
+            context.RemoveRange(row.Splits);
+            context.Remove(row);
+        }
     }
 }

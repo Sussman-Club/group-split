@@ -101,7 +101,8 @@ public sealed class SignUpFunnelService(AppDbContext db, TimeProvider clock)
         var earliest = start.AddDays(Windows[0].First);
         var latest = end.AddDays(Windows[^1].Last + 1);
         var entered = await db.Set<Transaction>()
-            .Where(transaction => ids.Contains(transaction.EnteredById)
+            // A contribution's rows are written by the server, whoever set it up.
+            .Where(transaction => ids.Contains(transaction.EnteredById) && transaction.Source != TransactionSource.Agreement
                 && transaction.EnteredAt >= earliest && transaction.EnteredAt < latest)
             .Select(transaction => new { transaction.EnteredById, transaction.EnteredAt })
             .ToListAsync(ct);

@@ -245,7 +245,9 @@ public static class UserApi
                         .Where(transaction => before == null || transaction.DateTime <= before)
                         .Where(transaction => groupId == null || transaction.GroupId == groupId)
                         .Where(transaction => kind == null ||
-                            (kind == ActivityKind.Expense ? transaction is Expense : transaction is Transfer));
+                            (kind == ActivityKind.Expense ? transaction is Expense
+                             : kind == ActivityKind.Contribution ? transaction is ContributionAdjustment
+                             : transaction is Transfer));
 
                     return Results.Ok(await activity
                         .OrderByDescending(transaction => transaction.DateTime)
