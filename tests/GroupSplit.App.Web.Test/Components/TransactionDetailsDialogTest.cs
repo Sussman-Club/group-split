@@ -92,11 +92,11 @@ public class TransactionDetailsDialogTest : ComponentTest
     }
 
     /// <summary>
-    /// And opening it prints the paper here rather than anywhere else. Nothing about this
-    /// leaves the dialog: no second sheet, no second way to close.
+    /// And opening it prints the paper here rather than anywhere else: the dialog switches to
+    /// the receipts panel, with no second sheet over it.
     /// </summary>
     [Fact]
-    public async Task Opening_receipts_shows_the_bill_in_a_dedicated_dialog()
+    public async Task Opening_receipts_shows_the_bill_in_the_same_dialog()
     {
         var dialog = await Open(Bill());
 
@@ -108,8 +108,8 @@ public class TransactionDetailsDialogTest : ComponentTest
         Assert.Contains("Poke bowl", dialog.Markup);
         Assert.DoesNotContain("Hide itemized receipt", dialog.Markup);
 
-        // Receipts have their own scrollable view above the expense.
-        Assert.Equal(2, dialog.FindAll(".mud-dialog").Count);
+        Assert.Single(dialog.FindAll(".mud-dialog"));
+        Assert.Contains("Receipts", dialog.Find(".gs-panel-head").TextContent);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public class TransactionDetailsDialogTest : ComponentTest
         dialog.FindAll("button").Single(b => b.TextContent.Contains("Open receipts")).Click();
         dialog.WaitForAssertion(() => Assert.Contains("Chicken burrito", dialog.Markup));
 
-        dialog.FindAll(".gs-receipt-workspace button").Single(b => b.TextContent.Trim() == "Close").Click();
+        dialog.FindAll(".mud-dialog-actions button").Single(b => b.TextContent.Trim() == "Back").Click();
 
         dialog.WaitForAssertion(() => Assert.DoesNotContain("Chicken burrito", dialog.Markup));
         Assert.Contains("Open receipts", dialog.Markup);
@@ -217,6 +217,7 @@ public class TransactionDetailsDialogTest : ComponentTest
             .Single(button => button.TextContent.Contains("Edit itemized receipt"))
             .Click();
         dialog.WaitForAssertion(() => Assert.Contains("Save receipt", dialog.Markup));
+        Assert.Single(dialog.FindAll(".mud-dialog"));
 
         var names = dialog.FindComponents<MudTextField<string>>()
             .Where(field => field.Instance.Label == "Item")

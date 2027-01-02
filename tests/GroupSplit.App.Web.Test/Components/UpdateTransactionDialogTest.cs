@@ -586,6 +586,14 @@ public class UpdateTransactionDialogTest : ComponentTest
         provider.WaitForAssertion(() => Assert.Contains("dinner.jpg", provider.Markup));
         Assert.Contains("Receipts", provider.Markup);
         Assert.Contains("Original receipt", provider.Markup);
+
+        // A panel of the same dialog, with the way back to the expense and nothing lost.
+        Assert.Single(provider.FindAll(".mud-dialog"));
+        Assert.DoesNotContain("Review changes", provider.Find(".mud-dialog-actions").TextContent);
+        await provider.FindAll(".mud-dialog-actions button").Single(button => button.TextContent.Trim() == "Back")
+            .ClickAsync(new MouseEventArgs());
+        provider.WaitForAssertion(() => Assert.Contains("Review changes", provider.Find(".mud-dialog-actions").TextContent));
+        Assert.DoesNotContain("Original receipt", provider.Markup);
     }
 
     /// <summary>

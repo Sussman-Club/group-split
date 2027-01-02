@@ -57,13 +57,11 @@
                 <span class="gs-file-picker-subtitle">@(AttachedDescription ?? Loc["Receipt attached"])</span>
             </span>
             <div class="gs-file-picker-actions">
-                <MudButton HtmlTag="label" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                @* No input of its own: a busy MudButton is a button and not a label, so anything
+                   inside is built again and the file just picked could no longer be read. *@
+                <MudButton HtmlTag="label" for="@_inputId" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
                            Class="gs-btn-pill gs-file-picker-replace" Disabled="@IsBusy">
                     @Loc["Change file"]
-                    @* A direct native input tap also works in phone browsers. Keep both
-                       inputs mounted so replacing one never invalidates the other handle. *@
-                    <InputFile OnChange="FileChanged" accept="@Accept" disabled="@IsBusy"
-                               class="gs-file-picker-replace-input" aria-label="@Loc["Change receipt file"]" />
                 </MudButton>
             @if (ReadRequested.HasDelegate)
             {

@@ -67,12 +67,14 @@ public sealed class PersonalDataReader(AppDbContext db, ICurrentUser currentUser
             db.Set<Category>().Where(row => visibleGroupIds.Contains(row.Group.Id)).OrderBy(row => row.Id)
                 .Select(row => new ExportCategory(row.Id, row.Group.Id, row.Name, row.Description, row.ArchivedAt)).AsAsyncEnumerable(),
             db.Set<Receipt>().Where(row => row.OwnerUserId == user.Id && row.ExpenseId == null || visibleExpenses.Any(expense => expense.Id == row.ExpenseId)).OrderBy(row => row.Id)
-                .Select(row => new ExportReceipt(row.Id, row.ExpenseId, row.Subtotal, row.Tax, row.Tip, row.Total,
+                .Select(row => new ExportReceipt(row.Id, row.ExpenseId, row.Subtotal, row.Tax, row.Total,
                     row.MerchantName, row.PurchaseDate, row.Items.OrderBy(item => item.Position).ThenBy(item => item.Id)
                         .Select(item => new ExportReceiptItem(item.Id, item.Position, item.Name, item.Description,
                             item.UnitPrice, item.Quantity, item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToList())
                 {
-                    Currency = row.Currency
+                    Currency = row.Currency,
+                    Charges = row.Charges.OrderBy(charge => charge.Position).Select(charge => new ExportReceiptCharge(charge.Name, charge.Kind, charge.Basis,
+                        charge.Amount, charge.Rate, charge.TaxAmount, charge.TaxRate)).ToList()
                 }).AsAsyncEnumerable(),
             db.Set<BankConnection>().Where(row => row.UserId == user.Id).OrderBy(row => row.Id)
                 .Select(row => new ExportBankConnection(row.Id, row.Provider, row.InstitutionName,

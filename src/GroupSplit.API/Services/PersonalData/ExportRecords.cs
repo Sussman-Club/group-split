@@ -1,4 +1,5 @@
 using GroupSplit.Data.Entities;
+using GroupSplit.Shared;
 
 namespace GroupSplit.API.Services.PersonalData;
 
@@ -37,10 +38,13 @@ public sealed record ExportShare(Guid UserId, decimal Amount);
 public sealed record ExportPerson(Guid Id, string? FirstName, string? LastName, UserKind Kind);
 public sealed record ExportCategory(Guid Id, Guid GroupId, string Name, string Description, DateTimeOffset? ArchivedAt);
 public sealed record ExportReceipt(Guid Id, Guid? ExpenseId, decimal Subtotal, decimal Tax,
-    decimal Tip, decimal Total, string? MerchantName, DateOnly? PurchaseDate, IReadOnlyList<ExportReceiptItem> Items)
+    decimal Total, string? MerchantName, DateOnly? PurchaseDate, IReadOnlyList<ExportReceiptItem> Items)
 {
     public string? Currency { get; init; }
+    public IReadOnlyList<ExportReceiptCharge> Charges { get; init; } = [];
 }
+public sealed record ExportReceiptCharge(string? Name, ReceiptChargeKind Kind, ReceiptChargeBasis Basis,
+    decimal Amount, decimal? Rate, decimal TaxAmount, decimal? TaxRate);
 public sealed record ExportReceiptItem(Guid Id, int Position, string Name, string? Description,
     decimal UnitPrice, decimal Quantity, decimal TotalPrice, decimal TaxAmount, decimal? TaxRate, bool? IsTaxable);
 public sealed record ExportBankConnection(Guid Id, string Provider, string InstitutionName,

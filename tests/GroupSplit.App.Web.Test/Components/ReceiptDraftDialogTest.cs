@@ -68,6 +68,206 @@ public class ReceiptDraftDialogTest : ComponentTest
         return (provider, reference!);
     }
 
+    /// <summary>A coupon taken back lowers the refund, so its line is the positive one.</summary>
+    private static SaveReceiptRequest Refund() => new()
+    {
+        Subtotal = -25m,
+        Tax = -2m,
+        Total = -27m,
+        Items =
+        [
+            new ReceiptItemInput { Name = "Shirt", UnitPrice = -20m, TotalPrice = -20m },
+            new ReceiptItemInput { Name = "Coupon", UnitPrice = 5m, TotalPrice = 5m },
+            new ReceiptItemInput { Name = "Socks", UnitPrice = -10m, TotalPrice = -10m }
+        ]
+    };
+
+    private async Task<(IRenderedComponent<MudDialogProvider> Provider, IDialogReference Reference)> ReviewAsync(
+        SaveReceiptRequest receipt, bool dateFromPhoto = false)
+    {
+        var provider = Render<MudDialogProvider>();
+        IDialogReference? reference = null;
+        await provider.InvokeAsync(async () => reference = await Services.GetRequiredService<IDialogService>()
+            .ShowAsync<ReceiptDraftDialog>("Check receipt", new DialogParameters<ReceiptDraftDialog>
+            {
+                { dialog => dialog.Transcription, new ReceiptTranscriptionResponse(Guid.Empty, "test", receipt)
+                    { PurchaseDateFromPhoto = dateFromPhoto } }
+            }));
+        return (provider, reference!);
+    }
+
+    private static AngleSharp.Dom.IElement UseThisReceipt(IRenderedComponent<MudDialogProvider> provider) =>
+        provider.FindAll("button").Single(button => button.TextContent.Contains("Use this receipt"));
+
+    [Fact]
+    public async Task A_refund_can_be_used_and_its_tax_goes_on_the_returned_items()
+    {
+        var (provider, reference) = await ReviewAsync(Refund());
+
+        Assert.Contains("Total received", provider.Markup);
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        Assert.Equal(-27m, result!.Total);
+        Assert.Equal([-1.33m, 0m, -.67m], result.Items.Select(item => item.TaxAmount));
+    }
+
+    public static TheoryData<string, decimal[], decimal, decimal[]> Returns => new()
+    {
+        { "one item", [-20m], -1.60m, [-1.60m] },
+        { "no tax", [-20m, -10m], 0m, [0m, 0m] },
+        { "a fee kept by the store", [-50m, 5m], -4m, [-4m, 0m] },
+        { "an exchange that costs more", [50m, -20m], 2.40m, [2.40m, 0m] },
+        { "an exchange that gives money back", [20m, -50m], -2.40m, [0m, -2.40m] },
+        { "food bought and a taxed item returned", [50m, -20m], -1.60m, [0m, -1.60m] },
+        { "food returned and a taxed item bought", [10m, -30m], .80m, [.80m, 0m] },
+        { "an even exchange", [20m, -20m], 0m, [0m, 0m] }
+    };
+
+    /// <summary>Negative lines and a negative tax are all a return needs; nothing has to be marked.</summary>
+    [Theory]
+    [MemberData(nameof(Returns))]
+    public async Task A_receipt_with_returns_can_be_used_as_it_was_read(string scenario, decimal[] lines, decimal tax, decimal[] lineTaxes)
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = lines.Sum(),
+            Tax = tax,
+            Total = lines.Sum() + tax,
+            Items = lines.Select(price => new ReceiptItemInput { Name = scenario, UnitPrice = price, TotalPrice = price }).ToArray()
+        });
+
+        Assert.Empty(provider.FindComponents<MudSwitch<bool>>());
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        Assert.Equal(lines.Sum() + tax, result!.Total);
+        Assert.Equal(lineTaxes, result.Items.Select(item => item.TaxAmount));
+    }
+
+    [Fact]
+    public async Task A_refund_read_without_its_minus_signs_can_be_corrected_by_typing_them()
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = 30m,
+            Tax = 2m,
+            Total = 32m,
+            Items =
+            [
+                new ReceiptItemInput { Name = "Shirt", UnitPrice = 20m, TotalPrice = 20m },
+                new ReceiptItemInput { Name = "Socks", UnitPrice = 10m, TotalPrice = 10m }
+            ]
+        });
+        async Task Type(string label, decimal value, int index = 0)
+        {
+            var field = provider.FindComponents<DecimalField<decimal>>().Where(field => field.Instance.Label == label).ElementAt(index);
+            await provider.InvokeAsync(() => field.Instance.ValueChanged.InvokeAsync(value));
+        }
+
+        await Type("Line total", -20m);
+        await Type("Line total", -10m, 1);
+        await Type("Tax", -2m);
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        Assert.Equal((-30m, -2m, -32m), (result!.Subtotal, result.Tax, result.Total));
+        Assert.Equal([-20m, -10m], result.Items.Select(item => item.TotalPrice));
+        Assert.Equal([-20m, -10m], result.Items.Select(item => item.UnitPrice));
+        Assert.Equal([-1.33m, -.67m], result.Items.Select(item => item.TaxAmount));
+    }
+
+    [Fact]
+    public async Task A_tip_on_a_bill_that_paid_money_back_is_named_as_the_problem()
+    {
+        var (provider, _) = await ReviewAsync(Refund() with { Tip = 1m, Total = -26m });
+
+        Assert.Contains("A tip or fee must go the way the total goes: positive when you paid, negative when money came back.", provider.Markup);
+        Assert.True(UseThisReceipt(provider).HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// A card surcharge is printed as a percentage of the bill as it stands. Typing the
+    /// percentage works the amount out on the items and the tax, and the total follows.
+    /// </summary>
+    [Fact]
+    public async Task A_fee_typed_as_a_percentage_of_the_total_so_far_is_worked_out_and_sent()
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = 100m,
+            Tax = 8m,
+            Total = 108m,
+            Items = [new() { Name = "Dinner", UnitPrice = 100m, TotalPrice = 100m, TaxAmount = 8m, IsTaxable = true }]
+        });
+
+        await provider.FindAll("button").Single(button => button.TextContent.Contains("Add fee")).ClickAsync(new MouseEventArgs());
+        var rate = provider.FindComponents<DecimalField<decimal?>>().Single(field => field.Instance.Label == "Percentage");
+        await provider.InvokeAsync(() => rate.Instance.ValueChanged.InvokeAsync(3m));
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        var fee = Assert.Single(result!.Charges);
+        Assert.Equal((ReceiptChargeKind.Fee, ReceiptChargeBasis.RunningTotal, 3.24m, 3m), (fee.Kind, fee.Basis, fee.Amount, fee.Rate));
+        Assert.Equal(111.24m, result.Total);
+    }
+
+    /// <summary>
+    /// The receipt's tax includes the tax on a fee, but the fee is not charged on its own
+    /// tax: the total so far is the items and their tax.
+    /// </summary>
+    [Fact]
+    public async Task A_taxed_fee_is_not_charged_on_its_own_tax()
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = 100m,
+            Tax = 8.40m,
+            Total = 113.40m,
+            Items = [new() { Name = "Dinner", UnitPrice = 100m, TotalPrice = 100m, TaxAmount = 8m, IsTaxable = true }],
+            Charges = [new ReceiptChargeDto { Kind = ReceiptChargeKind.Fee, Basis = ReceiptChargeBasis.RunningTotal, Amount = 5m, TaxAmount = .40m }]
+        });
+
+        var rate = provider.FindComponents<DecimalField<decimal?>>().Single(field => field.Instance.Label == "Percentage");
+        await provider.InvokeAsync(() => rate.Instance.ValueChanged.InvokeAsync(3m));
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        Assert.Equal(3.24m, Assert.Single(result!.Charges).Amount);
+    }
+
+    /// <summary>A caller that only knows the tip still has it shown, as a tip on the items.</summary>
+    [Fact]
+    public async Task A_tip_sent_without_charges_is_shown_as_one()
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = 20m,
+            Tip = 3m,
+            Total = 23m,
+            Items = [new() { Name = "Lunch", UnitPrice = 20m, TotalPrice = 20m }]
+        });
+
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        var tip = Assert.Single(result!.Charges);
+        Assert.Equal((ReceiptChargeKind.Tip, 3m), (tip.Kind, tip.Amount));
+    }
+
+    [Fact]
+    public async Task A_date_that_was_not_on_the_receipt_is_said_to_be_missing_or_guessed()
+    {
+        var (missing, _) = await ReviewAsync(Refund());
+        Assert.Contains("find a date on this receipt. Add the day", missing.Markup);
+
+        var (guessed, _) = await ReviewAsync(Refund() with { PurchaseDate = new DateOnly(2026, 12, 22) }, dateFromPhoto: true);
+        Assert.Contains("so we used the day the photo was taken", guessed.Markup);
+
+        var (read, _) = await ReviewAsync(Refund() with { PurchaseDate = new DateOnly(2026, 12, 22) });
+        Assert.DoesNotContain("find a date on this receipt", read.Markup);
+    }
+
     [Fact]
     public async Task Changing_numbers_offers_manual_tax_recalculation_for_taxable_items()
     {

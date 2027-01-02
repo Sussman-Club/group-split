@@ -438,8 +438,21 @@ What a stored rule means once people join and leave is in
 
 ### Receipts
 
-A `Receipt` is the itemised bill of one expense: subtotal, tax, tip and total, and its
+A `Receipt` is the itemised bill of one expense: subtotal, tax, charges and total, and its
 `ReceiptItem` lines, each with a price, a quantity, its tax and the version that divides it.
+A charge is anything on the bill that is not an item: a tip or a fee (service, delivery, a 3%
+card surcharge), kept as `ReceiptCharge` rows with their printed position and loaded with
+every bill. Each one has an amount, an optional rate, a basis (`Items`, weighted by line
+price, or `RunningTotal`, weighted by price, tax and the charges printed before it) and its own tax. Charges are spread over the lines by that
+basis and then divide by each line's rule. `Tip` on the request and response is the charges
+added up, kept for older clients; a request with a tip and no charges gets one tip on the
+items. A bill that paid money back is the same bill with a negative total: those lines, their
+tax and the charges are negative, and a coupon taken back is positive.
+A line can be split where it is shown, by tapping who had it or setting shares or
+percentages. That saves an inline `SplitRule` (`Inline = true`): one per group and division,
+reused by the next line split the same way, left out of the group's rule list and the filing
+suggestions, and not editable. When no date can be read, a photo's own date is used and
+the response says so (`purchaseDateFromPhoto`).
 A `ReceiptAttachment` is a photo or PDF in the RustFS `receipts` bucket, referenced by
 object key; it can hang off a bank row before that row becomes an expense. Reading a file
 into a bill goes to Azure OpenAI, and is

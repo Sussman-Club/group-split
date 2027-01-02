@@ -27,6 +27,7 @@ public static class SplitRulesApi
             group.MapGetSplitRuleHistory();
             group.MapSetSplitRuleHistory();
             group.MapCreateSplitRule();
+            group.MapInlineSplitRule();
             group.MapUpdateSplitRule();
             group.MapDeleteSplitRule();
 
@@ -43,8 +44,10 @@ public static class SplitRulesApi
                     ISplitRuleService rules,
                     CancellationToken ct) =>
                 {
+                    // A rule typed on a bill's line is that line's business, not one of the
+                    // group's named divisions to pick from.
                     var query = await rules.List(groupId, ct);
-                    return Results.Ok(await query.SelectDto().ToListAsync(ct));
+                    return Results.Ok(await query.Where(rule => !rule.Inline).SelectDto().ToListAsync(ct));
                 })
                 .WithName("GetSplitRules")
                 .Produces<List<SplitRuleResponse>>();
@@ -119,6 +122,27 @@ public static class SplitRulesApi
                     return Results.Ok(await rules.GetDetails(created.Id, ct));
                 })
                 .WithName("CreateSplitRule")
+                .Produces<SplitRuleDetailsResponse>()
+                .ProducesValidationProblem()
+                .ProducesProblem(StatusCodes.Status404NotFound)
+                .ProducesProblem(StatusCodes.Status409Conflict);
+        }
+
+        /// <summary>
+        /// The rule for a division typed on a bill's line, found or written, so the line can
+        /// be given its version without a trip to the rules page.
+        /// </summary>
+        private RouteHandlerBuilder MapInlineSplitRule()
+        {
+            return group.MapPost("/inline", async (
+                    InlineSplitRuleRequest request,
+                    ISplitRuleService rules,
+                    CancellationToken ct) =>
+                {
+                    var rule = await rules.Inline(request, ct);
+                    return Results.Ok(await rules.GetDetails(rule.Id, ct));
+                })
+                .WithName("InlineSplitRule")
                 .Produces<SplitRuleDetailsResponse>()
                 .ProducesValidationProblem()
                 .ProducesProblem(StatusCodes.Status404NotFound)

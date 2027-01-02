@@ -1,3 +1,4 @@
+using GroupSplit.API.Extensions;
 using GroupSplit.API.Errors;
 using GroupSplit.API.Services.Banking;
 using GroupSplit.API.Services.Banking.Suggestions;
@@ -188,7 +189,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
 
     private async Task<IReadOnlyList<ReceiptInboxResponse>> WithDuplicates(IReadOnlyList<Receipt> receipts, CancellationToken ct, bool classify = false)
     {
-        var dates = receipts.Where(r => r.PurchaseDate != null && r.Total > 0 && !string.IsNullOrWhiteSpace(r.MerchantName))
+        var dates = receipts.Where(r => r.PurchaseDate != null && r.Total != 0 && !string.IsNullOrWhiteSpace(r.MerchantName))
             .Select(r => r.PurchaseDate!.Value).Distinct().ToArray();
         var fingerprints = receipts.SelectMany(r => new[] { r.ImportFingerprint, r.ObservedFingerprint })
             .Where(value => value is not null).Distinct().ToArray();
@@ -197,7 +198,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             return receipts.Select(Response).ToArray();
         }
 
-        var candidates = await Owned().Where(r => (r.PurchaseDate != null && dates.Contains(r.PurchaseDate.Value) && r.Total > 0) ||
+        var candidates = await Owned().Where(r => (r.PurchaseDate != null && dates.Contains(r.PurchaseDate.Value) && r.Total != 0) ||
                 (r.ImportFingerprint != null && fingerprints.Contains(r.ImportFingerprint)) ||
                 (r.ObservedFingerprint != null && fingerprints.Contains(r.ObservedFingerprint)))
             .Select(r => new { r.Id, r.ExpenseId, r.IsIgnored, r.PurchaseDate, r.Total, r.Currency, r.MerchantName, r.ImportFingerprint, r.ObservedFingerprint }).ToListAsync(ct);
@@ -285,7 +286,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
         Unfiled(existing);
         if (existing.Items.Count != 0 || !string.IsNullOrWhiteSpace(existing.MerchantName) ||
             existing.PurchaseDate is not null || existing.Total != 0 || existing.Subtotal != 0 ||
-            existing.Tax != 0 || existing.Tip != 0)
+            existing.Tax != 0 || existing.Charges.Count != 0)
         {
             throw new ConflictException(ErrorCodes.ReceiptInvalid, "Receipt details have already been added. Review the receipt before changing them.");
         }
@@ -322,14 +323,14 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
     {
         var r = await Owned().Include(r => r.Items).Include(r => r.Attachments).Include(r => r.Merchant).FirstOrDefaultAsync(r => r.Id == id, ct);
         var importingDetails = r is null || r.Items.Count == 0 && string.IsNullOrWhiteSpace(r.MerchantName)
-            && r.PurchaseDate is null && r.Total == 0 && r.Subtotal == 0 && r.Tax == 0 && r.Tip == 0;
+            && r.PurchaseDate is null && r.Total == 0 && r.Subtotal == 0 && r.Tax == 0 && r.Charges.Count == 0;
         var details = request.Receipt;
         var hasDetails = details is not null && (details.Items.Count > 0 ||
             !string.IsNullOrWhiteSpace(details.MerchantName) || details.PurchaseDate is not null ||
-            details.Total != 0 || details.Subtotal != 0 || details.Tax != 0 || details.Tip != 0);
+            details.Total != 0 || details.Subtotal != 0 || details.Tax != 0 || details.Tip != 0 || details.Charges.Count != 0);
         if (!hasDetails && (r is null || r.Attachments.Count == 0 &&
             (details is not null || r.Items.Count == 0 && string.IsNullOrWhiteSpace(r.MerchantName) &&
-             r.PurchaseDate is null && r.Total == 0 && r.Subtotal == 0 && r.Tax == 0 && r.Tip == 0)))
+             r.PurchaseDate is null && r.Total == 0 && r.Subtotal == 0 && r.Tax == 0 && r.Charges.Count == 0)))
         {
             throw new ValidationException(ErrorCodes.ReceiptInvalid, "Upload a receipt file or enter receipt details before saving.");
         }
@@ -369,7 +370,15 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             r.PurchaseDate = input.PurchaseDate;
             r.Subtotal = input.Subtotal;
             r.Tax = input.Tax;
-            r.Tip = input.Tip;
+            // Read before the stored charges go: a tip-only request from an older client keeps them.
+            var savedCharges = input.ChargesToSave(r);
+            db.RemoveRange(r.Charges);
+            r.Charges.Clear();
+            foreach (var charge in savedCharges)
+            {
+                r.Charges.Add(charge);
+                db.Entry(charge).State = EntityState.Added;
+            }
             r.Total = input.Total;
             db.RemoveRange(r.Items);
             r.Items.Clear();
@@ -390,16 +399,25 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
                 });
             }
 
-            if (importingDetails && r.Subtotal + r.Tax + r.Tip == r.Total && r.Items.Sum(item => item.TotalPrice) == r.Subtotal)
+            if (importingDetails && r.Subtotal + r.Tax + r.ChargeTotal() == r.Total && r.Items.Sum(item => item.TotalPrice) == r.Subtotal)
             {
                 var lines = r.Items.OrderBy(item => item.Position).ToArray();
-                var taxes = ReceiptTaxes.DistributeUnassigned(r.Tax, lines.Select(item =>
-                    new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray());
+                var charges = r.ChargesInOrder();
+                var taxes = ReceiptTaxes.DistributeUnassigned(r.Tax,
+                [
+                    .. lines.Select(item => new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)),
+                    .. charges.Select(charge => ReceiptCharges.TaxLine(charge.Amount, charge.TaxAmount, charge.TaxRate))
+                ]);
                 if (taxes is not null)
                 {
                     for (var index = 0; index < lines.Length; index++)
                     {
                         lines[index].TaxAmount = taxes[index];
+                    }
+
+                    for (var index = 0; index < charges.Count; index++)
+                    {
+                        charges[index].TaxAmount = taxes[lines.Length + index];
                     }
                 }
             }
@@ -687,7 +705,8 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             ObservedFingerprint = r.ObservedFingerprint,
             Subtotal = r.Subtotal,
             Tax = r.Tax,
-            Tip = r.Tip,
+            Tip = r.ChargeTotal(),
+            Charges = r.ChargeDtos(),
             Total = r.Total,
             Items = r.Items.OrderBy(i => i.Position).Select(i => new ReceiptItemInput
             {
