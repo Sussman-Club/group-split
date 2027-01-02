@@ -930,7 +930,7 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(r => r.MerchantName).HasMaxLength(128);
             entity.HasOne(r => r.Merchant).WithMany().HasForeignKey(r => r.MerchantId).OnDelete(DeleteBehavior.SetNull);
             entity.Property(r => r.Tax).HasPrecision(18, 2);
-            entity.Property(r => r.Tip).HasPrecision(18, 2);
+            entity.Navigation(r => r.Charges).AutoInclude();
             entity.Property(r => r.Total).HasPrecision(18, 2);
             entity.HasOne(r => r.Expense).WithOne(e => e.Receipt)
                 .HasForeignKey<Receipt>(r => r.ExpenseId).OnDelete(DeleteBehavior.Cascade);
@@ -955,6 +955,19 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(attachment => attachment.ExpenseId);
             entity.HasIndex(attachment => attachment.ReceiptId);
             entity.HasIndex(attachment => attachment.ObjectKey).IsUnique();
+        });
+
+        modelBuilder.Entity<ReceiptCharge>(entity =>
+        {
+            entity.Property(c => c.Name).HasMaxLength(128);
+            entity.Property(c => c.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(c => c.Basis).HasConversion<string>().HasMaxLength(16);
+            entity.Property(c => c.Amount).HasPrecision(18, 2);
+            entity.Property(c => c.Rate).HasPrecision(9, 4);
+            entity.Property(c => c.TaxAmount).HasPrecision(18, 2);
+            entity.Property(c => c.TaxRate).HasPrecision(9, 4);
+            entity.HasOne(c => c.Receipt).WithMany(r => r.Charges)
+                .HasForeignKey(c => c.ReceiptId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ReceiptItem>(entity =>

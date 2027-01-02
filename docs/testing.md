@@ -100,7 +100,7 @@ ratchet: each was set a few points under what was measured on the day, so that
 a change in what the in-memory provider happens to execute cannot fail a build on its own.
 Raise them when coverage goes up. Never lower one to turn a red build green.
 
-What counts is set in [`coverage.config`](../tests/coverage.config), which every run passes
+What counts is set in [`coverage.config`](../tests/coverage.config), which every unit run passes
 with `--coverage-settings`; nothing picks it up by itself. It measures the `GroupSplit.*`
 assemblies, less:
 
@@ -118,9 +118,9 @@ Never write two hyphens in a row inside an XML comment in `coverage.config`. The
 parsing, and the only symptom is every project reporting "Zero tests ran" with MTP exit code
 5.
 
-Only the unit job is gated. The integration job collects coverage too, into its artifact,
-but no floor applies to it, so code that only `GroupSplit.AppHost.Test` reaches counts toward
-nothing.
+Only the unit job measures coverage, so code that only `GroupSplit.AppHost.Test` reaches counts
+toward nothing. The integration job runs without the collector because it rewrote some of the
+API's methods into ones the runtime refused to run (`InvalidProgramException`).
 
 `GroupSplit.App.Shared`, the Razor class library holding the app's pages and components, was
 excluded until #326 and is now gated like everything else. On the day it went in, its
@@ -153,7 +153,7 @@ reach. It:
   to `SSL_CERT_DIR` so the .NET processes trust it too;
 - checks the certificate is in the NSS database, because Aspire reports partial trust as
   success on a non-interactive Linux run;
-- runs the suite with TRX and coverage, and uploads `integration-test-results`.
+- runs the suite with TRX, and uploads `integration-test-results`.
 
 ## The integration tests
 

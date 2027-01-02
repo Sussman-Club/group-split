@@ -1,0 +1,282 @@
+@using GroupSplit.Shared
+@using GroupSplit.App.Shared.Extensions
+@namespace GroupSplit.App.Shared.Components
+
+@*
+    Who had one line of a bill, said on the line.
+
+    Tapping people is the whole of the common case: whoever is lit shares the line equally,
+    and the answer is written as soon as it is tapped, the way a rule picked from the list is.
+    One person lit is that person's line. Shares and percentages are one tap further, for the
+    bottle two of five drank more of, and wait for Apply because a half-typed set of numbers
+    is not a division anybody meant.
+
+    What is sent is a division, not a rule: the dialog above finds or writes the group's rule
+    for it, kept out of the group's list, so nobody has to leave the bill to name "Ana and
+    Luis" before a line can be theirs.
+*@
+
+<div class="gs-line-split">
+    <div class="gs-line-split-people" role="group" aria-label="@(Loc["Who shares {0}", ItemName].Value)">
+        @foreach (var member in Members)
+        {
+            var on = _selected.Contains(member.Id);
+            <button type="button" class="gs-line-split-person @(on ? "is-on" : "")"
+                    aria-pressed="@(on ? "true" : "false")" disabled="@Disabled"
+                    @onclick="@(() => Toggle(member.Id))">
+                @if (on)
+                {
+                    <MudIcon Icon="@Icons.Material.Rounded.Check" Size="Size.Small" aria-hidden="true" />
+                }
+                <span>@ShortName(member)</span>
+                @if (on && _mode == Mode.Shares && _selected.Count > 1)
+                {
+                    <span class="gs-line-split-weight">×@_shares.GetValueOrDefault(member.Id, 1)</span>
+                }
+                else if (on && _mode == Mode.Percent && _selected.Count > 1)
+                {
+                    <span class="gs-line-split-weight">@_percents.GetValueOrDefault(member.Id).ToString("0.##")%</span>
+                }
+            </button>
+        }
+    </div>
+
+    @if (_selected.Count > 1)
+    {
+        <div class="gs-line-split-modes" role="radiogroup" aria-label="@Loc["How it is shared"]">
+            @foreach (var mode in new[] { Mode.Even, Mode.Shares, Mode.Percent })
+            {
+                <button type="button" role="radio" aria-checked="@(_mode == mode ? "true" : "false")"
+                        class="gs-line-split-mode @(_mode == mode ? "is-on" : "")" disabled="@Disabled"
+                        @onclick="@(() => Choose(mode))">@ModeLabel(mode)</button>
+            }
+        </div>
+
+        @if (_mode == Mode.Shares)
+        {
+            <div class="gs-line-split-weights">
+                @foreach (var member in Members.Where(member => _selected.Contains(member.Id)))
+                {
+                    var shares = _shares.GetValueOrDefault(member.Id, 1);
+                    <div class="gs-line-split-row">
+                        <span>@ShortName(member)</span>
+                        <div class="gs-line-split-stepper">
+                            <MudIconButton Icon="@Icons.Material.Rounded.Remove" Size="Size.Small" Disabled="@(Disabled || shares <= 1)"
+                                           aria-label="@(Loc["One share less for {0}", ShortName(member)].Value)"
+                                           OnClick="@(() => Step(member.Id, -1))" />
+                            <span class="gs-num" aria-live="polite">@shares</span>
+                            <MudIconButton Icon="@Icons.Material.Rounded.Add" Size="Size.Small" Disabled="@Disabled"
+                                           aria-label="@(Loc["One share more for {0}", ShortName(member)].Value)"
+                                           OnClick="@(() => Step(member.Id, 1))" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else if (_mode == Mode.Percent)
+        {
+            <div class="gs-line-split-weights">
+                @foreach (var member in Members.Where(member => _selected.Contains(member.Id)))
+                {
+                    <div class="gs-line-split-row">
+                        <span>@ShortName(member)</span>
+                        <DecimalField Value="@_percents.GetValueOrDefault(member.Id)"
+                                      ValueChanged="@((decimal value) => SetPercent(member.Id, value))"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense" Places="2" HideSpinButtons="true"
+                                      Adornment="Adornment.End" AdornmentText="%" Disabled="@Disabled"
+                                      aria-label="@(Loc["Percentage for {0}", ShortName(member)].Value)" />
+                    </div>
+                }
+                @if (PercentTotal != 100m)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning">@Loc["These add up to {0}%. They have to come to 100%.", PercentTotal.ToString("0.##")]</MudText>
+                }
+            </div>
+        }
+
+        @if (_dirty && _mode != Mode.Even)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="gs-btn-pill"
+                       Disabled="@(Disabled || _mode == Mode.Percent && PercentTotal != 100m)"
+                       OnClick="Apply">@Loc["Apply"]</MudButton>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>The line's name, for what the people buttons are read out as.</summary>
+    [Parameter, EditorRequired] public string ItemName { get; set; } = string.Empty;
+
+    /// <summary>Who can be given the line: the group's current members.</summary>
+    [Parameter] public IReadOnlyList<UserInfo> Members { get; set; } = [];
+
+    /// <summary>How the line divides now, whether typed here or from one of the group's rules.</summary>
+    [Parameter] public SplitRuleDto? Definition { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The division to give the line, or null to take its rule away.</summary>
+    [Parameter] public EventCallback<SplitRuleDto?> OnSplit { get; set; }
+
+    private enum Mode { Even, Shares, Percent }
+
+    private readonly HashSet<Guid> _selected = [];
+    private Dictionary<Guid, int> _shares = [];
+    private Dictionary<Guid, decimal> _percents = [];
+    private Mode _mode;
+    private bool _dirty;
+    private string? _shown;
+    private bool _shownOnce;
+    private bool _sending;
+
+    private decimal PercentTotal => _selected.Sum(id => _percents.GetValueOrDefault(id));
+
+    protected override void OnParametersSet()
+    {
+        // Only a different answer from outside resets what is on screen: a re-render while
+        // somebody is setting shares must not throw their numbers away, and neither must
+        // another line's save, which hands every line a new but equal division.
+        if (_sending || _shownOnce && KeyOf(Definition) == _shown) return;
+        Show();
+    }
+
+    /// <summary>Puts <see cref="Definition"/> on screen, dropping whatever was set here.</summary>
+    private void Show()
+    {
+        _shown = KeyOf(Definition);
+        _shownOnce = true;
+        _dirty = false;
+        _selected.Clear();
+        _shares = [];
+        _percents = [];
+        _mode = Mode.Even;
+
+        switch (Definition)
+        {
+            case EvenSplitRuleDto { Among.Count: 0 }:
+                _selected.UnionWith(Members.Select(member => member.Id));
+                break;
+            case EvenSplitRuleDto even:
+                _selected.UnionWith(even.Among);
+                break;
+            case SoleSplitRuleDto sole:
+                _selected.Add(sole.UserId);
+                break;
+            case SharesSplitRuleDto shares:
+                _shares = shares.Shares.Where(pair => pair.Value > 0).ToDictionary();
+                _selected.UnionWith(_shares.Keys);
+                // One share each is an even split, and reads as one.
+                _mode = _shares.Values.Distinct().Count() > 1 ? Mode.Shares : Mode.Even;
+                break;
+            case PercentSplitRuleDto percent:
+                _mode = Mode.Percent;
+                _percents = percent.Percentages.Where(pair => pair.Value > 0).ToDictionary();
+                _selected.UnionWith(_percents.Keys);
+                break;
+        }
+    }
+
+    private async Task Toggle(Guid member)
+    {
+        if (!_selected.Add(member)) _selected.Remove(member);
+
+        if (_mode == Mode.Percent) SpreadPercents();
+        if (_mode == Mode.Even || _selected.Count <= 1)
+        {
+            await Emit();
+            return;
+        }
+
+        _dirty = true;
+    }
+
+    private async Task Choose(Mode mode)
+    {
+        if (_mode == mode) return;
+        _mode = mode;
+        if (mode == Mode.Even)
+        {
+            await Emit();
+            return;
+        }
+
+        if (mode == Mode.Shares)
+            _shares = _selected.ToDictionary(id => id, id => _shares.GetValueOrDefault(id, 1));
+        else
+            SpreadPercents();
+        _dirty = true;
+    }
+
+    private void Step(Guid member, int by)
+    {
+        _shares[member] = Math.Max(1, _shares.GetValueOrDefault(member, 1) + by);
+        _dirty = true;
+    }
+
+    private void SetPercent(Guid member, decimal value)
+    {
+        _percents[member] = value;
+        _dirty = true;
+    }
+
+    /// <summary>Equal percentages that come to exactly 100, the odd cent on the first people.</summary>
+    private void SpreadPercents()
+    {
+        var people = Members.Select(member => member.Id).Where(_selected.Contains).ToList();
+        if (people.Count == 0) return;
+        var each = decimal.Floor(10000m / people.Count) / 100m;
+        var left = 100m - each * people.Count;
+        _percents = people.Select((id, index) => (id, value: each + (index < left * 100m ? .01m : 0m)))
+            .ToDictionary(pair => pair.id, pair => pair.value);
+    }
+
+    private Task Apply() => Emit();
+
+    private async Task Emit()
+    {
+        _dirty = false;
+        var people = Members.Select(member => member.Id).Where(_selected.Contains).ToList();
+        SplitRuleDto? split = people.Count switch
+        {
+            0 => null,
+            1 => new SoleSplitRuleDto(people[0]),
+            _ => _mode switch
+            {
+                Mode.Shares => new SharesSplitRuleDto { Shares = people.ToDictionary(id => id, id => _shares.GetValueOrDefault(id, 1)) },
+                Mode.Percent => new PercentSplitRuleDto { Percentages = people.ToDictionary(id => id, id => _percents.GetValueOrDefault(id)) },
+                _ => new EvenSplitRuleDto(people)
+            }
+        };
+        _sending = true;
+        try { await OnSplit.InvokeAsync(split); }
+        finally { _sending = false; }
+
+        // Back to what the line holds now: the division just sent if it was saved, the old
+        // one if the save failed or was turned away, so nobody stays lit for nothing.
+        Show();
+    }
+
+    /// <summary>One division, written the same way whatever order it came in.</summary>
+    private static string KeyOf(SplitRuleDto? definition) => definition switch
+    {
+        null => "none",
+        EvenSplitRuleDto even => "even:" + string.Join(",", even.Among.Order()),
+        SoleSplitRuleDto sole => $"sole:{sole.UserId}",
+        SharesSplitRuleDto shares => "shares:" + string.Join(",",
+            shares.Shares.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}={pair.Value}")),
+        PercentSplitRuleDto percent => "percent:" + string.Join(",",
+            percent.Percentages.OrderBy(pair => pair.Key)
+                .Select(pair => FormattableString.Invariant($"{pair.Key}={pair.Value:0.####}"))),
+        _ => System.Text.Json.JsonSerializer.Serialize(definition)
+    };
+
+    private string ModeLabel(Mode mode) => mode switch
+    {
+        Mode.Shares => Loc["Shares"].Value,
+        Mode.Percent => Loc["Percent"].Value,
+        _ => Loc["Equally"].Value
+    };
+
+    private static string ShortName(UserInfo member) =>
+        member.FirstName is { Length: > 0 } first ? first : member.Label();
+}

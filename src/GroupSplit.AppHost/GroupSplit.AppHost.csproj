@@ -31,7 +31,7 @@
         <PackageReference Include="CommunityToolkit.Aspire.Hosting.PostgreSQL.Extensions" Version="17.0.0" />
         <PackageReference Include="CommunityToolkit.Aspire.Hosting.Redis.Extensions" Version="17.0.0" />
         <PackageReference Include="CommunityToolkit.Aspire.Hosting.RustFs" Version="17.0.0" />
-        <PackageReference Include="Scalar.Aspire" Version="1.6.2" />
+        <PackageReference Include="Scalar.Aspire" Version="1.7.0" />
     </ItemGroup>
 
 </Project>

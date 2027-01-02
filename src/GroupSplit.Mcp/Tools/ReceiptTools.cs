@@ -92,7 +92,7 @@ public sealed class ReceiptTools
     }
 
     [Authorize(Policy = "mcp:write")]
-    [McpServerTool(Name = "save_receipt", ReadOnly = false, Destructive = true, Idempotent = false), Description("Replace an expense's complete itemized receipt after user confirmation. This may recalculate shares and change group balances.")]
+    [McpServerTool(Name = "save_receipt", ReadOnly = false, Destructive = true, Idempotent = false), Description("Replace an expense's complete itemized receipt after user confirmation. For a refund, the returned lines, tax, subtotal and total are negative. This may recalculate shares and change group balances.")]
     public static Task<ReceiptResponse> SaveReceipt(ReceiptsClient client, Guid expenseId, SaveReceiptRequest receipt, CancellationToken ct = default) =>
         client.SaveReceiptAsync(expenseId, receipt, ct);
 
@@ -100,6 +100,20 @@ public sealed class ReceiptTools
     [McpServerTool(Name = "set_receipt_item_rule", ReadOnly = false, Destructive = true, Idempotent = false), Description("Set or clear an itemized receipt line's split rule after user confirmation. This may recalculate shares and change group balances.")]
     public static Task<ReceiptResponse> SetReceiptItemRule(ReceiptsClient client, Guid expenseId, Guid itemId, Guid? splitRuleVersionId = null, CancellationToken ct = default) =>
         client.SetReceiptItemRuleAsync(expenseId, itemId, new SetReceiptItemRuleRequest { SplitRuleVersionId = splitRuleVersionId }, ct);
+
+    [Authorize(Policy = "mcp:write")]
+    [McpServerTool(Name = "split_receipt_item", ReadOnly = false, Destructive = true, Idempotent = false), Description("Split one itemized receipt line between people after user confirmation, without naming a split rule first: evenly among some members, all to one person, by shares or by percentages. The group's hidden rule for that division is found or made, kept out of list_split_rules, and the line is pointed at it. This may recalculate shares and change group balances.")]
+    public static async Task<ReceiptResponse> SplitReceiptItem(ReceiptsClient receipts, SplitRulesClient rules, TransactionsClient transactions, Guid expenseId, Guid itemId, SplitRuleDto split, CancellationToken ct = default)
+    {
+        var expense = await transactions.GetTransactionAsync(expenseId, cancellationToken: ct);
+        if (expense.GroupId is not { } groupId)
+        {
+            throw new ArgumentException("A line can only be split between people on a group expense.", nameof(expenseId));
+        }
+
+        var rule = await rules.InlineSplitRuleAsync(new InlineSplitRuleRequest { GroupId = groupId, Definition = split }, ct);
+        return await receipts.SetReceiptItemRuleAsync(expenseId, itemId, new SetReceiptItemRuleRequest { SplitRuleVersionId = rule.VersionId }, ct);
+    }
 
     [Authorize(Policy = "mcp:write")]
     [McpServerTool(Name = "update_receipt_item", ReadOnly = false, Destructive = true, Idempotent = false), Description("Change only specified fields of a receipt item after user confirmation. Changes may recalculate expense shares and group balances. Use clear flags to remove optional fields.")]

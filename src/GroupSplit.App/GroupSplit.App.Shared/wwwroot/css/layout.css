@@ -160,17 +160,33 @@ html:not([data-gs-ready]) .gs-group-card {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     width: 40px;
     height: 40px;
     border-radius: 50%;
     color: var(--gs-ink);
 }
+/* A block leaves room under the icon for a line of text, which lifts it off centre. */
+.gs-topbar-bell .mud-badge-root { display: flex; }
 .gs-topbar-bell:hover { background: var(--gs-teal-soft); }
 .gs-topbar-bell:focus-visible { outline: 2px solid var(--gs-teal); outline-offset: 2px; }
 .gs-topbar-help-short { display: none; }
 @media (max-width: 820px) {
     .gs-topbar-help-full { display: none; }
     .gs-topbar-help-short { display: inline; }
+}
+.gs-account-theme { display: none; }
+@media (max-width: 600px) {
+    .gs-topbar-theme.is-in-menu { display: none; }
+    .gs-account-theme {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 6px 16px 10px;
+        font-size: .875rem;
+    }
+    .gs-account-theme .gs-seg-btn { width: 40px; height: 36px; }
 }
 @media (max-width: 380px) {
     .gs-topbar { gap: 6px; }
