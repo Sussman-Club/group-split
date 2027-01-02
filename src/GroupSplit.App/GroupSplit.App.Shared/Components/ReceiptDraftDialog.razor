@@ -451,13 +451,18 @@
 
     /// <summary>
     /// What a percentage comes to on what it is charged on: the items, or everything above
-    /// it -- the items, the tax and the charges before it.
+    /// it -- the items, their tax and the charges before it with theirs.
     /// </summary>
+    /// <remarks>
+    /// The receipt's tax counts every charge's tax too, this one's and later ones' among
+    /// them, so the items' part is what is left once the charges' taxes are taken out.
+    /// </remarks>
     private void ApplyChargeRate(EditableCharge charge)
     {
         if (charge.Rate is not { } rate) return;
-        var before = _charges.TakeWhile(other => other != charge).Sum(other => other.Amount);
-        var chargedOn = charge.Basis == ReceiptChargeBasis.RunningTotal ? _subtotal + _tax + before : _subtotal;
+        var itemsTax = _tax - _charges.Sum(other => other.TaxAmount);
+        var before = _charges.TakeWhile(other => other != charge).Sum(other => other.Amount + other.TaxAmount);
+        var chargedOn = charge.Basis == ReceiptChargeBasis.RunningTotal ? _subtotal + itemsTax + before : _subtotal;
         charge.Amount = decimal.Round(chargedOn * rate / 100m, 2, MidpointRounding.AwayFromZero);
         UpdateChargeAmount(charge);
     }

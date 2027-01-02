@@ -133,6 +133,66 @@ public class ReceiptChargesTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.Equal(2, await DbContext.Set<ReceiptCharge>().CountAsync(charge => charge.ReceiptId == stored.Id, Ct));
     }
 
+    /// <summary>
+    /// A client that predates charges read the bill's tip as every charge added up, and sends
+    /// that back with no charges when it corrects a line. The fees it never saw are kept --
+    /// their names, bases and taxes -- rather than rewritten as one untaxed tip on the items,
+    /// which would also leave the fee's tax on no line and the bill not adding up.
+    /// </summary>
+    [Fact]
+    public async Task A_tip_sent_back_as_the_charges_added_up_keeps_the_stored_charges()
+    {
+        var (group, mine, theirs, _) = await TwoPeople();
+        var expense = await Divided(group, 59.40m, tax: 4.40m,
+            [Item("Pasta", 20m, mine, rate: 8m), Item("Pizza", 30m, theirs, rate: 8m)],
+            [Fee(5m, ReceiptChargeBasis.RunningTotal, taxRate: 8m)]);
+
+        await Receipts.SaveForExpense(expense.Id, new SaveReceiptRequest
+        {
+            Items = [Item("Pasta al pesto", 20m, mine, rate: 8m), Item("Pizza", 30m, theirs, rate: 8m)],
+            Subtotal = 50m,
+            Tax = 4.40m,
+            Tip = 5m,
+            Total = 59.40m
+        }, Ct);
+
+        var fee = Assert.Single((await Receipts.ForExpense(expense.Id, Ct)).Charges);
+        Assert.Equal(("Fee", ReceiptChargeKind.Fee, ReceiptChargeBasis.RunningTotal, 5m, .40m),
+            (fee.Name, fee.Kind, fee.Basis, fee.Amount, fee.TaxAmount));
+    }
+
+    /// <summary>A tip-only request that is not what the stored charges come to is one tip, as before.</summary>
+    [Fact]
+    public async Task A_tip_that_is_not_the_stored_charges_added_up_replaces_them_with_one_tip()
+    {
+        var (group, mine, theirs, _) = await TwoPeople();
+        var expense = await Divided(group, 66m, tax: 0m,
+            [Item("Soup", 30m, mine), Item("Fish", 30m, theirs)],
+            [Tip(4m), Fee(2m, ReceiptChargeBasis.RunningTotal)]);
+
+        await Receipts.SaveForExpense(expense.Id, new SaveReceiptRequest
+        {
+            Items = [Item("Soup", 31m, mine), Item("Fish", 30m, theirs)],
+            Subtotal = 61m,
+            Tip = 5m,
+            Total = 66m
+        }, Ct);
+
+        var tip = Assert.Single((await Receipts.ForExpense(expense.Id, Ct)).Charges);
+        Assert.Equal((ReceiptChargeKind.Tip, ReceiptChargeBasis.Items, 5m), (tip.Kind, tip.Basis, tip.Amount));
+    }
+
+    /// <summary><c>"charges": null</c> is no charges, not a null every reader has to guard.</summary>
+    [Fact]
+    public void Null_charges_in_a_request_read_as_none()
+    {
+        var request = System.Text.Json.JsonSerializer.Deserialize<SaveReceiptRequest>(
+            """{"subtotal":10,"total":10,"charges":null,"items":[]}""", System.Text.Json.JsonSerializerOptions.Web);
+
+        Assert.NotNull(request);
+        Assert.Empty(request.Charges);
+    }
+
     [Fact]
     public void An_amount_edit_moves_the_last_tip_and_leaves_the_fees()
     {

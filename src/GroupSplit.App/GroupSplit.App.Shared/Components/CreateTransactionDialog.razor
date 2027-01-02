@@ -539,41 +539,55 @@
     }
 
     /// <summary>The receipt as checked: the expense takes its total, day and place.</summary>
+    /// <remarks>
+    /// Still reading until the place is looked up and the filing suggested: the form stays
+    /// locked, so the expense cannot be added with half of what the receipt gave it.
+    /// </remarks>
     private async Task UseCheckedReceiptAsync(SaveReceiptRequest receipt)
     {
-        StopCheckingReceipt();
-        _receipt = receipt;
-        _draftBill = DraftBillOf(receipt);
-        _model.Amount = receipt.Total;
-        if (receipt.PurchaseDate is { } purchaseDate)
-            _selectedDate = purchaseDate.ToDateTime(TimeOnly.MinValue);
-
-        if (!string.IsNullOrWhiteSpace(receipt.MerchantName))
+        if (_readingReceipt) return;
+        _readingReceipt = true;
+        try
         {
-            var name = receipt.MerchantName.Trim();
-            var matches = await Merchants.SearchAsync(name);
-            var merchant = matches?.FirstOrDefault(candidate =>
-                string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
-            _model.MerchantId = merchant?.Id;
-            _merchantName = merchant?.Name ?? name;
-            _merchantLogo = merchant?.LogoUrl;
-            _pendingMerchantName = merchant is null ? name : null;
+            StopCheckingReceipt();
+            _receipt = receipt;
+            _draftBill = DraftBillOf(receipt);
+            _model.Amount = receipt.Total;
+            if (receipt.PurchaseDate is { } purchaseDate)
+                _selectedDate = purchaseDate.ToDateTime(TimeOnly.MinValue);
+
+            if (!string.IsNullOrWhiteSpace(receipt.MerchantName))
+            {
+                var name = receipt.MerchantName.Trim();
+                var matches = await Merchants.SearchAsync(name);
+                var merchant = matches?.FirstOrDefault(candidate =>
+                    string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
+                _model.MerchantId = merchant?.Id;
+                _merchantName = merchant?.Name ?? name;
+                _merchantLogo = merchant?.LogoUrl;
+                _pendingMerchantName = merchant is null ? name : null;
+            }
+
+            if (string.IsNullOrWhiteSpace(_model.Name))
+                _model.Name = SuggestedName(receipt);
+
+            await OnMoneyChangedAsync();
+            var groupLoad = _groupLoad;
+            var currency = ReceiptCurrency;
+            var categoryId = _model.CategoryId;
+            var suggestion = await Receipts.SuggestFilingAsync(new SuggestReceiptFilingRequest
+            {
+                Receipt = receipt, Currency = currency,
+                GroupId = _groupId
+            });
+            if (groupLoad == _groupLoad && currency == ReceiptCurrency && categoryId == _model.CategoryId)
+                _filingSuggestion = suggestion;
         }
-
-        if (string.IsNullOrWhiteSpace(_model.Name))
-            _model.Name = SuggestedName(receipt);
-
-        await OnMoneyChangedAsync();
-        var groupLoad = _groupLoad;
-        var currency = ReceiptCurrency;
-        var categoryId = _model.CategoryId;
-        var suggestion = await Receipts.SuggestFilingAsync(new SuggestReceiptFilingRequest
+        finally
         {
-            Receipt = receipt, Currency = currency,
-            GroupId = _groupId
-        });
-        if (groupLoad == _groupLoad && currency == ReceiptCurrency && categoryId == _model.CategoryId)
-            _filingSuggestion = suggestion;
+            _readingReceipt = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     /// <summary>The receipt being checked in place of the form, or null.</summary>

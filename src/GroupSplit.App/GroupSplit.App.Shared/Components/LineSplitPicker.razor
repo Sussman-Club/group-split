@@ -125,17 +125,25 @@
     private Dictionary<Guid, decimal> _percents = [];
     private Mode _mode;
     private bool _dirty;
-    private SplitRuleDto? _shown;
+    private string? _shown;
     private bool _shownOnce;
+    private bool _sending;
 
     private decimal PercentTotal => _selected.Sum(id => _percents.GetValueOrDefault(id));
 
     protected override void OnParametersSet()
     {
         // Only a different answer from outside resets what is on screen: a re-render while
-        // somebody is setting shares must not throw their numbers away.
-        if (_shownOnce && ReferenceEquals(_shown, Definition)) return;
-        _shown = Definition;
+        // somebody is setting shares must not throw their numbers away, and neither must
+        // another line's save, which hands every line a new but equal division.
+        if (_sending || _shownOnce && KeyOf(Definition) == _shown) return;
+        Show();
+    }
+
+    /// <summary>Puts <see cref="Definition"/> on screen, dropping whatever was set here.</summary>
+    private void Show()
+    {
+        _shown = KeyOf(Definition);
         _shownOnce = true;
         _dirty = false;
         _selected.Clear();
@@ -239,8 +247,28 @@
                 _ => new EvenSplitRuleDto(people)
             }
         };
-        await OnSplit.InvokeAsync(split);
+        _sending = true;
+        try { await OnSplit.InvokeAsync(split); }
+        finally { _sending = false; }
+
+        // Back to what the line holds now: the division just sent if it was saved, the old
+        // one if the save failed or was turned away, so nobody stays lit for nothing.
+        Show();
     }
+
+    /// <summary>One division, written the same way whatever order it came in.</summary>
+    private static string KeyOf(SplitRuleDto? definition) => definition switch
+    {
+        null => "none",
+        EvenSplitRuleDto even => "even:" + string.Join(",", even.Among.Order()),
+        SoleSplitRuleDto sole => $"sole:{sole.UserId}",
+        SharesSplitRuleDto shares => "shares:" + string.Join(",",
+            shares.Shares.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}={pair.Value}")),
+        PercentSplitRuleDto percent => "percent:" + string.Join(",",
+            percent.Percentages.OrderBy(pair => pair.Key)
+                .Select(pair => FormattableString.Invariant($"{pair.Key}={pair.Value:0.####}"))),
+        _ => System.Text.Json.JsonSerializer.Serialize(definition)
+    };
 
     private string ModeLabel(Mode mode) => mode switch
     {

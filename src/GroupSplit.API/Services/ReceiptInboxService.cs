@@ -370,9 +370,11 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             r.PurchaseDate = input.PurchaseDate;
             r.Subtotal = input.Subtotal;
             r.Tax = input.Tax;
+            // Read before the stored charges go: a tip-only request from an older client keeps them.
+            var savedCharges = input.ChargesToSave(r);
             db.RemoveRange(r.Charges);
             r.Charges.Clear();
-            foreach (var charge in input.ChargesToSave())
+            foreach (var charge in savedCharges)
             {
                 r.Charges.Add(charge);
                 db.Entry(charge).State = EntityState.Added;

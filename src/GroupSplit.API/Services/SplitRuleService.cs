@@ -150,9 +150,9 @@ public class SplitRuleService(
 
     /// <remarks>
     /// Found by what it divides, not by name: the name is only what a client that knows
-    /// nothing of inline rules shows, and it follows people's names, which change. A race
-    /// between two lines typing the same split writes two rules that divide alike, which
-    /// costs nothing -- each line still divides by exactly what was typed on it.
+    /// nothing of inline rules shows, and it follows people's names, which change. Two lines
+    /// typing the same split at once both write the same name, and the second meets the
+    /// group's unique name: it then reads the rule the first one wrote and answers with that.
     /// </remarks>
     public async Task<SplitRule> Inline(InlineSplitRuleRequest request, CancellationToken ct = default)
     {
@@ -171,13 +171,7 @@ public class SplitRuleService(
         await Validate(version, group, ct);
         var key = InlineKey(handlers.ToDto(version));
 
-        var inline = await dbContext.Set<SplitRule>()
-            .Include(rule => rule.Group)
-            .Include(rule => rule.Versions)
-            .ThenInclude(candidate => (candidate as WeightedSplitRuleVersion)!.Participants)
-            .Where(rule => rule.Inline && rule.Group.Id == group.Id)
-            .ToListAsync(ct);
-        if (inline.FirstOrDefault(rule => InlineKey(handlers.ToDto(CurrentOf(rule))) == key) is { } found)
+        if (await FindInline(group.Id, key, ct) is { } found)
         {
             return found;
         }
@@ -191,8 +185,29 @@ public class SplitRuleService(
         };
 
         dbContext.Add(rule);
-        await SaveNamed(rule.Name, ct);
+        try
+        {
+            await SaveNamed(rule.Name, ct);
+        }
+        catch (ConflictException conflict) when (conflict.Code == ErrorCodes.SplitRuleNameTaken)
+        {
+            // Another request wrote this division a moment ago, under the same name. SaveNamed
+            // has already dropped the failed insert, so the read sees only what is stored.
+            return await FindInline(group.Id, key, ct) ?? throw conflict;
+        }
         return rule;
+    }
+
+    /// <summary>The group's inline rule that divides by <paramref name="key"/>, if it has one.</summary>
+    private async Task<SplitRule?> FindInline(Guid groupId, string key, CancellationToken ct)
+    {
+        var inline = await dbContext.Set<SplitRule>()
+            .Include(rule => rule.Group)
+            .Include(rule => rule.Versions)
+            .ThenInclude(candidate => (candidate as WeightedSplitRuleVersion)!.Participants)
+            .Where(rule => rule.Inline && rule.Group.Id == groupId)
+            .ToListAsync(ct);
+        return inline.FirstOrDefault(rule => InlineKey(handlers.ToDto(CurrentOf(rule))) == key);
     }
 
     /// <summary>One division, written the same way whatever order it was typed in.</summary>

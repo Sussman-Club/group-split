@@ -25,7 +25,11 @@ public record SaveReceiptRequest
     [MaxDecimalPlaces(2)]
     public decimal Tip { get; init; }
     /// <summary>What the bill adds that is not an item and not tax, in printed order.</summary>
-    public IReadOnlyList<ReceiptChargeDto> Charges { get; init; } = [];
+    /// <remarks>
+    /// <c>"charges": null</c> in JSON is no charges, as a missing list is: the serializer would
+    /// otherwise write the null over the empty default and every reader would have to guard.
+    /// </remarks>
+    public IReadOnlyList<ReceiptChargeDto> Charges { get; init => field = value ?? []; } = [];
     [MaxDecimalPlaces(2)]
     public decimal Total { get; init; }
     [MinLength(1)] public IReadOnlyList<ReceiptItemInput> Items { get; init; } = [];

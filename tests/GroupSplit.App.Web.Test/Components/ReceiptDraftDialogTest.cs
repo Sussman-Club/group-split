@@ -212,6 +212,30 @@ public class ReceiptDraftDialogTest : ComponentTest
         Assert.Equal(111.24m, result.Total);
     }
 
+    /// <summary>
+    /// The receipt's tax includes the tax on a fee, but the fee is not charged on its own
+    /// tax: the total so far is the items and their tax.
+    /// </summary>
+    [Fact]
+    public async Task A_taxed_fee_is_not_charged_on_its_own_tax()
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = 100m,
+            Tax = 8.40m,
+            Total = 113.40m,
+            Items = [new() { Name = "Dinner", UnitPrice = 100m, TotalPrice = 100m, TaxAmount = 8m, IsTaxable = true }],
+            Charges = [new ReceiptChargeDto { Kind = ReceiptChargeKind.Fee, Basis = ReceiptChargeBasis.RunningTotal, Amount = 5m, TaxAmount = .40m }]
+        });
+
+        var rate = provider.FindComponents<DecimalField<decimal?>>().Single(field => field.Instance.Label == "Percentage");
+        await provider.InvokeAsync(() => rate.Instance.ValueChanged.InvokeAsync(3m));
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        Assert.Equal(3.24m, Assert.Single(result!.Charges).Amount);
+    }
+
     /// <summary>A caller that only knows the tip still has it shown, as a tip on the items.</summary>
     [Fact]
     public async Task A_tip_sent_without_charges_is_shown_as_one()

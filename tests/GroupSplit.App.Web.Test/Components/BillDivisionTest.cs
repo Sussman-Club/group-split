@@ -121,6 +121,49 @@ public class BillDivisionTest : ComponentTest
         Assert.Empty(page.FindAll(".gs-line-split-weights"));
     }
 
+    /// <summary>
+    /// Saving another line hands every line its division again, as new objects that say the
+    /// same thing. Shares being set here, not yet applied, are not thrown away for that.
+    /// </summary>
+    [Fact]
+    public async Task Another_lines_save_keeps_shares_not_yet_applied()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        var page = Render<LineSplitPicker>(parameters => parameters
+            .Add(component => component.ItemName, "Wine")
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.Definition, new EvenSplitRuleDto([ana.Id, luis.Id])));
+
+        await page.FindAll("[role=radio]").Single(mode => mode.TextContent == "Shares").ClickAsync(new());
+        await page.Find("[aria-label='One share more for Ana']").ClickAsync(new());
+        page.Render(parameters => parameters.Add(component => component.Definition, new EvenSplitRuleDto([luis.Id, ana.Id])));
+
+        Assert.Contains(page.FindAll(".gs-line-split-weight"), weight => weight.TextContent == "×2");
+        Assert.Contains(page.FindAll("button"), button => button.TextContent == "Apply");
+    }
+
+    /// <summary>
+    /// A tap that was not saved -- the request failed, or another save was still going --
+    /// leaves the line as it was, not showing people it never got.
+    /// </summary>
+    [Fact]
+    public async Task A_tap_that_was_not_saved_shows_the_line_as_it_is()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        var page = Render<LineSplitPicker>(parameters => parameters
+            .Add(component => component.ItemName, "Wine")
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.Definition, new SoleSplitRuleDto(ana.Id))
+            .Add(component => component.OnSplit, (SplitRuleDto? _) => { }));
+
+        await page.FindAll(".gs-line-split-person")[1].ClickAsync(new());
+
+        var people = page.FindAll(".gs-line-split-person");
+        Assert.Equal(("true", "false"), (people[0].GetAttribute("aria-pressed"), people[1].GetAttribute("aria-pressed")));
+    }
+
     private readonly Mock<ISplitRuleCommands> _rules = new();
     private readonly Mock<IReceiptCommands> _bills = new();
     private readonly Guid _group = Guid.NewGuid();

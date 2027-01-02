@@ -79,17 +79,27 @@ public static class ReceiptCharges
     /// <remarks>
     /// A client that predates charges sends only a tip, which is one tip on the item prices.
     /// A newer one may send the tip too, as every charge added up, and then it has to be that.
+    /// <para>
+    /// A client that predates charges also re-saves a bill it read, and what it read as the
+    /// tip was every charge added up. When that is what the stored charges still come to,
+    /// they are kept: rewriting them as one untaxed tip on the items would lose the fees'
+    /// names, bases and taxes, and a taxed fee would leave the bill not adding up.
+    /// </para>
     /// </remarks>
-    public static IReadOnlyList<ReceiptChargeDto>? Of(SaveReceiptRequest request)
+    /// <param name="stored">The charges the bill has now, for a request that corrects it.</param>
+    public static IReadOnlyList<ReceiptChargeDto>? Of(SaveReceiptRequest request,
+        IReadOnlyList<ReceiptChargeDto>? stored = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var charges = request.Charges ?? [];
+        var charges = request.Charges;
         if (charges.Count == 0)
         {
-            return request.Tip == 0m
-                ? []
-                : [new ReceiptChargeDto { Kind = ReceiptChargeKind.Tip, Basis = ReceiptChargeBasis.Items, Amount = request.Tip }];
+            if (request.Tip == 0m)
+                return [];
+            if (stored is { Count: > 0 } && stored.Sum(charge => charge.Amount) == request.Tip)
+                return stored;
+            return [new ReceiptChargeDto { Kind = ReceiptChargeKind.Tip, Basis = ReceiptChargeBasis.Items, Amount = request.Tip }];
         }
 
         return request.Tip == 0m || request.Tip == charges.Sum(charge => charge.Amount) ? charges : null;

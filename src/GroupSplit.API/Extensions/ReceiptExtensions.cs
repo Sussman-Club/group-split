@@ -69,10 +69,11 @@ public static class ReceiptExtensions
     ];
 
     /// <summary>The charges a request saves, refused when its tip says otherwise.</summary>
+    /// <param name="stored">The bill being corrected, whose charges a tip-only request keeps.</param>
     /// <seealso cref="ReceiptCharges.Of"/>
-    public static List<ReceiptCharge> ChargesToSave(this SaveReceiptRequest request) =>
+    public static List<ReceiptCharge> ChargesToSave(this SaveReceiptRequest request, Receipt? stored = null) =>
     [
-        .. (ReceiptCharges.Of(request)
+        .. (ReceiptCharges.Of(request, stored?.ChargeDtos())
             ?? throw new ValidationException(ErrorCodes.ReceiptInvalid,
                 "The tip must be zero or every charge added up.")).Select((charge, position) => new ReceiptCharge
         {

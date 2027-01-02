@@ -122,7 +122,7 @@ public class ReceiptService(
             MerchantName = Clean(request.MerchantName, 128),
             PurchaseDate = request.PurchaseDate,
             Tax = request.Tax,
-            Charges = request.ChargesToSave(),
+            Charges = request.ChargesToSave(existing),
             Total = request.Total
         };
         // Worked out once, and only if some line needs it.
