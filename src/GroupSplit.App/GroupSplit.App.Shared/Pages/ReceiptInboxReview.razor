@@ -263,7 +263,7 @@ else if (_row is { } row)
         await Run(async () => draft = await Client.TranscribeInboxReceiptAsync(Id, attachmentId), Loc["Could not read the receipt."].Value);
         if (draft == null) return;
         var dialog = await Dialogs.ShowAsync<ReceiptDraftDialog>(Loc["Review extracted details"].Value, new DialogParameters<ReceiptDraftDialog>
-        { { x => x.Currency, _currency }, { x => x.Transcription, new ReceiptTranscriptionResponse(attachmentId, draft.Provider, draft.Receipt) } });
+        { { x => x.Currency, _currency }, { x => x.Transcription, new ReceiptTranscriptionResponse(attachmentId, draft.Provider, draft.Receipt) { PurchaseDateFromPhoto = draft.PurchaseDateFromPhoto } } });
         if (await dialog.Result is { Canceled: false, Data: SaveReceiptRequest details })
             await Run(async () => { await Client.SaveReceiptInboxAsync(Id, new() { Currency = _currency, Receipt = details }); await Load(); });
     }

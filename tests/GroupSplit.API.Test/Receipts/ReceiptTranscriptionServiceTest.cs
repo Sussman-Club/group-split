@@ -170,6 +170,30 @@ public class ReceiptTranscriptionServiceTest
         Assert.Equal(-2.50m, response.Receipt.Items[1].TotalPrice);
     }
 
+    [Theory]
+    [InlineData(null, "2026-12-22", true)]
+    [InlineData("2026-12-20", "2026-12-20", false)]
+    public async Task A_receipt_with_no_date_is_dated_by_its_photo_and_says_so(string? read, string expected, bool fromPhoto)
+    {
+        var provider = new StubProvider(new TranscribedReceipt(18m, 0m, 0m, 18m,
+            [new TranscribedReceiptItem("Pizza", 18m, 1m, 18m, 0m)])
+        {
+            PurchaseDate = read is null ? null : DateOnly.Parse(read, System.Globalization.CultureInfo.InvariantCulture)
+        });
+        await using var content = new MemoryStream(PhotoDateTest.Photo("2026:12:22 16:09:37"));
+        var file = new FormFile(content, 0, content.Length, "receipt", "dinner.jpg")
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = "image/jpeg"
+        };
+
+        var response = await new ReceiptTranscriptionService(Mock.Of<IReceiptAttachmentService>(), provider)
+            .Transcribe(file, TestContext.Current.CancellationToken);
+
+        Assert.Equal(DateOnly.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), response.Receipt.PurchaseDate);
+        Assert.Equal(fromPhoto, response.PurchaseDateFromPhoto);
+    }
+
     [Fact]
     public async Task It_can_read_a_receipt_before_an_expense_exists()
     {

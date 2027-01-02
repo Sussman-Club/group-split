@@ -7,6 +7,10 @@ namespace GroupSplit.Shared;
 /// The bill, whole. A line the request does not carry is a line that has gone, so correcting
 /// one price means sending the others back with the ids they were saved under.
 /// </summary>
+/// <remarks>
+/// A refund is a bill with a negative total: the returned lines, their tax and the subtotal
+/// are negative as well.
+/// </remarks>
 public record SaveReceiptRequest
 {
     [MaxDecimalPlaces(2)]

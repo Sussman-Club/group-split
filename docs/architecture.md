@@ -433,6 +433,9 @@ What a stored rule means once people join and leave is in
 
 A `Receipt` is the itemised bill of one expense: subtotal, tax, tip and total, and its
 `ReceiptItem` lines, each with a price, a quantity, its tax and the version that divides it.
+A refund is the same bill with a negative total: the returned lines and their tax are negative,
+and a coupon taken back is positive. When no date can be read, a photo's own date is used and
+the response says so (`purchaseDateFromPhoto`).
 A `ReceiptAttachment` is a photo or PDF in the RustFS `receipts` bucket, referenced by
 object key; it can hang off a bank row before that row becomes an expense. Reading a file
 into a bill goes to Azure OpenAI, and is

@@ -97,6 +97,105 @@ public class ReceiptServiceTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.True((await Receipts.ResponseFor(bill, ct: Ct)).DividesItsExpense);
     }
 
+    /// <summary>Two people's returned items, a coupon taken back and the tax on them, given back to each.</summary>
+    [Fact]
+    public async Task A_refund_receipt_is_saved_and_gives_each_person_their_part_back()
+    {
+        var (group, mine, theirs, other) = await TwoPeople();
+        var expense = await Refund(group, -47.52m,
+            [Item("My shirt", -21.99m, mine), Item("My coupon", 5m, mine),
+                Item("Their socks", -13.99m, theirs), Item("Their coupon", 3m, theirs), Item("My other shirt", -16.99m, mine)],
+            tax: -2.55m);
+
+        Assert.Equal(-47.52m, expense.Splits.Sum(split => split.Amount));
+        Assert.All(expense.Splits, split => Assert.True(split.Amount < 0));
+        var bill = await Receipts.ForExpense(expense.Id, Ct);
+        Assert.Equal(-2.55m, bill.Items.Sum(item => item.TaxAmount));
+        // The tax rides the returned items by price: 38.98 of 52.97 is hers, and the coupons carry none.
+        Assert.Equal(-10.99m - .67m, expense.Splits.Single(split => split.UserId == other).Amount);
+    }
+
+    [Fact]
+    public async Task A_tip_given_back_goes_to_the_returned_items()
+    {
+        var (group, mine, theirs, other) = await TwoPeople();
+        var expense = await Refund(group, -33m, [Item("Steak", -20m, mine), Item("Soup", -10m, theirs)], tip: -3m);
+
+        Assert.Equal(-22m, expense.Splits.Single(split => split.UserId == Self).Amount);
+        Assert.Equal(-11m, expense.Splits.Single(split => split.UserId == other).Amount);
+    }
+
+    [Fact]
+    public async Task A_refund_does_not_charge_somebody_who_returned_nothing()
+    {
+        var (group, mine, theirs, _) = await TwoPeople();
+
+        var refusal = await Assert.ThrowsAsync<UnprocessableException>(() =>
+            Refund(group, -45m, [Item("Shirt", -50m, mine), Item("Restocking fee", 5m, theirs)]));
+
+        Assert.Equal(ErrorCodes.ReceiptDoesNotAddUp, refusal.Code);
+    }
+
+    [Theory]
+    [InlineData(-10, 1)]
+    [InlineData(10, -1)]
+    public async Task A_tip_against_the_direction_of_the_money_is_refused(int items, int tip)
+    {
+        var expense = await Transactions.Create(new CreateTransactionRequest
+        {
+            Name = "Lunch",
+            Amount = items + tip,
+            DateTime = DateTimeOffset.UtcNow
+        }, Ct);
+
+        var refusal = await Assert.ThrowsAsync<ValidationException>(() => Receipts.SaveForExpense(expense.Id,
+            Bill(Item("Soup", items, null)) with { Tip = tip, Total = items + tip }, Ct));
+
+        Assert.Equal(ErrorCodes.ReceiptInvalid, refusal.Code);
+    }
+
+    private async Task<(Guid Group, Guid Mine, Guid Theirs, Guid Other)> TwoPeople()
+    {
+        var group = await Groups.CreateGroup(new CreateGroupRequest { Name = "Returns" }, Ct);
+        var other = await CreateNewUser();
+        await JoinGroup(group.Id, other);
+        var mine = await Rules.Create(new CreateSplitRuleRequest
+        {
+            GroupId = group.Id,
+            Name = "Mine",
+            Definition = new SoleSplitRuleDto(Self)
+        }, Ct);
+        var theirs = await Rules.Create(new CreateSplitRuleRequest
+        {
+            GroupId = group.Id,
+            Name = "Theirs",
+            Definition = new SoleSplitRuleDto(other.Id)
+        }, Ct);
+        return (group.Id, mine.Current!.Id, theirs.Current!.Id, other.Id);
+    }
+
+    private async Task<Expense> Refund(Guid group, decimal amount, ReceiptItemInput[] items, decimal tax = 0m, decimal tip = 0m)
+    {
+        var itemized = await DbContext.Set<ItemizedSplitRuleVersion>()
+            .SingleAsync(version => version.SplitRule.Group.Id == group && version.SupersededAt == null, Ct);
+        var taxes = ReceiptTaxes.DistributeUnassigned(tax, items.Select(item =>
+            new ReceiptTaxLine(item.TotalPrice, 0m, null, null)).ToArray());
+        return await Transactions.Create(new CreateTransactionRequest
+        {
+            GroupId = group,
+            Name = "Returned",
+            Amount = amount,
+            DateTime = DateTimeOffset.UtcNow,
+            SplitRuleId = itemized.SplitRuleId,
+            Receipt = Bill(items.Select((item, index) => item with { TaxAmount = taxes?[index] ?? 0m }).ToArray()) with
+            {
+                Tax = tax,
+                Tip = tip,
+                Total = amount
+            }
+        }, Ct);
+    }
+
     [Fact]
     public async Task An_invalid_creation_receipt_does_not_leave_an_expense_saved_with_another_split()
     {

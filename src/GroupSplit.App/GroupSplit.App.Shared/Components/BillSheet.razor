@@ -88,7 +88,7 @@
                     @* The letter in the margin, which is how a real bill says the tax at the
                        bottom was not charged on this line. Only where the bill charges tax
                        at all: a column of markers on a receipt with no tax explains nothing. *@
-                    <span class="gs-slip-mark">@(row.Total > 0 && row.Tax == 0 && Receipt.Tax != 0 ? "N" : "")</span>
+                    <span class="gs-slip-mark">@(Untaxed(row.Total, row.Tax) ? "N" : "")</span>
 
                     <span class="gs-slip-price">@row.Total.ToMoney()</span>
 
@@ -176,7 +176,7 @@
         @* The legend describes a mark, so it is gated on a mark being on screen rather than
            on one being somewhere on the paper: after a filter that leaves none, it explains
            nothing. *@
-        @if (Receipt.Tax != 0 && Narrowed().Any(line => line.TotalPrice > 0 && line.TaxAmount == 0))
+        @if (Narrowed().Any(line => Untaxed(line.TotalPrice, line.TaxAmount)))
         {
             <p class="gs-slip-foot">@Loc["N — no tax charged on this line"]</p>
         }
@@ -215,6 +215,13 @@
     private string? _filter;
 
     private bool Filtered => !string.IsNullOrWhiteSpace(_filter);
+
+    /// <summary>
+    /// A line bought, or returned on a refund, without tax on a bill that charges it. A coupon
+    /// goes the other way from the total and is not marked.
+    /// </summary>
+    private bool Untaxed(decimal price, decimal tax) =>
+        Receipt.Tax != 0 && tax == 0 && price != 0 && Math.Sign(price) == Math.Sign(Receipt.Total);
 
     /// <summary>How many lines still need an answer -- none, where none is wanted.</summary>
     private int Wanting => Receipt.DividesItsExpense ? Receipt.MissingRuleItemCount : 0;

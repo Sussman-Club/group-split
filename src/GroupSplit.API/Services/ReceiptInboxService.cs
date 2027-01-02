@@ -188,7 +188,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
 
     private async Task<IReadOnlyList<ReceiptInboxResponse>> WithDuplicates(IReadOnlyList<Receipt> receipts, CancellationToken ct, bool classify = false)
     {
-        var dates = receipts.Where(r => r.PurchaseDate != null && r.Total > 0 && !string.IsNullOrWhiteSpace(r.MerchantName))
+        var dates = receipts.Where(r => r.PurchaseDate != null && r.Total != 0 && !string.IsNullOrWhiteSpace(r.MerchantName))
             .Select(r => r.PurchaseDate!.Value).Distinct().ToArray();
         var fingerprints = receipts.SelectMany(r => new[] { r.ImportFingerprint, r.ObservedFingerprint })
             .Where(value => value is not null).Distinct().ToArray();
@@ -197,7 +197,7 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             return receipts.Select(Response).ToArray();
         }
 
-        var candidates = await Owned().Where(r => (r.PurchaseDate != null && dates.Contains(r.PurchaseDate.Value) && r.Total > 0) ||
+        var candidates = await Owned().Where(r => (r.PurchaseDate != null && dates.Contains(r.PurchaseDate.Value) && r.Total != 0) ||
                 (r.ImportFingerprint != null && fingerprints.Contains(r.ImportFingerprint)) ||
                 (r.ObservedFingerprint != null && fingerprints.Contains(r.ObservedFingerprint)))
             .Select(r => new { r.Id, r.ExpenseId, r.IsIgnored, r.PurchaseDate, r.Total, r.Currency, r.MerchantName, r.ImportFingerprint, r.ObservedFingerprint }).ToListAsync(ct);

@@ -16,6 +16,7 @@ namespace GroupSplit.API.Services.ReceiptTranscription.AzureOpenAI;
 public sealed class AzureOpenAIReceiptTranscriptionProvider(
     [FromKeyedServices("receipt-transcription")] IChatClient chatClient,
     PaidOperationGate paidOperations,
+    TimeProvider clock,
     ILogger<AzureOpenAIReceiptTranscriptionProvider> logger) : IReceiptTranscriptionProvider
 {
     private const string Prompt = """
@@ -38,6 +39,17 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
           legible. Use "Coupon [printed code]", "Discount [printed code]", or "Discount" when
           no label is readable. Link a product only when the receipt explicitly does so;
           do not invent a product, promotion or eligibility condition.
+
+        Returns and refunds
+        - A refund, return or credit receipt gives money back. Its returned items, their tax,
+          the subtotal, tax, tip and total are negative, also when the receipt prints them
+          without a minus under a heading such as REFUND. Quantity stays positive.
+        - Where lines carry their own signs, copy each one, including a trailing minus such
+          as 21.99-. A coupon taken back on a return is printed without a minus among returned
+          items that have one: it is positive, since it lowers the refund.
+        - The same item returned twice is printed twice, sometimes further down or after a
+          gap. Keep every printed line above the subtotal, and never flip a sign or drop a
+          line to reach the subtotal.
 
         Quantities and prices
         - Keep printed quantities, including measured weights/volumes such as 0.734; use 1
@@ -74,9 +86,22 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
         - Only use legible, explicit values for the identified merchant; otherwise use null.
           Never infer or invent an identifier. Do not include membership or payment numbers.
 
-        Merchant, date and totals
+        Purchase date
+        - purchaseDate is the day of this transaction as yyyy-MM-dd. Search the whole receipt:
+          the header, the card payment block, the foot, and beside a time, register, cashier,
+          barcode or transaction number. On an online order it is the order date.
+        - Do not use a return-by, expiry, due, delivery, promotion, membership or page print
+          date. On a return, use the date of the return, not of the original purchase.
+        - Read two-digit years as 20yy. When day and month could be either way round, decide by
+          the merchant's address, currency and language and by other dates on the receipt:
+          month first in the United States, day first in most other countries. A purchase is
+          never later than today.
+        - Use null only when no transaction date is visible or it is illegible. Never fill it
+          in with today's date.
+
+        Merchant and totals
         - merchantName is the printed merchant, normalized only when unambiguous; otherwise
-          retain its printed name. purchaseDate is yyyy-MM-dd only when unambiguous, else null.
+          retain its printed name.
         - subtotal represents all signed item totals, excluding added tax and tip. total is
           the printed grand total. Check the lines against subtotal and grand total; re-read
           uncertain lines on disagreement. Preserve the printed grand total and real line
@@ -132,9 +157,10 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
     private async Task<TranscribedReceipt> TranscribeOnce(
         ReceiptSourceDocument document, CancellationToken ct)
     {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var message = new ChatMessage(ChatRole.User, new List<AIContent>
         {
-            new TextContent(Prompt),
+            new TextContent($"{Prompt}\n\nToday is {today:yyyy-MM-dd}."),
             new DataContent(document.Content, document.ContentType) { Name = document.FileName }
         });
 
@@ -153,7 +179,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
             var receipt = response.Result
                 ?? throw new JsonException("Azure OpenAI returned no receipt.");
 
-            var transcribed = ToReceipt(receipt);
+            var transcribed = ToReceipt(receipt, today);
 
             logger.LogInformation(
                 "Azure OpenAI mapped {MappedItemCount} receipt line item(s) for attachment {AttachmentId}.",
@@ -210,7 +236,7 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
     /// stays on the bill under one somebody will correct, because the money is real.
     /// </para>
     /// </remarks>
-    internal static TranscribedReceipt ToReceipt(AzureReceipt receipt)
+    internal static TranscribedReceipt ToReceipt(AzureReceipt receipt, DateOnly today)
     {
         TranscribedReceiptItem[] items =
         [
@@ -225,7 +251,8 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
             ReceiptTaxRates.Normalize(RoundMoney(receipt.Tax), items))
         {
             MerchantName = Clip(receipt.MerchantName, MerchantNameLength),
-            PurchaseDate = PurchaseDateFrom(receipt.PurchaseDate),
+            // A warehouse receipt's date is read a second time for its identity.
+            PurchaseDate = PurchaseDateFrom(receipt.PurchaseDate, today) ?? PurchaseDateFrom(receipt.WarehouseDate, today),
             ObservedFingerprint = Fingerprint(receipt),
         };
     }
@@ -233,13 +260,20 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
     private static TranscribedReceiptItem? ToItem(AzureReceiptItem item)
     {
         var quantity = Math.Round(item.Quantity, 3, MidpointRounding.AwayFromZero);
-        if (quantity <= 0m)
+        var unitPrice = RoundMoney(item.UnitPrice);
+        var totalPrice = RoundMoney(item.TotalPrice);
+        // A return read as -2 at 10.00 is two at -10.00: the bill keeps its sign on the money.
+        if (quantity < 0m)
+        {
+            quantity = -quantity;
+            unitPrice = Math.Abs(unitPrice) * Math.Sign(totalPrice);
+        }
+
+        if (quantity == 0m)
         {
             quantity = 1m;
         }
 
-        var unitPrice = RoundMoney(item.UnitPrice);
-        var totalPrice = RoundMoney(item.TotalPrice);
         var name = Clip(item.Name, ReceiptItemInput.NameLength);
 
         if (name is null)
@@ -274,11 +308,29 @@ public sealed class AzureOpenAIReceiptTranscriptionProvider(
             ? text.Length > length ? text[..length].TrimEnd() : text
             : null;
 
-    private static DateOnly? PurchaseDateFrom(string? value) =>
-        DateOnly.TryParseExact(value?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var date)
-            ? date
+    /// <summary>
+    /// The day the model read, unless it is one that has not happened yet. A day and month
+    /// read the wrong way round is the usual cause, so that is tried before giving up.
+    /// </summary>
+    private static DateOnly? PurchaseDateFrom(string? value, DateOnly today)
+    {
+        if (!DateOnly.TryParseExact(value?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var date))
+        {
+            return null;
+        }
+
+        // Today is counted in UTC, and a till can already be on the next day.
+        var latest = today.AddDays(1);
+        if (date <= latest)
+        {
+            return date;
+        }
+
+        return date.Day <= 12 && new DateOnly(date.Year, date.Day, date.Month) is var swapped && swapped <= latest
+            ? swapped
             : null;
+    }
 
     private static string? Fingerprint(AzureReceipt receipt)
     {

@@ -44,15 +44,17 @@ public static class ReceiptSplitCalculator
         }
 
         // Coupons are negative lines, not food that received a negative share of the tip.
-        // Only purchased lines carry the tip; an all-free bill shares it evenly.
-        var tipWeights = items.Select(item => Math.Max(0m, item.TotalPrice)).ToArray();
+        // Only purchased lines carry the tip; an all-free bill shares it evenly. A refund is
+        // the same bill the other way round: the returned lines carry the tip given back.
+        var direction = receipt.Total < 0 ? -1 : 1;
+        var tipWeights = items.Select(item => Math.Max(0m, item.TotalPrice * direction)).ToArray();
         if (tipWeights.All(weight => weight == 0m))
         {
             tipWeights = items.Select(_ => 1m).ToArray();
         }
 
-        var tipShares = Allocate(receipt.Tip, tipWeights);
-        var tips = items.Select((item, index) => (Id: item.Id, Tip: tipShares[index]))
+        var tipShares = Allocate(receipt.Tip * direction, tipWeights);
+        var tips = items.Select((item, index) => (Id: item.Id, Tip: tipShares[index] * direction))
             .ToDictionary(pair => pair.Id, pair => pair.Tip);
 
         var totals = new Dictionary<Guid, decimal>();
@@ -81,12 +83,15 @@ public static class ReceiptSplitCalculator
         }
         // A coupon divided among people who bought less than it takes off would credit them
         // on an expense they did not pay. Refused, so the coupon is put with the lines it
-        // actually discounts rather than turned into money owed to somebody.
-        if (!subtotalOnly && totals.Where(total => total.Value < 0).Select(total => total.Key).ToList()
+        // actually discounts rather than turned into money owed to somebody. On a refund it
+        // is the other way round: nobody may end up charged by money coming back.
+        if (!subtotalOnly && totals.Where(total => total.Value * direction < 0).Select(total => total.Key).ToList()
                 is { Count: > 0 } credited)
         {
             throw new UnprocessableException(ErrorCodes.ReceiptDoesNotAddUp,
-                    "A discount line leaves somebody owing less than nothing. Split it with the items it discounts.")
+                    direction > 0
+                        ? "A discount line leaves somebody owing less than nothing. Split it with the items it discounts."
+                        : "A charge on this refund leaves somebody paying instead of getting money back. Split it with the items being returned.")
                 .WithExtension("userIds", credited);
         }
 
@@ -154,13 +159,19 @@ public static class ReceiptSplitCalculator
 
         if (new[] { receipt.Subtotal, receipt.Tax, receipt.Tip, receipt.Total }.Any(InvalidMoney) ||
             receipt.Items.Any(i => string.IsNullOrWhiteSpace(i.Name) || i.Name.Length > 128 ||
-                InvalidSignedMoney(i.UnitPrice) || InvalidSignedMoney(i.TotalPrice) || InvalidSignedMoney(i.TaxAmount) ||
+                InvalidMoney(i.UnitPrice) || InvalidMoney(i.TotalPrice) || InvalidMoney(i.TaxAmount) ||
                 i.TaxRate is < 0 or > 100 || i.TaxRate is { } rate && decimal.Round(rate, 4) != rate ||
                 i.IsTaxable == false && i.TaxRate is > 0 ||
                 i.Quantity <= 0 || decimal.Round(i.Quantity, 3) != i.Quantity))
         {
             throw new ValidationException(ErrorCodes.ReceiptInvalid,
                 "Use cent-precision line amounts and positive quantities with at most three decimal places.");
+        }
+
+        if (!ReceiptTips.Fits(receipt.Tip, receipt.Total))
+        {
+            throw new ValidationException(ErrorCodes.ReceiptInvalid,
+                "The tip must be positive on a purchase and negative on a refund.");
         }
 
         var itemTotal = receipt.Items.Sum(i => i.TotalPrice);
@@ -239,7 +250,5 @@ public static class ReceiptSplitCalculator
 
     private static decimal RoundMoney(decimal amount) => decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
 
-    private static bool InvalidMoney(decimal value) => value < 0 || decimal.Round(value, 2) != value;
-
-    private static bool InvalidSignedMoney(decimal value) => decimal.Round(value, 2) != value;
+    private static bool InvalidMoney(decimal value) => decimal.Round(value, 2) != value;
 }

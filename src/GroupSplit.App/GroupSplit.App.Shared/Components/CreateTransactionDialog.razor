@@ -502,7 +502,8 @@
                 {
                     { dialog => dialog.Currency, ReceiptCurrency },
                     { dialog => dialog.Transcription,
-                        new ReceiptTranscriptionResponse(Guid.Empty, draft.Provider, draft.Receipt) }
+                        new ReceiptTranscriptionResponse(Guid.Empty, draft.Provider, draft.Receipt)
+                            { PurchaseDateFromPhoto = draft.PurchaseDateFromPhoto } }
                 },
                 new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true });
 
