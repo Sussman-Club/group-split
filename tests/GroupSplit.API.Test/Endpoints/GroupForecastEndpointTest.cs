@@ -209,6 +209,28 @@ public class GroupForecastEndpointTest
         Assert.Equal(new DateOnly(2026, 6, 13), Assert.Single((await ForecastAsync(host, group)).Due).On);
     }
 
+    /// <summary>
+    /// One whose date has not moved on for months -- the payer's bank stopped syncing -- is
+    /// due once this month, not once for every month since.
+    /// </summary>
+    [Fact]
+    public async Task A_bank_charge_stuck_months_ago_is_due_once()
+    {
+        await using var host = await HostAsync();
+        var group = await GroupWithGuestAsync(host);
+        var rent = await RepeatingAsync(host, group, "Rent", 900m, "Monthly", new DateOnly(2026, 6, 16));
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var stored = await db.Set<RecurringExpense>().SingleAsync(recurring => recurring.Id == rent.Id, Ct);
+            stored.FromBank = true;
+            stored.StartsOn = stored.NextOn = new DateOnly(2026, 3, 13);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(new DateOnly(2026, 6, 13), Assert.Single((await ForecastAsync(host, group)).Due).On);
+    }
+
     [Fact]
     public async Task An_unknown_time_zone_is_refused_and_another_group_is_not_found()
     {

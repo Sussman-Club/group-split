@@ -106,6 +106,9 @@
 
         _loadedFor = GroupId;
         _forecast = null;
+        // The first load can come before the layout has asked the browser for its time zone,
+        // and would read the month in UTC. Asking again once it knows is free.
+        await Clock.InitializeAsync();
         await LoadAsync();
     }
 

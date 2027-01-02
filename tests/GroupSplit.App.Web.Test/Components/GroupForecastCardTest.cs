@@ -1,7 +1,9 @@
 using Bunit;
 using GroupSplit.App.Shared.Components;
+using GroupSplit.App.Shared.Services;
 using GroupSplit.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 using Moq;
 
 namespace GroupSplit.App.Web.Test.Components;
@@ -40,6 +42,26 @@ public class GroupForecastCardTest : ComponentTest
 
     private IRenderedComponent<GroupForecastCard> RenderCard() =>
         Render<GroupForecastCard>(parameters => parameters.Add(card => card.GroupId, Group).Add(card => card.UserId, Me));
+
+    /// <summary>
+    /// A host that asks the browser for the time zone only asynchronously (the server, MAUI)
+    /// has not asked yet on the card's first load, which then reads the month in the reader's
+    /// zone rather than UTC.
+    /// </summary>
+    [Fact]
+    public void The_month_is_read_in_the_browsers_time_zone_before_the_layout_asks_for_it()
+    {
+        var browser = new Mock<IJSRuntime>();
+        browser.Setup(js => js.InvokeAsync<int>("gs.tzOffsetMinutes", It.IsAny<object?[]?>())).ReturnsAsync(60);
+        browser.Setup(js => js.InvokeAsync<string?>("gs.timeZone", It.IsAny<object?[]?>())).ReturnsAsync("Europe/Madrid");
+        Services.AddSingleton(new LocalClock(browser.Object));
+        Answer(Forecast(null, []));
+
+        var card = RenderCard();
+
+        card.WaitForAssertion(() => _groups.Verify(client =>
+            client.GetGroupForecastAsync(Group, "Europe/Madrid", It.IsAny<CancellationToken>()), Times.Once));
+    }
 
     [Fact]
     public void A_month_ahead_of_usual_says_by_how_much_and_where_it_is_heading()

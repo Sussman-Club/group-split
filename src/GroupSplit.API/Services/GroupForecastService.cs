@@ -153,8 +153,12 @@ internal sealed class GroupForecastService(
                 continue;
             }
 
-            var day = Recurrence.OnOrAfter(recurring.StartsOn, recurring.Frequency,
-                recurring.FromBank || recurring.NextOn > today ? recurring.NextOn : today);
+            // One found in the bank is still due a few days after its day, as long as its charge
+            // can still arrive. A date that has not moved on for longer -- the payer's bank stopped
+            // syncing -- would count every month since as due now.
+            var late = recurring.FromBank ? today.AddDays(-RecurringCharges.WindowDays) : today;
+            var from = recurring.NextOn > late ? recurring.NextOn : late;
+            var day = Recurrence.OnOrAfter(recurring.StartsOn, recurring.Frequency, from);
             if (day >= monthEnd)
             {
                 continue;
