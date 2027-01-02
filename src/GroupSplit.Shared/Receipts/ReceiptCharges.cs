@@ -96,9 +96,13 @@ public static class ReceiptCharges
         if (charges.Count == 0)
         {
             if (request.Tip == 0m)
+            {
                 return [];
+            }
             if (stored is { Count: > 0 } && stored.Sum(charge => charge.Amount) == request.Tip)
+            {
                 return stored;
+            }
             return [new ReceiptChargeDto { Kind = ReceiptChargeKind.Tip, Basis = ReceiptChargeBasis.Items, Amount = request.Tip }];
         }
 
