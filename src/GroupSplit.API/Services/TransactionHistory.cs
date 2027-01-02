@@ -177,6 +177,20 @@ public sealed class TransactionHistoryInterceptor(IHttpContextAccessor http) : S
         base.SaveChangesFailed(eventData);
     }
 
+    // A cancelled save is not a failed one to EF, and its rows would be added a second time
+    // when the same context is saved again.
+    public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default)
+    {
+        TakeBack(eventData.Context);
+        return base.SaveChangesCanceledAsync(eventData, cancellationToken);
+    }
+
+    public override void SaveChangesCanceled(DbContextEventData eventData)
+    {
+        TakeBack(eventData.Context);
+        base.SaveChangesCanceled(eventData);
+    }
+
     private void Record(DbContext? context)
     {
         if (context is null)

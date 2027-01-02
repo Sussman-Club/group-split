@@ -61,7 +61,7 @@
         {
             _changes = (await TransactionsClient.GetTransactionHistoryAsync(TransactionId))?.ToList();
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
             _changes = null;
         }

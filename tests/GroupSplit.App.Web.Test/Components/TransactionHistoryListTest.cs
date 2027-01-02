@@ -112,5 +112,11 @@ public class TransactionHistoryListTest : ComponentTest
             .ThrowsAsync(new HttpRequestException("down"));
         var failed = Render<TransactionHistoryList>(parameters => parameters.Add(list => list.TransactionId, _expense));
         Assert.Empty(failed.FindAll("[data-testid=transaction-history]"));
+
+        // A request that timed out is as unreadable, not an error over the expense.
+        _transactions.Setup(client => client.GetTransactionHistoryAsync(_expense, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TaskCanceledException("timed out"));
+        var timedOut = Render<TransactionHistoryList>(parameters => parameters.Add(list => list.TransactionId, _expense));
+        Assert.Empty(timedOut.FindAll("[data-testid=transaction-history]"));
     }
 }
