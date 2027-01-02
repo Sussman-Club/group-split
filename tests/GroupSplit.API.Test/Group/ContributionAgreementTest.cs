@@ -405,6 +405,28 @@ public class ContributionAgreementTest(ApiTestFixture fixture) : ApiUnitTest(fix
         Assert.Equal(0m, balances[Me.Id]);
     }
 
+    /// <summary>A row kept through a change of currency takes the new one, as a new row would.</summary>
+    [Fact]
+    public async Task Changing_the_currency_moves_the_rows_it_keeps_to_it()
+    {
+        var (group, friend, groceries) = await Flat();
+        var agreement = await Commit(group, groceries, friend, 500m);
+        var expense = await Spend(group, groceries, friend.Id, 200m, November);
+        var before = Assert.Single(await Adjustments(group));
+
+        // An API write only takes the group's currency, so the spending and the agreement move
+        // to euros together, in one save that recomputes the month.
+        var db = GetService<AppDbContext>();
+        (await db.Set<Expense>().SingleAsync(row => row.Id == expense.Id, Ct)).Currency = "EUR";
+        (await db.Set<ContributionAgreement>().SingleAsync(row => row.Id == agreement.Id, Ct)).Currency = "EUR";
+        await db.SaveChangesAsync(Ct);
+
+        var after = Assert.Single(await Adjustments(group));
+        Assert.Equal(before.Id, after.Id);
+        Assert.Equal("EUR", after.Currency);
+        Assert.Equal(100m, after.Amount);
+    }
+
     [Fact]
     public async Task A_refund_lowers_what_the_contribution_covered()
     {

@@ -124,6 +124,7 @@ public static class ContributionAdjustments
             }
 
             adjustment.Amount = amount;
+            adjustment.Currency = agreement.Currency;
             foreach (var split in adjustment.Splits)
             {
                 split.UserId = agreement.ContributorId;
