@@ -218,6 +218,30 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.HasIndex(change => change.UserId);
         });
 
+        modelBuilder.Entity<TransactionChange>(entity =>
+        {
+            entity.Property(change => change.Kind)
+                .HasConversion<string>()
+                .HasMaxLength(16)
+                .IsRequired();
+
+            entity.Property(change => change.At).IsRequired();
+
+            // A transaction's history goes with its group, and outlives the transaction.
+            entity.HasOne<Group>()
+                .WithMany()
+                .HasForeignKey(change => change.GroupId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(change => change.ByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(change => new { change.TransactionId, change.At });
+        });
+
         modelBuilder.Entity<GroupGuest>(entity =>
         {
             entity.Property(guest => guest.Name).HasMaxLength(64).IsRequired();

@@ -681,6 +681,15 @@
 .gs-expense-disclosure-body { padding: 8px 0 18px; }
 .gs-expense-disclosure-body .gs-list > .gs-row { margin-inline: 0; }
 .gs-expense-disclosure + .gs-receipts { border-top: 0; padding-top: 0; }
+.gs-history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.gs-history-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.gs-history-who { font-weight: 600; font-size: .9375rem; }
+.gs-history-when { color: var(--gs-muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.gs-history-lines { margin: 6px 0 0; display: grid; gap: 4px; }
+.gs-history-line { display: flex; justify-content: space-between; gap: 12px; font-size: .875rem; overflow-wrap: anywhere; }
+.gs-history-line dt { color: var(--gs-muted); }
+.gs-history-line dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.gs-history-from { color: var(--gs-muted); }
 .gs-expandable-expense .gs-split-who > span:not(.gs-tag) { white-space: normal; overflow-wrap: anywhere; }
 .gs-expandable-expense .gs-split { min-height: 48px; }
 .gs-expandable-expense .gs-seg-labels { flex-wrap: wrap; }

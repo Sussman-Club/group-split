@@ -56,6 +56,11 @@ by [BagIt](https://www.rfc-editor.org/info/rfc8493/); this archive does not clai
 
 ## Account deletion
 
+The history of an expense or a settlement keeps the ids of who changed, paid and shared it,
+and its name and amounts, for as long as the group exists, including after the expense is
+deleted. Names are looked up when it is read, so a deleted account has none there. The
+export does not include it.
+
 Deletion, bank linking (including pending-link completion), bank unlink and receipt uploads
 share an account guard. Writers re-read the stored account status after acquiring it; a
 request authenticated before deletion cannot add private records after the tombstone is

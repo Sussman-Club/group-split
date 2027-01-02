@@ -48,6 +48,7 @@ builder.AddKeycloakAdminClient();
 
 builder.AddPostgreSqlAppDbContext("db");
 builder.Services.AddReceiptInboxEvents<PostgreSqlAppDbContext>();
+builder.Services.AddTransactionHistory<PostgreSqlAppDbContext>();
 // Suggestions live longer than a browser session. HybridCache keeps their L1 quick and its
 // distributed tier in the stack's Redis, so a deployment or a second API instance reuses them.
 builder.AddRedisDistributedCache("cache");

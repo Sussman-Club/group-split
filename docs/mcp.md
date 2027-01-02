@@ -295,6 +295,12 @@ neither paid nor had a share in that currency; spending may still show them.
 An unavailable time zone or an ambiguous or nonexistent month boundary is refused.
 Do not silently guess a group or time zone.
 
+`expense_history` lists every recorded change to one expense or settlement,
+oldest first: who made it, when, and the expense as it stood before and after.
+Changes made by a schedule or a bank import have no person. People are named as
+they are now, not as they were when the change was made. The list stays readable to the group after the expense is deleted. A settlement entry
+records that someone said a repayment happened, not that money moved.
+
 For a custom MCP client or plugin, connect to the authenticated `/mcp` endpoint
 as described above and let its tool discovery expose `household_summary` and the
 inbox tools. A starter prompt can instruct the assistant to identify the group,
