@@ -101,6 +101,7 @@ public static class ReceiptAttachmentsApi
                     Results.Ok(await transcription.Transcribe(id, attachmentId, ct)))
                 .WithName("TranscribeReceiptAttachment")
                 .Produces<ReceiptTranscriptionResponse>()
+                .ProducesProblem(StatusCodes.Status403Forbidden)
                 .ProducesProblem(StatusCodes.Status404NotFound)
                 .ProducesProblem(StatusCodes.Status409Conflict)
                 .ProducesProblem(StatusCodes.Status502BadGateway)

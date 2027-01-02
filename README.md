@@ -108,6 +108,8 @@ How it works:
 - [participants.md](docs/participants.md): members, guests and leavers, and what each may do
 - [bank-sync.md](docs/bank-sync.md): the connector seam, the inbox, catching a bank row that
   is an expense somebody already recorded, webhooks
+- [plans.md](docs/plans.md): Free and Connected, what the API refuses on Free, and the
+  complimentary plan staff can give
 - [keycloak.md](docs/keycloak.md): sign-in, the sign-up switch, how a sign-in is linked to an
   account, deleting an account, the realm and its worker, the clients, Google, email
 

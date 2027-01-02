@@ -57,6 +57,8 @@ builder.Services.AddReceiptTranscription(builder.Configuration);
 builder.Services.AddFilingSuggestions(builder.Configuration);
 builder.Services.AddDomainServices();
 builder.Services.Configure<PaidOperationOptions>(builder.Configuration.GetSection(PaidOperationOptions.SectionName));
+builder.Services.Configure<GroupSplit.API.Services.Plans.PlanOptions>(
+    builder.Configuration.GetSection(GroupSplit.API.Services.Plans.PlanOptions.SectionName));
 
 // The Data Protection key ring the bank access tokens are encrypted with, in the app
 // database and itself encrypted with a certificate the deployment holds as a secret.

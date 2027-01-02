@@ -14,6 +14,7 @@
 @inject ApiErrorPresenter Errors
 @inject AppLinks AppLinks
 @inject IJSRuntime JS
+@inject LocalClock Clock
 
 <PageTitle>@Loc["Settings - Group Split"]</PageTitle>
 
@@ -112,6 +113,24 @@ else
 
         <section id="settings-banks" class="gs-settings-section" aria-labelledby="settings-banks-title">
             <div class="gs-settings-heading"><h2 id="settings-banks-title">@Loc["Connected banks"]</h2><p>@Loc["Manage the bank connections used to import your expenses."]</p></div>
+            <div class="gs-card gs-card-pad gs-plan-card">
+                <div class="gs-card-title">
+                    <h2>@Loc["Your plan"]</h2>
+                    <span class="gs-tag @(Connected ? "clay" : "neutral")">@(Connected ? Loc["Connected"] : Loc["Free"])</span>
+                </div>
+                @if (Connected)
+                {
+                    <p class="gs-muted">@(UserInfo.Plan!.Complimentary ? Loc["Bank sync and receipt reading are included, free of charge."] : Loc["Bank sync and receipt reading are included."])</p>
+                    @if (UserInfo.Plan.EndsAt is { } endsAt)
+                    {
+                        <p class="gs-muted">@Loc["Included until {0}.", Clock.Local(endsAt).ToString("d MMMM yyyy")]</p>
+                    }
+                }
+                else
+                {
+                    <p class="gs-muted">@Loc["Groups, expenses and settling up are free. Linking a bank and reading receipts come with the Connected plan."]</p>
+                }
+            </div>
             <LinkedBanksCard />
         </section>
 
@@ -185,6 +204,8 @@ else
 
 @code {
     [CascadingParameter] public UserInfo? UserInfo { get; set; }
+
+    private bool Connected => UserInfo?.Plan?.Kind == PlanKind.Connected;
 
     private IReadOnlyList<OutstandingBalance>? _blocking;
 

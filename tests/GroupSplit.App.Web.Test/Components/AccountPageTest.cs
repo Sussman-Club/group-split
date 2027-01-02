@@ -112,12 +112,36 @@ public class AccountPageTest : ComponentTest
         await Task.CompletedTask;
     }
 
-    private (IRenderedComponent<Account> Page, IRenderedComponent<MudDialogProvider> Dialogs) Open()
+    [Fact]
+    public void A_free_account_is_told_what_connected_adds()
+    {
+        var (page, _) = Open(new PlanInfo(PlanKind.Free));
+
+        var card = page.Find(".gs-plan-card");
+
+        Assert.Equal("Free", card.QuerySelector(".gs-tag")!.TextContent);
+        Assert.Contains("Linking a bank and reading receipts come with the Connected plan.", card.TextContent);
+    }
+
+    [Fact]
+    public void A_complimentary_plan_says_it_is_free_of_charge_and_when_it_ends()
+    {
+        var endsAt = new DateTimeOffset(2027, 3, 31, 12, 0, 0, TimeSpan.Zero);
+
+        var (page, _) = Open(new PlanInfo(PlanKind.Connected, Complimentary: true, endsAt));
+
+        var card = page.Find(".gs-plan-card");
+        Assert.Equal("Connected", card.QuerySelector(".gs-tag")!.TextContent);
+        Assert.Contains("free of charge", card.TextContent);
+        Assert.Contains($"Included until {endsAt.ToLocalTime():d MMMM yyyy}.", card.TextContent);
+    }
+
+    private (IRenderedComponent<Account> Page, IRenderedComponent<MudDialogProvider> Dialogs) Open(PlanInfo? plan = null)
     {
         var provider = Render<MudDialogProvider>();
 
         var page = Render<Account>(parameters => parameters
-            .AddCascadingValue(new UserInfo(Guid.NewGuid(), "Omar", "Haddad", "omar@example.com")));
+            .AddCascadingValue(new UserInfo(Guid.NewGuid(), "Omar", "Haddad", "omar@example.com", Plan: plan)));
 
         return (page, provider);
     }

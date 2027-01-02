@@ -179,6 +179,7 @@ internal sealed class ApiEndpointHost : IAsyncDisposable
         // service graph, so default to a mock that attachment-focused tests can configure.
         builder.Services.AddSingleton(Mock.Of<IAmazonS3>());
         builder.Services.Configure<ReceiptStorageOptions>(options => options.BucketName = "receipts-test");
+        builder.Services.Configure<GroupSplit.API.Services.Plans.PlanOptions>(options => options.NewAccountsConnected = true);
 
         // Keycloak's admin API, which the real host reaches over the network.
         builder.Services.AddSingleton<FakeKeycloakUserRemoval>();

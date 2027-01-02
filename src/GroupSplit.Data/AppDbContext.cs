@@ -125,6 +125,16 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
 
             entity.Navigation(user => user.Onboarding).IsRequired();
 
+            entity.OwnsOne(user => user.Plan, plan =>
+            {
+                plan.Property(state => state.Kind).HasColumnName("PlanKind")
+                    .HasConversion<string>().HasMaxLength(16);
+                plan.Property(state => state.EndsAt).HasColumnName("PlanEndsAt");
+                plan.Property(state => state.Reason).HasColumnName("PlanReason").HasMaxLength(200);
+            });
+
+            entity.Navigation(user => user.Plan).IsRequired();
+
             // By name, like LeftReason: a row read in psql should say what it is.
             entity.Property(user => user.Kind)
                 .HasConversion<string>()

@@ -13,6 +13,7 @@ namespace GroupSplit.Shared;
 /// members record all of it, so nothing in the app should show them as though they had
 /// joined.
 /// </param>
+/// <param name="Plan">The caller's own plan, on <c>/users/me</c> only; null everywhere else.</param>
 /// <param name="IsPastMember">
 /// True when this person is no longer a member but is still present in the group's recorded
 /// history. Past members are for context only: they must not appear in selectors for new
@@ -29,7 +30,8 @@ public record UserInfo(
     Guid? OnboardingGroupId = null,
     bool OnboardingChecklistDismissed = false,
     bool OnboardingExpenseDismissed = false,
-    bool OnboardingBankDismissed = false)
+    bool OnboardingBankDismissed = false,
+    PlanInfo? Plan = null)
 {
     /// <summary>Onboarding progress, grouped for current clients. The flat fields remain
     /// on the wire for older clients during the transition.</summary>

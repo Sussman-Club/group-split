@@ -54,6 +54,10 @@ public class ApiTestFixture : IAsyncLifetime
         services.AddSingleton(Mock.Of<IAmazonS3>());
         services.Configure<ReceiptStorageOptions>(options => options.BucketName = "receipts-test");
 
+        // As in development: every test account can link a bank and read a receipt. The
+        // plan tests put their own accounts back on Free.
+        services.Configure<GroupSplit.API.Services.Plans.PlanOptions>(options => options.NewAccountsConnected = true);
+
         // Keycloak is the host's, like object storage. By type, so each test gets its own.
         services.AddSingleton<FakeKeycloakUserRemoval>();
         services.AddSingleton<IKeycloakUserRemoval>(provider => provider.GetRequiredService<FakeKeycloakUserRemoval>());
