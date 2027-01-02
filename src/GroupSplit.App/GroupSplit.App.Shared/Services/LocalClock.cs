@@ -52,6 +52,13 @@ public sealed class LocalClock
         }
     }
 
+    /// <summary>
+    /// The browser's time zone ID, such as <c>Europe/Madrid</c>, or null when it did not say
+    /// or this host does not know it. For a question asked in calendar months, whose
+    /// boundaries a fixed offset gets wrong across a change of clocks.
+    /// </summary>
+    public string? ZoneId => _zone?.Id;
+
     /// <summary>The person's offset from UTC, as the browser reports it.</summary>
     public TimeSpan Offset => _zone?.GetUtcOffset(DateTimeOffset.UtcNow) ?? _offset;
 

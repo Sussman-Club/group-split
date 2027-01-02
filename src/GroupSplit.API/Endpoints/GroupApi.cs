@@ -31,6 +31,7 @@ public static class GroupApi
             group.MapGetGroupSpendingByCategory();
             group.MapGetGroupSpendingBreakdown();
             group.MapHouseholdMonth();
+            group.MapGroupForecast();
             group.MapGetActivity();
             group.MapGetMembers();
             group.MapGetPastMembers();

@@ -172,6 +172,9 @@ else
 
         @if (_through is null)
         {
+        @* This month and what is still due in it (#566); not on a past day's balances. *@
+        <GroupForecastCard GroupId="@GroupId" UserId="@UserId" />
+
         <div class="gs-card gs-card-pad gs-reveal" style="--i: 2">
             <div class="gs-card-title">
                 <h2>@Loc["Recent activity"]</h2>

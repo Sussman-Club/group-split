@@ -324,3 +324,17 @@ button.gs-category-row:focus-visible,
         max-width: 100%;
     }
 }
+
+/* ------------------------------------------------------------ this month -- */
+
+/* The group's month so far and what is still due in it (#566), beside the balances. */
+.gs-forecast-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.gs-forecast-figures > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gs-forecast-label { color: var(--gs-muted); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.gs-forecast-amount { font-size: 1.5rem; font-weight: 800; }
+.gs-forecast-meta { color: var(--gs-muted); font-size: .8125rem; }
+.gs-forecast-note { margin: 12px 0 0; color: var(--gs-muted); font-size: .8125rem; }
+.gs-forecast-heading { margin: 20px 0 4px; font-size: .875rem; font-weight: 700; }
+.gs-forecast .gs-row > .gs-money,
+.gs-forecast-due-amount { margin-left: auto; }
+.gs-forecast-due-amount { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
