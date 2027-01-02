@@ -365,13 +365,14 @@ jobs:
             exit 1
           fi
 
+      # No coverage here: the report above is made from the unit suites alone, and the
+      # collector rewrites some of the API's methods into ones the runtime refuses to run
+      # (InvalidProgramException), a different one from branch to branch.
       - name: Test
         run: |
           dotnet test --project tests/GroupSplit.AppHost.Test/GroupSplit.AppHost.Test.csproj \
             -c Release --no-build --results-directory TestResults \
-            -- --report-trx --report-trx-filename apphost-tests.trx \
-               --coverage --coverage-settings tests/coverage.config \
-               --coverage-output-format cobertura --coverage-output apphost.cobertura.xml
+            -- --report-trx --report-trx-filename apphost-tests.trx
 
       - name: Upload test results
         if: always()

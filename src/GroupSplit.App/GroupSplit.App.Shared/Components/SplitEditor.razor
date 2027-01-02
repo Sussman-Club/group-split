@@ -96,7 +96,8 @@
                           SavedAmount="SavedAmount"
                           CategoryRuleId="CategoryRuleId"
                           CategoryName="@CategoryName"
-                          ReceiptChanged="OnBillChanged" />
+                          ReceiptChanged="OnBillChanged"
+                          EditRequested="BillEditRequested" />
         }
 
         @Divided
@@ -371,6 +372,9 @@
 
     /// <summary>The expense's category, named on a bill line on its rule.</summary>
     [Parameter] public string? CategoryName { get; set; }
+
+    /// <summary>Asks the dialog to open the bill's editor in place of the expense.</summary>
+    [Parameter] public EventCallback<ReceiptResponse> BillEditRequested { get; set; }
 
     private Task OnBillChanged(ReceiptResponse bill) => BillChanged.InvokeAsync(bill);
 

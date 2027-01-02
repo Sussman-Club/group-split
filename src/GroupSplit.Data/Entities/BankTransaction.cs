@@ -37,8 +37,8 @@ public class BankTransaction : Entity
 
     /// <summary>
     /// Positive when money left the account, which is the sign an <see cref="Expense"/>
-    /// has too. Negative is money coming in -- a refund, a deposit -- and cannot be filed
-    /// until there is a kind of transaction that means that.
+    /// has too. Negative is money coming in -- a refund, a deposit -- and is filed as a
+    /// negative expense.
     /// </summary>
     /// <remarks>
     /// The provider's convention is translated into this one inside its connector and

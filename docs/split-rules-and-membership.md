@@ -72,9 +72,10 @@ shared it would hand their share to the rest; it is refused instead
 the leaver's as it is, is the way to correct such an expense.
 
 An expense divided by its bill follows its amount the same way, and the bill follows with
-it: an amount edit that divides again re-totals the bill first, the difference on its tip
-(the one figure that belongs to no line, spread over all of them by price), and then divides
-by it. The tip cannot go below nothing, so lowering the amount by more than the tip is
+it: an amount edit that divides again re-totals the bill first, the difference on its last
+tip (a figure that belongs to no line, spread over all of them by price; a tip is added when
+the bill has none), and then divides by it. The tip cannot go below nothing, so lowering the
+amount by more than the tip is
 refused (`RECEIPT_DOES_NOT_ADD_UP`): which line was wrong is for the person holding the
 paper to say, by correcting the bill. Shares somebody stated are left out of this as above,
 and so is their bill. The bill is the source of the shares while the expense records the

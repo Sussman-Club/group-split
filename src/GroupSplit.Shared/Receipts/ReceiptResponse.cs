@@ -17,6 +17,8 @@ public sealed record ReceiptResponse(
     IReadOnlyList<ReceiptItemResponse> Items)
 {
     public bool CanEdit { get; init; }
+    /// <summary>The charges in printed order. <c>Tip</c> is all of them added up, for older clients.</summary>
+    public IReadOnlyList<ReceiptChargeDto> Charges { get; init; } = [];
     public string? MerchantName { get; init; }
     public DateOnly? PurchaseDate { get; init; }
 }
@@ -33,6 +35,11 @@ public sealed record ReceiptItemResponse(
     public string? Description { get; init; }
     public decimal? TaxRate { get; init; }
     public bool? IsTaxable { get; init; }
+    /// <summary>
+    /// Whether the line's rule was typed on the line rather than chosen from the group's
+    /// rules. Its name is not one to show: say what <c>SplitRule</c> divides instead.
+    /// </summary>
+    public bool SplitRuleInline { get; init; }
 }
 
 public sealed record ReceiptDivisionResponse(

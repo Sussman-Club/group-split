@@ -36,6 +36,13 @@ public interface ISplitRuleCommands
     Task<SplitRuleDetailsResponse?> CreateAsync(CreateSplitRuleRequest request, CancellationToken ct = default);
 
     /// <summary>
+    /// The rule for a split typed on one line of a bill: the group's own if it already has
+    /// one dividing exactly this way, otherwise a new one kept out of the group's list.
+    /// </summary>
+    /// <returns>Null when the save failed.</returns>
+    Task<SplitRuleDetailsResponse?> InlineAsync(InlineSplitRuleRequest request, CancellationToken ct = default);
+
+    /// <summary>
     /// Every division the rule has stood for, newest first -- what the editor shows so the
     /// person can see that saving adds to a history rather than overwriting one.
     /// </summary>
