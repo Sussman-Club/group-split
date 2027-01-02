@@ -61,5 +61,17 @@ public class SplitRule : Entity
     /// <see cref="SplitRuleVersion.SupersededAt"/>, which is the one it is on now --
     /// <c>SplitRuleExtensions.Current</c> reads it.
     /// </summary>
+    /// <summary>
+    /// Whether the rule was written on one line of a bill -- "Ana and Luis, two shares to
+    /// one" -- rather than by the group on its rules page.
+    /// </summary>
+    /// <remarks>
+    /// A line divides by a version, so a division typed on the line still needs a rule to be
+    /// a version of. These are kept out of the group's list and are never edited: the same
+    /// division typed on another line finds the same rule, so the list does not fill with
+    /// one-off names, and what a line was divided by never changes under it.
+    /// </remarks>
+    public bool Inline { get; set; }
+
     public virtual ICollection<SplitRuleVersion> Versions { get; } = [];
 }

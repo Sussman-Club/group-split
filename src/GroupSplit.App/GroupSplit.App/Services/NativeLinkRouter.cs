@@ -25,6 +25,18 @@ public sealed class NativeLinkRouter(NativeOptions options)
         Changed?.Invoke(route);
     }
 
+    /// <summary>The receipt inbox, which takes the files another app shared.</summary>
+    public void OpenReceiptInbox()
+    {
+        const string route = "/inbox/receipts";
+        lock (gate)
+        {
+            pending = route;
+        }
+
+        Changed?.Invoke(route);
+    }
+
     public bool OpenNotification(PushNotificationKind kind, Guid groupId, string? requestToken, Guid? expenseId = null)
     {
         var route = PushNotificationKinds.Route(kind, groupId, requestToken, expenseId);

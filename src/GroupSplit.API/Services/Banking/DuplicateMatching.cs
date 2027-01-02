@@ -191,7 +191,8 @@ public sealed class DuplicateMatcher(
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<DuplicateMatch>>> ExpensesLike(
         IReadOnlyCollection<BankTransaction> rows, CancellationToken ct = default)
     {
-        // Money coming in has no expense to be a duplicate of, and a row that is already an
+        // Money coming in is asked about too: a refund recorded from its receipt is a negative
+        // expense, and the bank's credit for it is the same money. A row that is already an
         // expense is not about to become a second one.
         //
         // Not "waiting", deliberately. What matters here is whether the row can still be
@@ -199,7 +200,7 @@ public sealed class DuplicateMatcher(
         // Filed, so asking only about New rows would let an ignored row through the guard
         // and into a second expense with nothing said.
         var asking = rows
-            .Where(row => row.Amount > 0 && row.Status is BankTransactionStatus.New or BankTransactionStatus.Ignored)
+            .Where(row => row.Status is BankTransactionStatus.New or BankTransactionStatus.Ignored)
             .ToList();
 
         if (asking.Count == 0)
@@ -257,8 +258,7 @@ public sealed class DuplicateMatcher(
         // The day the rule reads on each side: authorised where the bank says, and for an
         // expense the UTC day of the instant it is stored as -- what Facts works out.
         return rows
-            .Where(row => row.Amount > 0
-                          && (row.Status == BankTransactionStatus.New || row.Status == BankTransactionStatus.Ignored))
+            .Where(row => row.Status == BankTransactionStatus.New || row.Status == BankTransactionStatus.Ignored)
             .CountAsync(row => candidates.Any(expense =>
                 expense.Amount == row.Amount
                 && expense.Currency.ToUpper() == row.Currency.ToUpper()
@@ -490,7 +490,7 @@ public sealed class DuplicateMatcher(
 
     /// <summary>
     /// The rows still waiting in the caller's inbox over the same window. Ignored and filed
-    /// rows are not waiting for anything, and a credit is not an expense.
+    /// rows are not waiting for anything.
     /// </summary>
     private Task<List<BankTransaction>> Waiting(DateOnly from, DateOnly to, CancellationToken ct)
     {
@@ -506,7 +506,6 @@ public sealed class DuplicateMatcher(
         return dbContext.Set<BankTransaction>()
             .Where(row => row.Account.Connection.UserId == me
                           && row.Status == BankTransactionStatus.New
-                          && row.Amount > 0
                           && (row.AuthorizedDate ?? row.Date) >= afterDay
                           && (row.AuthorizedDate ?? row.Date) < beforeDay)
             .Include(row => row.Account)

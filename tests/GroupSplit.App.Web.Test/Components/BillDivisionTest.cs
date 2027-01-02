@@ -37,6 +37,133 @@ public class BillDivisionTest : ComponentTest
         _bills.Verify(service => service.SetRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid?>()), Times.Never);
     }
 
+    /// <summary>
+    /// Tapping who had a line is the whole of the common case: no rule to name on another
+    /// page first. Each tap is the division as it stands, so one person is that person's
+    /// line and the second makes it theirs equally.
+    /// </summary>
+    [Fact]
+    public async Task Tapping_who_had_a_line_gives_it_an_inline_split()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        var sent = new List<SplitRuleDto>();
+        _rules.Setup(r => r.InlineAsync(It.IsAny<InlineSplitRuleRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((InlineSplitRuleRequest request, CancellationToken _) =>
+            {
+                sent.Add(request.Definition);
+                return new SplitRuleDetailsResponse
+                {
+                    Id = Guid.NewGuid(),
+                    GroupId = request.GroupId,
+                    Name = "Ana, Luis · 0a1b2c",
+                    VersionId = Guid.NewGuid(),
+                    Definition = request.Definition
+                };
+            });
+        ReceiptResponse? changed = null;
+        var page = Render<BillDivision>(parameters => parameters
+            .Add(component => component.Receipt, Bill(Line("Wine", 20m, null, null)))
+            .Add(component => component.IsDraft, true)
+            .Add(component => component.GroupId, _group)
+            .Add(component => component.Amount, 20m)
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.ReceiptChanged, bill => changed = bill));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".gs-line-split-person").Count));
+
+        await page.FindAll(".gs-line-split-person")[0].ClickAsync(new());
+        await page.FindAll(".gs-line-split-person")[1].ClickAsync(new());
+
+        Assert.Equal(ana.Id, Assert.IsType<SoleSplitRuleDto>(sent[0]).UserId);
+        Assert.Equal([ana.Id, luis.Id], Assert.IsType<EvenSplitRuleDto>(sent[1]).Among);
+        var line = Assert.Single(changed!.Items);
+        Assert.True(line.SplitRuleInline);
+        Assert.Equal(0, changed.MissingRuleItemCount);
+        Assert.All(page.FindAll(".gs-line-split-person"), person => Assert.Equal("true", person.GetAttribute("aria-pressed")));
+    }
+
+    /// <summary>
+    /// Shares wait for Apply: a half-set stepper is not a division anybody meant.
+    /// </summary>
+    [Fact]
+    public async Task Shares_on_a_line_are_sent_when_applied()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        SplitRuleDto? split = null;
+        var page = Render<LineSplitPicker>(parameters => parameters
+            .Add(component => component.ItemName, "Wine")
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.Definition, new EvenSplitRuleDto([ana.Id, luis.Id]))
+            .Add(component => component.OnSplit, (SplitRuleDto? value) => split = value));
+
+        await page.FindAll("[role=radio]").Single(mode => mode.TextContent == "Shares").ClickAsync(new());
+        await page.Find("[aria-label='One share more for Ana']").ClickAsync(new());
+        Assert.Null(split);
+        await page.FindAll("button").Single(button => button.TextContent == "Apply").ClickAsync(new());
+
+        var shares = Assert.IsType<SharesSplitRuleDto>(split).Shares;
+        Assert.Equal((2, 1), (shares[ana.Id], shares[luis.Id]));
+    }
+
+    /// <summary>One share each is an even split: no steppers for a line nobody weighted.</summary>
+    [Fact]
+    public void Equal_shares_on_a_line_read_as_an_even_split()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        var page = Render<LineSplitPicker>(parameters => parameters
+            .Add(component => component.ItemName, "Bread")
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.Definition, new SharesSplitRuleDto { Shares = new() { [ana.Id] = 1, [luis.Id] = 1 } }));
+
+        Assert.Equal("true", page.FindAll("[role=radio]").Single(mode => mode.TextContent == "Equally").GetAttribute("aria-checked"));
+        Assert.Empty(page.FindAll(".gs-line-split-weights"));
+    }
+
+    /// <summary>
+    /// Saving another line hands every line its division again, as new objects that say the
+    /// same thing. Shares being set here, not yet applied, are not thrown away for that.
+    /// </summary>
+    [Fact]
+    public async Task Another_lines_save_keeps_shares_not_yet_applied()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        var page = Render<LineSplitPicker>(parameters => parameters
+            .Add(component => component.ItemName, "Wine")
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.Definition, new EvenSplitRuleDto([ana.Id, luis.Id])));
+
+        await page.FindAll("[role=radio]").Single(mode => mode.TextContent == "Shares").ClickAsync(new());
+        await page.Find("[aria-label='One share more for Ana']").ClickAsync(new());
+        page.Render(parameters => parameters.Add(component => component.Definition, new EvenSplitRuleDto([luis.Id, ana.Id])));
+
+        Assert.Contains(page.FindAll(".gs-line-split-weight"), weight => weight.TextContent == "×2");
+        Assert.Contains(page.FindAll("button"), button => button.TextContent == "Apply");
+    }
+
+    /// <summary>
+    /// A tap that was not saved -- the request failed, or another save was still going --
+    /// leaves the line as it was, not showing people it never got.
+    /// </summary>
+    [Fact]
+    public async Task A_tap_that_was_not_saved_shows_the_line_as_it_is()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        var page = Render<LineSplitPicker>(parameters => parameters
+            .Add(component => component.ItemName, "Wine")
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.Definition, new SoleSplitRuleDto(ana.Id))
+            .Add(component => component.OnSplit, (SplitRuleDto? _) => { }));
+
+        await page.FindAll(".gs-line-split-person")[1].ClickAsync(new());
+
+        var people = page.FindAll(".gs-line-split-person");
+        Assert.Equal(("true", "false"), (people[0].GetAttribute("aria-pressed"), people[1].GetAttribute("aria-pressed")));
+    }
+
     private readonly Mock<ISplitRuleCommands> _rules = new();
     private readonly Mock<IReceiptCommands> _bills = new();
     private readonly Guid _group = Guid.NewGuid();
@@ -109,6 +236,44 @@ public class BillDivisionTest : ComponentTest
         Assert.DoesNotContain("Apply", page.Markup);
         Assert.DoesNotContain("Preview", page.Markup);
         Assert.Contains("Save the expense to divide it this way", page.Markup);
+    }
+
+    /// <summary>
+    /// A wrong price is fixed from the bill being divided, and a line split differently is
+    /// tapped on the line: there is no button here for making a group rule.
+    /// </summary>
+    [Fact]
+    public void The_bill_can_be_edited_from_here_and_offers_no_new_group_rule()
+    {
+        var bill = Bill(Line("Bacalhau", 22, null, null));
+        ReceiptResponse? edited = null;
+        var page = Render<BillDivision>(p => p
+            .Add(c => c.Receipt, bill)
+            .Add(c => c.TransactionId, _expense)
+            .Add(c => c.GroupId, _group)
+            .Add(c => c.Amount, bill.Total)
+            .Add(c => c.EditRequested, value => edited = value));
+
+        page.WaitForAssertion(() => Assert.Contains("Bacalhau", page.Markup));
+        Assert.DoesNotContain("New split rule", page.Markup);
+        page.FindAll("button").Single(button => button.TextContent.Trim() == "Edit receipt").Click();
+
+        Assert.Same(bill, edited);
+    }
+
+    /// <summary>A draft has no saved bill to edit yet: it is checked before the expense exists.</summary>
+    [Fact]
+    public void A_draft_bill_offers_no_edit()
+    {
+        var page = Render<BillDivision>(p => p
+            .Add(c => c.Receipt, Bill(Line("Bacalhau", 22, null, null)))
+            .Add(c => c.IsDraft, true)
+            .Add(c => c.GroupId, _group)
+            .Add(c => c.Amount, 22m)
+            .Add(c => c.EditRequested, _ => { }));
+
+        page.WaitForAssertion(() => Assert.Contains("Bacalhau", page.Markup));
+        Assert.DoesNotContain("Edit receipt", page.Markup);
     }
 
     /// <summary>

@@ -56,6 +56,16 @@ public class BillSheetTest : ComponentTest
     }
 
     [Fact]
+    public void A_refund_marks_the_returned_line_that_carried_no_tax_and_not_the_coupon()
+    {
+        var receipt = Bill(Line("Shirt", -20m, null, tax: -1.5m), Line("Coupon", 5m, null), Line("Milk", -4m, null));
+
+        var page = Render<BillSheet>(p => p.Add(c => c.Receipt, receipt));
+
+        Assert.Equal(["", "", "N"], page.FindAll(".gs-slip-mark").Select(mark => mark.TextContent));
+    }
+
+    [Fact]
     public void Tax_exempt_lines_do_not_print_a_tax_rate()
     {
         var exempt = Line("Exempt item", 10m, null) with

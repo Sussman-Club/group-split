@@ -5,6 +5,15 @@ namespace GroupSplit.API.Test.Receipts;
 public sealed class ReceiptTaxesTest
 {
     [Fact]
+    public void A_refunds_tax_goes_on_the_returned_items_and_not_on_a_coupon_taken_back()
+    {
+        var taxes = ReceiptTaxes.DistributeUnassigned(-2m,
+            [new(-10m, -.5m, null, null), new(-10m, 0m, null, null), new(3m, 0m, null, null), new(-10m, 0m, null, false)]);
+        Assert.Equal([-.5m, -1.5m, 0m, 0m], taxes);
+        Assert.Null(ReceiptTaxes.DistributeUnassigned(-1m, [new(-10m, -1m, null, null), new(-10m, 0m, null, null)]));
+    }
+
+    [Fact]
     public void Automatic_distribution_preserves_known_tax_and_exempt_items()
     {
         var taxes = ReceiptTaxes.DistributeUnassigned(2m,
@@ -108,6 +117,9 @@ public sealed class ReceiptTaxesTest
             }
             Assert.Equal(amounts, ReceiptTaxes.Calculate(printedTax,
                 items.Select((item, index) => item with { TaxAmount = amounts[index] }).ToArray()));
+            // Returning the same receipt gives back exactly what was charged, line by line.
+            Assert.Equal(amounts.Select(amount => -amount), ReceiptTaxes.Calculate(-printedTax,
+                items.Select(item => item with { TotalPrice = -item.TotalPrice }).ToArray()));
         }
     }
 

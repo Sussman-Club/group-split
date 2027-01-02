@@ -1,4 +1,5 @@
 using GroupSplit.API.Errors;
+using GroupSplit.API.Extensions;
 using GroupSplit.API.Services;
 using GroupSplit.API.Test.Base;
 using GroupSplit.Data.Entities;
@@ -436,13 +437,13 @@ public class ItemizedRuleTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         var preview = await Transactions.PreviewUpdate(expense.Id, edit, ct: Ct);
         Assert.Equal(36.25m, preview.Splits.Single(split => split.UserId == Self).Amount);
         Assert.Equal(21.75m, preview.Splits.Single(split => split.UserId == other).Amount);
-        Assert.Equal(0m, (await StoredBill(expense.Id)).Tip);
-        Assert.Equal(0m, (await Receipts.ForExpense(expense.Id, Ct)).Tip);
+        Assert.Equal(0m, (await StoredBill(expense.Id)).ChargeTotal());
+        Assert.Equal(0m, (await Receipts.ForExpense(expense.Id, Ct)).ChargeTotal());
 
         await Transactions.Update(expense.Id, edit, Ct);
 
         var bill = await StoredBill(expense.Id);
-        Assert.Equal(10m, bill.Tip);
+        Assert.Equal(10m, Assert.Single(bill.Charges, charge => charge.Kind == ReceiptChargeKind.Tip).Amount);
         Assert.Equal(58m, bill.Total);
         var shares = await SharesOf(expense.Id);
         Assert.Equal(36.25m, shares[Self]);
@@ -471,7 +472,7 @@ public class ItemizedRuleTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         var bill = await StoredBill(expense.Id);
         Assert.Equal(48m, bill.Total);
-        Assert.Equal(0m, bill.Tip);
+        Assert.Empty(bill.Charges);
         Assert.Equal(48m, await DbContext.Set<Expense>().AsNoTracking().Where(e => e.Id == expense.Id)
             .Select(e => e.Amount).SingleAsync(Ct));
         Assert.Equal(18m, (await SharesOf(expense.Id))[other]);
@@ -498,7 +499,7 @@ public class ItemizedRuleTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
 
         var bill = await StoredBill(expense.Id);
         Assert.Equal(48m, bill.Total);
-        Assert.Equal(0m, bill.Tip);
+        Assert.Empty(bill.Charges);
         Assert.Equal(48m, (await SharesOf(expense.Id))[Self]);
     }
 
