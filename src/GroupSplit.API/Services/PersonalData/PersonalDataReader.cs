@@ -70,7 +70,7 @@ public sealed class PersonalDataReader(AppDbContext db, ICurrentUser currentUser
                             item.UnitPrice, item.Quantity, item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToList())
                 {
                     Currency = row.Currency,
-                    Charges = row.Charges.Select(charge => new ExportReceiptCharge(charge.Name, charge.Kind, charge.Basis,
+                    Charges = row.Charges.OrderBy(charge => charge.Position).Select(charge => new ExportReceiptCharge(charge.Name, charge.Kind, charge.Basis,
                         charge.Amount, charge.Rate, charge.TaxAmount, charge.TaxRate)).ToList()
                 }).AsAsyncEnumerable(),
             db.Set<BankConnection>().Where(row => row.UserId == user.Id).OrderBy(row => row.Id)

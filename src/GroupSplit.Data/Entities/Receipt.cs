@@ -36,11 +36,16 @@ public class Receipt : Entity
     /// surcharge -- in printed order, spread over the lines when the bill is divided.
     /// </summary>
     /// <remarks>
-    /// Stored with the bill rather than in a table of its own: a charge has no identity
-    /// anything points at, and kept in the same row it cannot be left behind by a query
-    /// that loads the bill without it.
+    /// Loaded with every bill (see <c>AutoInclude</c> in the context), so a query that
+    /// forgets them cannot divide the bill as if it had none. A set has no order: read them
+    /// through <see cref="ChargesInOrder"/>, as a charge on the running total depends on the
+    /// ones printed above it.
     /// </remarks>
-    public List<ReceiptCharge> Charges { get; set; } = [];
+    public virtual ICollection<ReceiptCharge> Charges { get; set; } = new List<ReceiptCharge>();
+
+    /// <summary>The charges as printed, top to bottom.</summary>
+    public IReadOnlyList<ReceiptCharge> ChargesInOrder() =>
+        [.. Charges.OrderBy(charge => charge.Position).ThenBy(charge => charge.Id)];
 
     /// <summary>Subtotal, tax and charges -- and the expense's amount, or it will not divide.</summary>
     public required decimal Total { get; set; }

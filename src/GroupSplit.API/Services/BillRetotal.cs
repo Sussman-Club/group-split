@@ -37,16 +37,17 @@ public static class BillRetotal
     /// <see cref="ErrorCodes.ReceiptDoesNotAddUp"/>, when the amount is less money than the
     /// bill without its tip.
     /// </exception>
-    public static void To(Receipt bill, decimal amount)
+    /// <returns>The tip it added, for a tracked bill to mark as new; null when it moved one.</returns>
+    public static ReceiptCharge? To(Receipt bill, decimal amount)
     {
         ArgumentNullException.ThrowIfNull(bill);
 
         if (amount == bill.Total)
         {
-            return;
+            return null;
         }
 
-        var charge = bill.Charges.LastOrDefault(charge => charge.Kind == ReceiptChargeKind.Tip);
+        var charge = bill.ChargesInOrder().LastOrDefault(charge => charge.Kind == ReceiptChargeKind.Tip);
         var current = charge?.Amount ?? 0m;
         var tip = current + amount - bill.Total;
 
@@ -62,14 +63,18 @@ public static class BillRetotal
                 .WithExtension("difference", amount - bill.Total);
         }
 
+        ReceiptCharge? added = null;
         if (charge is null)
         {
-            bill.Charges.Add(new ReceiptCharge
+            added = new ReceiptCharge
             {
+                ReceiptId = bill.Id,
+                Position = bill.Charges.Count == 0 ? 0 : bill.Charges.Max(other => other.Position) + 1,
                 Kind = ReceiptChargeKind.Tip,
                 Basis = ReceiptChargeBasis.Items,
                 Amount = tip
-            });
+            };
+            bill.Charges.Add(added);
         }
         else
         {
@@ -77,6 +82,7 @@ public static class BillRetotal
         }
 
         bill.Total = amount;
+        return added;
     }
 
     /// <summary>
@@ -129,6 +135,9 @@ public static class BillRetotal
 
     public static ReceiptCharge Copy(ReceiptCharge charge) => new()
     {
+        Id = charge.Id,
+        ReceiptId = charge.ReceiptId,
+        Position = charge.Position,
         Name = charge.Name,
         Kind = charge.Kind,
         Basis = charge.Basis,

@@ -959,6 +959,55 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                     b.ToTable("ReceiptAttachment");
                 });
 
+            modelBuilder.Entity("GroupSplit.Data.Entities.ReceiptCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Rate")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<Guid>("ReceiptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("TaxRate")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReceiptId");
+
+                    b.ToTable("ReceiptCharge");
+                });
+
             modelBuilder.Entity("GroupSplit.Data.Entities.ReceiptItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2187,48 +2236,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Cascade);
 
-                    b.OwnsMany("GroupSplit.Data.Entities.ReceiptCharge", "Charges", b1 =>
-                        {
-                            b1.Property<Guid>("ReceiptId");
-
-                            b1.Property<int>("__synthesizedOrdinal")
-                                .ValueGeneratedOnAdd();
-
-                            b1.Property<decimal>("Amount")
-                                .HasPrecision(18, 2);
-
-                            b1.Property<string>("Basis")
-                                .IsRequired();
-
-                            b1.Property<string>("Kind")
-                                .IsRequired();
-
-                            b1.Property<string>("Name")
-                                .HasMaxLength(128);
-
-                            b1.Property<decimal?>("Rate")
-                                .HasPrecision(9, 4);
-
-                            b1.Property<decimal>("TaxAmount")
-                                .HasPrecision(18, 2);
-
-                            b1.Property<decimal?>("TaxRate")
-                                .HasPrecision(9, 4);
-
-                            b1.HasKey("ReceiptId", "__synthesizedOrdinal");
-
-                            b1.ToTable("Receipt");
-
-                            b1
-                                .ToJson("Charges")
-                                .HasColumnType("jsonb");
-
-                            b1.WithOwner()
-                                .HasForeignKey("ReceiptId");
-                        });
-
-                    b.Navigation("Charges");
-
                     b.Navigation("Expense");
 
                     b.Navigation("Merchant");
@@ -2247,6 +2254,17 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Expense");
+
+                    b.Navigation("Receipt");
+                });
+
+            modelBuilder.Entity("GroupSplit.Data.Entities.ReceiptCharge", b =>
+                {
+                    b.HasOne("GroupSplit.Data.Entities.Receipt", "Receipt")
+                        .WithMany("Charges")
+                        .HasForeignKey("ReceiptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Receipt");
                 });
@@ -2699,6 +2717,8 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
             modelBuilder.Entity("GroupSplit.Data.Entities.Receipt", b =>
                 {
                     b.Navigation("Attachments");
+
+                    b.Navigation("Charges");
 
                     b.Navigation("Items");
                 });

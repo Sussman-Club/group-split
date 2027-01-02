@@ -105,6 +105,34 @@ public class ReceiptChargesTest(ApiTestFixture fixture) : ApiUnitTest(fixture)
         Assert.Equal(ErrorCodes.ReceiptInvalid, refusal.Code);
     }
 
+    /// <summary>
+    /// Charges are rows with no order of their own, so a second save has to take the old
+    /// ones away and the bill has to read them back as printed.
+    /// </summary>
+    [Fact]
+    public async Task Saving_the_bill_again_replaces_its_charges_and_reads_them_back_in_order()
+    {
+        var (group, mine, theirs, _) = await TwoPeople();
+        var expense = await Divided(group, 66m, tax: 0m,
+            [Item("Soup", 30m, mine), Item("Fish", 30m, theirs)],
+            [Tip(4m), Fee(2m, ReceiptChargeBasis.RunningTotal)]);
+
+        await Receipts.SaveForExpense(expense.Id, new SaveReceiptRequest
+        {
+            Items = [Item("Soup", 30m, mine), Item("Fish", 30m, theirs)],
+            Subtotal = 60m,
+            Tax = 0m,
+            Charges = [Fee(1m, ReceiptChargeBasis.Items) with { Name = "Service" }, Tip(5m)],
+            Total = 66m
+        }, Ct);
+        DbContext.ChangeTracker.Clear();
+
+        var stored = await DbContext.Set<Receipt>().AsNoTracking().SingleAsync(receipt => receipt.ExpenseId == expense.Id, Ct);
+        Assert.Equal(new (string?, decimal)[] { ("Service", 1m), (null, 5m) },
+            stored.ChargesInOrder().Select(charge => (charge.Name, charge.Amount)));
+        Assert.Equal(2, await DbContext.Set<ReceiptCharge>().CountAsync(charge => charge.ReceiptId == stored.Id, Ct));
+    }
+
     [Fact]
     public void An_amount_edit_moves_the_last_tip_and_leaves_the_fees()
     {

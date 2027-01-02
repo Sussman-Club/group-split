@@ -223,7 +223,16 @@ public class ReceiptService(
             existing.MerchantName = draft.MerchantName;
             existing.PurchaseDate = draft.PurchaseDate;
             existing.Tax = draft.Tax;
-            existing.Charges = draft.Charges;
+            // Replaced rather than matched: nothing points at a charge, so it keeps no id worth
+            // keeping, and a new row is marked Added because EF cannot tell it from an old one.
+            dbContext.RemoveRange(existing.Charges);
+            existing.Charges.Clear();
+            foreach (var charge in draft.Charges)
+            {
+                charge.ReceiptId = existing.Id;
+                existing.Charges.Add(charge);
+                dbContext.Entry(charge).State = EntityState.Added;
+            }
             existing.Total = draft.Total;
             foreach (var removed in existing.Items.Where(i => draft.Items.All(d => d.Id != i.Id)).ToList())
             {

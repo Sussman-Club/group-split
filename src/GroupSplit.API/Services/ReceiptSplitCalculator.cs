@@ -29,9 +29,10 @@ public static class ReceiptSplitCalculator
             item.TaxAmount = taxes.Lines[item.Id];
         }
 
-        for (var index = 0; index < receipt.Charges.Count; index++)
+        var charges = receipt.ChargesInOrder();
+        for (var index = 0; index < charges.Count; index++)
         {
-            receipt.Charges[index].TaxAmount = taxes.Charges[index];
+            charges[index].TaxAmount = taxes.Charges[index];
         }
     }
 
@@ -107,9 +108,10 @@ public static class ReceiptSplitCalculator
         var direction = receipt.Total < 0 ? -1 : 1;
         var shares = new decimal[items.Count];
         var running = items.Select(item => item.TotalPrice + taxes.Lines[item.Id]).ToArray();
-        for (var position = 0; position < receipt.Charges.Count; position++)
+        var charges = receipt.ChargesInOrder();
+        for (var position = 0; position < charges.Count; position++)
         {
-            var charge = receipt.Charges[position];
+            var charge = charges[position];
             var weights = (charge.Basis == ReceiptChargeBasis.RunningTotal
                     ? running
                     : items.Select(item => item.TotalPrice).ToArray())
@@ -247,7 +249,7 @@ public static class ReceiptSplitCalculator
         }
 
         if (receipt.Items.Any(item => taxes.Lines[item.Id] != item.TaxAmount) ||
-            receipt.Charges.Where((charge, index) => taxes.Charges[index] != charge.TaxAmount).Any())
+            receipt.ChargesInOrder().Where((charge, index) => taxes.Charges[index] != charge.TaxAmount).Any())
         {
             throw new UnprocessableException(ErrorCodes.ReceiptDoesNotAddUp,
                 "The calculated line tax does not match the receipt tax.");
@@ -265,7 +267,7 @@ public static class ReceiptSplitCalculator
         var taxes = ReceiptTaxes.Calculate(receipt.Tax,
         [
             .. items.Select(item => new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)),
-            .. receipt.Charges.Select(charge => ReceiptCharges.TaxLine(charge.Amount, charge.TaxAmount, charge.TaxRate))
+            .. receipt.ChargesInOrder().Select(charge => ReceiptCharges.TaxLine(charge.Amount, charge.TaxAmount, charge.TaxRate))
         ]);
         return new BillTaxes(
             items.Select((item, index) => (item.Id, Tax: taxes[index])).ToDictionary(item => item.Id, item => item.Tax),

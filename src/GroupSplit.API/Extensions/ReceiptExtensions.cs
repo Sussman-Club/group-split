@@ -61,7 +61,7 @@ public static class ReceiptExtensions
 
     public static IReadOnlyList<ReceiptChargeDto> ChargeDtos(this Receipt receipt) =>
     [
-        .. receipt.Charges.Select(charge => new ReceiptChargeDto
+        .. receipt.ChargesInOrder().Select(charge => new ReceiptChargeDto
         {
             Name = charge.Name, Kind = charge.Kind, Basis = charge.Basis, Amount = charge.Amount, Rate = charge.Rate,
             TaxAmount = charge.TaxAmount, TaxRate = charge.TaxRate
@@ -74,8 +74,9 @@ public static class ReceiptExtensions
     [
         .. (ReceiptCharges.Of(request)
             ?? throw new ValidationException(ErrorCodes.ReceiptInvalid,
-                "The tip must be zero or every charge added up.")).Select(charge => new ReceiptCharge
+                "The tip must be zero or every charge added up.")).Select((charge, position) => new ReceiptCharge
         {
+            Position = position,
             Name = charge.Name?.Trim() is { Length: > 0 } name ? name : null,
             Kind = charge.Kind,
             Basis = charge.Basis,

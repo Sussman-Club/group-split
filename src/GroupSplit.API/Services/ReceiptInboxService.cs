@@ -370,7 +370,13 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             r.PurchaseDate = input.PurchaseDate;
             r.Subtotal = input.Subtotal;
             r.Tax = input.Tax;
-            r.Charges = input.ChargesToSave();
+            db.RemoveRange(r.Charges);
+            r.Charges.Clear();
+            foreach (var charge in input.ChargesToSave())
+            {
+                r.Charges.Add(charge);
+                db.Entry(charge).State = EntityState.Added;
+            }
             r.Total = input.Total;
             db.RemoveRange(r.Items);
             r.Items.Clear();
@@ -394,10 +400,11 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
             if (importingDetails && r.Subtotal + r.Tax + r.ChargeTotal() == r.Total && r.Items.Sum(item => item.TotalPrice) == r.Subtotal)
             {
                 var lines = r.Items.OrderBy(item => item.Position).ToArray();
+                var charges = r.ChargesInOrder();
                 var taxes = ReceiptTaxes.DistributeUnassigned(r.Tax,
                 [
                     .. lines.Select(item => new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)),
-                    .. r.Charges.Select(charge => ReceiptCharges.TaxLine(charge.Amount, charge.TaxAmount, charge.TaxRate))
+                    .. charges.Select(charge => ReceiptCharges.TaxLine(charge.Amount, charge.TaxAmount, charge.TaxRate))
                 ]);
                 if (taxes is not null)
                 {
@@ -406,9 +413,9 @@ public sealed class ReceiptInboxService(AppDbContext db, ICurrentUser user, IAcc
                         lines[index].TaxAmount = taxes[index];
                     }
 
-                    for (var index = 0; index < r.Charges.Count; index++)
+                    for (var index = 0; index < charges.Count; index++)
                     {
-                        r.Charges[index].TaxAmount = taxes[lines.Length + index];
+                        charges[index].TaxAmount = taxes[lines.Length + index];
                     }
                 }
             }
