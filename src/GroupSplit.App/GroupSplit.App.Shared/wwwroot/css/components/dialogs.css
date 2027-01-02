@@ -708,6 +708,8 @@
 /* The receipts and the receipt editor as panels of the expense dialog: the dialog scrolls, not the slip inside it. */
 .gs-receipts-panel .gs-receipt-itemized-panel { overflow: visible; }
 .gs-receipts-panel .gs-slip-lines { max-height: none; overflow: visible; overscroll-behavior: auto; }
+/* The expense dialog is narrower than the receipts dialog was: a file's actions go under its name rather than squeezing it. */
+.gs-receipts-panel .gs-receipt-file-actions { grid-column: 1 / -1; justify-content: flex-start; margin-left: 0; }
 .gs-dialog-panel-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 16px; }
 .gs-panel-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .gs-panel-head .gs-dialog-title { min-width: 0; }
