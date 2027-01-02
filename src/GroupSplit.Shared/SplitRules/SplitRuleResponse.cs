@@ -92,6 +92,22 @@ public record SplitRuleHistoryResponse(
 /// </remarks>
 public record SplitRuleVersionInput(DateTimeOffset From, SplitRuleDto Definition);
 
+/// <summary>
+/// A division typed on one line of a bill, for the rule that line will be divided by.
+/// </summary>
+/// <remarks>
+/// Finds the group's rule for exactly this division, or writes one, so the same split typed
+/// on ten lines is one rule. Such a rule has no name anybody chose and is not in the group's
+/// list.
+/// </remarks>
+public record InlineSplitRuleRequest
+{
+    public Guid GroupId { get; init; }
+
+    /// <summary>Even among some people, shares, percentages, or one person. Not by the bill.</summary>
+    public SplitRuleDto Definition { get; init; } = null!;
+}
+
 public record CreateSplitRuleRequest
 {
     public Guid GroupId { get; init; }

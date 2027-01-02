@@ -1038,7 +1038,10 @@ public class TransactionService(
             && await BillOf(expense, ct) is { } bill
             && bill.Total == previousAmount)
         {
-            BillRetotal.To(bill, expense.Amount);
+            if (BillRetotal.To(bill, expense.Amount) is { } tip)
+            {
+                dbContext.Entry(tip).State = EntityState.Added;
+            }
         }
 
         // The amount, the payer and the category can all have changed, and each of them

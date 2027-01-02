@@ -19,6 +19,8 @@ namespace GroupSplit.API.Test.Group;
 
 public class McpHttpTests
 {
+    private static readonly Guid InlineVersion = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
     private const string TestIssuer = "https://identity.example/realms/group-split";
     private const string TestResource = "https://mcp.example/mcp";
 
@@ -281,6 +283,31 @@ public class McpHttpTests
     }
 
     /// <summary>
+    /// Splitting a line between people takes three calls: the expense for its group, the
+    /// group's hidden rule for that division, and the line pointed at it.
+    /// </summary>
+    [Fact]
+    public async Task A_receipt_line_is_split_between_people_through_the_groups_inline_rule()
+    {
+        using var rsa = RSA.Create(2048);
+        var key = new RsaSecurityKey(rsa) { KeyId = "test" };
+        var transport = new FakeTransport();
+        await using var factory = CreateFactory(key, transport);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(TestResource) });
+        var expense = Guid.NewGuid();
+        var item = Guid.NewGuid();
+        var ana = Guid.NewGuid();
+
+        using var split = await CallTool(client, Token(key, TestResource, "mcp:read mcp:write"), "split_receipt_item",
+            "{\"expenseId\":\"" + expense + "\",\"itemId\":\"" + item + "\",\"split\":{\"$type\":\"shares\",\"shares\":{\"" + ana + "\":2}}}");
+
+        Assert.DoesNotContain("\"isError\":true", await split.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(["/transactions/" + expense, "/split-rules/inline", "/transactions/" + expense + "/receipt/items/" + item + "/rule"], transport.ApiCalls);
+        Assert.Equal(HttpMethod.Put, transport.ApiMethod);
+        Assert.Contains(InlineVersion.ToString(), transport.ApiBody);
+    }
+
+    /// <summary>
     /// A receipt came back as base64 text, which a phone screenshot of 200 KB made too large
     /// for an assistant to read (#596). An image is image content the client can show.
     /// </summary>
@@ -504,8 +531,17 @@ public class McpHttpTests
                             request.Method == HttpMethod.Get ? "image/png" : "application/json")
                     };
                 }
+                if (!owner.RefuseApi && owner.ApiPath == "/split-rules/inline")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"versionId\":\"" + InlineVersion + "\"}", Encoding.UTF8, "application/json") };
+                }
+                if (!owner.RefuseApi && request.Method == HttpMethod.Get && owner.ApiPath.StartsWith("/transactions/", StringComparison.Ordinal)
+                    && Guid.TryParse(owner.ApiPath["/transactions/".Length..], out var expense))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"id\":\"" + expense + "\",\"groupId\":\"" + expense + "\"}", Encoding.UTF8, "application/json") };
+                }
                 return new HttpResponseMessage(owner.RefuseApi ? HttpStatusCode.Forbidden : filing ? HttpStatusCode.Created : HttpStatusCode.OK)
-                { Content = new StringContent(owner.RefuseApi ? "{}" : owner.ApiPath.Contains("/household-month") ? "{\"year\":2026,\"month\":3,\"timeZone\":\"UTC\",\"from\":\"2026-03-01T00:00:00Z\",\"until\":\"2026-04-01T00:00:00Z\",\"spending\":{\"categories\":[]},\"exposure\":[]}" : owner.ApiPath.Contains("/transactions/by-category") ? "{\"categories\":[]}" : owner.ApiPath.Contains("/receipts/inbox/") && !owner.ApiPath.EndsWith("/matches") ? "{\"id\":\"00000000-0000-0000-0000-000000000001\",\"currency\":\"USD\",\"receipt\":{},\"attachments\":[]}" : owner.ApiPath.Contains("/activity") ? "{\"items\":[],\"page\":2,\"pageSize\":100,\"totalCount\":0}" : owner.ApiPath.Contains("preview") ? "{\"splits\":[],\"ruleName\":null}" : owner.ApiPath.Contains("example-token") || filing || request.Method == HttpMethod.Patch ? "{}" : "[]", Encoding.UTF8, "application/json") };
+                { Content = new StringContent(owner.RefuseApi ? "{}" : owner.ApiPath.Contains("/household-month") ? "{\"year\":2026,\"month\":3,\"timeZone\":\"UTC\",\"from\":\"2026-03-01T00:00:00Z\",\"until\":\"2026-04-01T00:00:00Z\",\"spending\":{\"categories\":[]},\"exposure\":[]}" : owner.ApiPath.Contains("/transactions/by-category") ? "{\"categories\":[]}" : owner.ApiPath.Contains("/receipts/inbox/") && !owner.ApiPath.EndsWith("/matches") ? "{\"id\":\"00000000-0000-0000-0000-000000000001\",\"currency\":\"USD\",\"receipt\":{},\"attachments\":[]}" : owner.ApiPath.Contains("/activity") ? "{\"items\":[],\"page\":2,\"pageSize\":100,\"totalCount\":0}" : owner.ApiPath.Contains("preview") ? "{\"splits\":[],\"ruleName\":null}" : owner.ApiPath.Contains("example-token") || filing || request.Method == HttpMethod.Patch || request.Method == HttpMethod.Put ? "{}" : "[]", Encoding.UTF8, "application/json") };
             }
         }
     }

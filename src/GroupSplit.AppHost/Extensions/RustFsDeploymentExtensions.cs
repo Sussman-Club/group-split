@@ -22,6 +22,14 @@ public static class RustFsDeploymentExtensions
     /// </summary>
     private const string ConsoleVariable = "RUSTFS_CONSOLE_ENABLE";
 
+    // Every interface, loopback included. From 17.0.0 the integration binds the resource's own
+    // name, which Compose resolves to the container's network address alone, so nothing answers
+    // the script and the healthcheck on 127.0.0.1 and the storage never becomes healthy.
+    private const string AddressVariable = "RUSTFS_ADDRESS";
+    private const string Address = ":9000";
+    private const string ConsoleAddressVariable = "RUSTFS_CONSOLE_ADDRESS";
+    private const string ConsoleAddress = ":9001";
+
     extension(IResourceBuilder<RustFsResource> storage)
     {
         /// <summary>
@@ -67,6 +75,8 @@ public static class RustFsDeploymentExtensions
             return storage
                 .WithFiles("Assets/rustfs/create-buckets.sh", EntrypointPath, escapeComposeInterpolation: true)
                 .WithEnvironment(BucketsVariable, string.Join(' ', buckets))
+                .WithEnvironment(AddressVariable, Address)
+                .WithEnvironment(ConsoleAddressVariable, ConsoleAddress)
                 .PublishAsDockerComposeService((_, service) =>
                     service.Entrypoint = ["/bin/sh", EntrypointPath])
                 .WithComposeHealthcheck(new Healthcheck
