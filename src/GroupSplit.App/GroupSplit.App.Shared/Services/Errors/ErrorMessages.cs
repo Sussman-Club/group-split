@@ -74,6 +74,7 @@ public static class ErrorMessages
         [ErrorCodes.AccountNotFound] = "Your account could not be found.",
         [ErrorCodes.TransactionNotFound] = "That expense no longer exists.",
         [ErrorCodes.CategoryNotFound] = "That category no longer exists.",
+        [ErrorCodes.TagNotFound] = "That tag no longer exists.",
         [ErrorCodes.MerchantNotFound] = "That merchant no longer exists.",
         [ErrorCodes.InvalidMerchant] = "Check the merchant details and try again.",
         [ErrorCodes.MerchantNameExists] = "A merchant with that name already exists.",
@@ -156,6 +157,7 @@ public static class ErrorMessages
         [ErrorCodes.SettlementRequestNotFound] = "This settlement request could not be found. Check the link with the person who sent it.",
         [ErrorCodes.SettlementRequestNotOpen] = "This settlement request has changed or is no longer open. Refresh to see its status.",
         [ErrorCodes.CategoryNameTaken] = "This group already has a category with that name.",
+        [ErrorCodes.TagNameTaken] = "This group already has a tag with that name.",
         // Points at the thing they almost certainly meant. Moving a year of expenses out of
         // a category so that it can be deleted is nobody's actual goal; not being offered it
         // any more is, and archiving does that without touching what is filed under it.

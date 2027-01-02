@@ -49,6 +49,9 @@ public class GroupLedgerTabTest : ComponentTest
     private readonly List<(string Key, bool? Descending)> _orders = [];
     private readonly List<int?> _pages = [];
 
+    /// <summary>The tag each summary and each read of the rows was narrowed to (#565).</summary>
+    private readonly List<Guid?> _summaryTags = [], _activityTags = [];
+
     private Func<Ask, Task<TransactionSummaryResponse>> _answer =
         _ => Task.FromResult(new TransactionSummaryResponse(5, 29m));
 
@@ -76,11 +79,12 @@ public class GroupLedgerTabTest : ComponentTest
                 It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<Guid?>(), It.IsAny<bool?>(), It.IsAny<string>(),
                 It.IsAny<string>(),
-                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
             .Returns((Guid _, DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, bool? _,
-                string search, string _, Guid? _, double? _, double? _, CancellationToken _) =>
+                string search, string _, Guid? _, double? _, double? _, Guid? tag, CancellationToken _) =>
             {
+                _summaryTags.Add(tag);
                 var ask = new Ask(from, to, search);
                 _asks.Add(ask);
 
@@ -91,7 +95,7 @@ public class GroupLedgerTabTest : ComponentTest
             .Setup(client => client.GetGroupSpendingByCategoryAsync(
                 It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
                 It.IsAny<Guid?>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<string>(),
-                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new CategorySpendingSummaryResponse(_categories));
 
@@ -99,12 +103,13 @@ public class GroupLedgerTabTest : ComponentTest
             .Setup(client => client.GetGroupActivityAsync(
                 It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<int?>(),
                 It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<bool?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
-                It.IsAny<TransactionSource?>(), It.IsAny<string>(),
+                It.IsAny<TransactionSource?>(), It.IsAny<Guid?>(), It.IsAny<string>(),
                 It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .Returns(async (Guid _, DateTimeOffset? _, DateTimeOffset? _, int? kind, string search, Guid? _,
-                bool? _, Guid? _, Guid? _, TransactionSource? _, string sortBy, bool? descending, int? page, int? _,
+                bool? _, Guid? _, Guid? _, TransactionSource? _, Guid? tag, string sortBy, bool? descending, int? page, int? _,
                 CancellationToken _) =>
             {
+                _activityTags.Add(tag);
                 _kinds.Add(kind);
                 _orders.Add((sortBy, descending));
                 _pages.Add(page);
@@ -135,7 +140,7 @@ public class GroupLedgerTabTest : ComponentTest
         _transactions
             .Setup(client => client.GetTransactionSharesSummaryAsync(
                 It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
-                It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<bool?>(),
+                It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool?>(),
                 It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ExpenseShareSummaryResponse(5, 29m, 9m, 9m));
 
@@ -416,7 +421,7 @@ public class GroupLedgerTabTest : ComponentTest
         _groups.Verify(client => client.GetGroupSpendingByCategoryAsync(
             Group, It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(),
             _categories[4].CategoryId, It.IsAny<bool?>(), It.IsAny<string>(), It.IsAny<string>(),
-            It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
+            It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -632,6 +637,62 @@ public class GroupLedgerTabTest : ComponentTest
         }
 
         Assert.Equal(("6", "$41.50"), Cards(tab));
+    }
+
+    /// <summary>
+    /// A tag cuts across categories, so narrowing to one has to narrow the figures as well
+    /// as the rows: "what did the Mexico trip cost" is the question it exists to answer.
+    /// </summary>
+    [Fact]
+    public void A_tag_in_the_link_narrows_the_cards_and_the_list_and_names_itself()
+    {
+        var mexico = new GroupTagResponse(Guid.NewGuid(), Group, "Mexico trip", 1);
+        Tags.Setup(client => client.GetTagsAsync(Group, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GroupTagResponse> { mexico });
+        _entries = [Expense(Guid.NewGuid(), "Tacos") with { Tags = [new TagResponse(mexico.Id, mexico.Name)] }];
+
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(navigation.GetUriWithQueryParameter("tag", mexico.Id.ToString()));
+        var tab = Render();
+
+        tab.WaitForAssertion(() =>
+        {
+            Assert.NotEmpty(_summaryTags);
+            Assert.NotEmpty(_activityTags);
+            Assert.All(_summaryTags, tag => Assert.Equal(mexico.Id, tag));
+            Assert.All(_activityTags, tag => Assert.Equal(mexico.Id, tag));
+            Assert.Contains("Tagged Mexico trip", tab.Markup, StringComparison.Ordinal);
+            Assert.Equal("Mexico trip", tab.Find(".gs-feed-tags .gs-tag").TextContent);
+        });
+    }
+
+    /// <summary>The first tag is usually created in the expense dialog opened from here.</summary>
+    [Fact]
+    public async Task A_tag_created_since_the_tab_opened_reaches_the_filter()
+    {
+        _entries = [Expense(Guid.NewGuid(), "Tacos")];
+        var tab = Render();
+        tab.WaitForAssertion(() => Assert.NotEmpty(_activityTags));
+        Assert.DoesNotContain("Any tag", tab.Markup, StringComparison.Ordinal);
+        Tags.Setup(client => client.GetTagsAsync(Group, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GroupTagResponse> { new(Guid.NewGuid(), Group, "Mexico trip", 1) });
+
+        await tab.InvokeAsync(() => Changes.NotifyTransactionsChangedAsync());
+
+        tab.WaitForAssertion(() => Assert.Contains("Any tag", tab.Markup, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_group_without_tags_offers_no_tag_filter_and_asks_for_none()
+    {
+        _entries = [Expense(Guid.NewGuid(), "Tacos")];
+
+        var tab = Render();
+
+        tab.WaitForAssertion(() => Assert.NotEmpty(_activityTags));
+        Assert.All(_activityTags, tag => Assert.Null(tag));
+        Assert.DoesNotContain("Any tag", tab.Markup, StringComparison.Ordinal);
+        Assert.Empty(tab.FindAll(".gs-feed-tags"));
     }
 
     [Fact]

@@ -2,11 +2,11 @@
 
 The experimental MCP host exposes group, expense, and account tools over
 stateless Streamable HTTP at `/mcp`. Tools that change data require both
-`mcp:read` and `mcp:write`. They currently include creating groups, categories,
+`mcp:read` and `mcp:write`. They currently include creating groups, categories, tags,
 expenses, merchants, and split rules; archiving groups; and filing, linking,
 ignoring, or restoring bank rows. They also add guests, archive categories,
 and refresh or sync bank connections. Group names, descriptions, default split rules,
-and activity periods can be changed; categories and split rules can be updated or
+and activity periods can be changed; categories, tags and split rules can be updated or
 deleted, and transactions can be deleted. Deletion tools are marked destructive and
 should only be called after the user confirms. Other tools inspect groups, expenses, receipts,
 accounts, invitations, and join links. Additional tools support transaction editing,

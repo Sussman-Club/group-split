@@ -155,7 +155,14 @@ public abstract class ComponentTest : BunitContext
 
         Services.AddSingleton(Categories.Object);
         Services.AddSingleton(SplitRules.Object);
+
+        Tags.Setup(client => client.GetTagsAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GroupTagResponse>());
+        Services.AddSingleton(Tags.Object);
     }
+
+    /// <summary>The group's tags, which the expense dialogs and the settings read (#565). None by default.</summary>
+    protected Mock<ITagsClient> Tags { get; } = new();
 
     /// <summary>
     /// The group's categories, which the expense dialogs read to fill their category picker.

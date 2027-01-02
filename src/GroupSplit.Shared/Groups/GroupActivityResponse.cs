@@ -83,6 +83,9 @@ public record GroupActivityResponse
 
     public string? Category { get; init; }
 
+    /// <summary>The group's tags it carries. Empty for none, and always for a repayment.</summary>
+    public IReadOnlyList<TagResponse> Tags { get; init; } = [];
+
     /// <summary>
     /// Where it was spent, for an expense filed from a bank row that named a place. Null on
     /// a transfer and on anything somebody typed in: those went to a person, or to a shop

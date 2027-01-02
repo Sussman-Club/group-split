@@ -39,6 +39,12 @@ public record CreateTransactionRequest
     public Guid? MerchantId { get; set; }
 
     /// <summary>
+    /// The group's tags it carries (#565). They change nothing about how it divides.
+    /// Null or empty for none.
+    /// </summary>
+    public IReadOnlyList<Guid>? TagIds { get; set; }
+
+    /// <summary>
     /// A rule to divide by, whatever the category says, or null to let the category decide.
     /// </summary>
     /// <remarks>

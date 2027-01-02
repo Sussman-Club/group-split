@@ -58,6 +58,9 @@ public record TransactionResponse
 
     public string? Category { get; set; }
 
+    /// <summary>The group's tags it carries, by name. Empty for none, and always for a repayment.</summary>
+    public IReadOnlyList<TagResponse> Tags { get; set; } = [];
+
     /// <summary>
     /// Where it was spent, or null for none.
     /// </summary>

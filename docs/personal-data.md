@@ -23,7 +23,7 @@ expense's currency. Transaction visibility is the
 normal activity API's (current groups plus transactions the caller paid for). Receipt
 visibility is the normal receipt API's. Departed groups do not grant access to other
 people's newer records. Membership history does not grant access to those groups.
-Transactions include group/category labels even when their payer has left the group and
+Transactions include group/category labels and tag names even when their payer has left the group and
 its full metadata is no longer visible.
 
 `tables/transactions.csv` and `tables/splits.csv` provide spreadsheet views (UTF-8 with BOM,

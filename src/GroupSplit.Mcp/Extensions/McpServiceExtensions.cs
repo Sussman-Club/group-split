@@ -29,6 +29,7 @@ public static class McpServiceExtensions
         apiClient.AddTypedClient<GroupsClient>();
         apiClient.AddTypedClient<UsersClient>();
         apiClient.AddTypedClient<CategoriesClient>();
+        apiClient.AddTypedClient<TagsClient>();
         apiClient.AddTypedClient<InvitationsClient>();
         apiClient.AddTypedClient<TransactionsClient>();
         apiClient.AddTypedClient<SplitRulesClient>();
@@ -51,6 +52,7 @@ public static class McpServiceExtensions
             .WithTools<GroupTools>()
             .WithTools<AccountTools>()
             .WithTools<CategoryTools>()
+            .WithTools<TagTools>()
             .WithTools<InvitationTools>()
             .WithTools<TransactionTools>()
             .WithTools<RecurringExpenseTools>()

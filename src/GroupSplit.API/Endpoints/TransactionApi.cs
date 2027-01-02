@@ -527,6 +527,7 @@ public static class TransactionApi
                        Source = transaction.Source,
                        CategoryId = transaction.CategoryId,
                        Category = transaction.Category != null ? transaction.Category.Name : null,
+                       Tags = transaction.Tags.OrderBy(tag => tag.Name).Select(tag => new TagResponse(tag.Id, tag.Name)).ToList(),
                        MerchantId = transaction.MerchantId,
                        MerchantName = transaction.Merchant != null ? transaction.Merchant.Name : null,
                        MerchantLogoUrl = transaction.Merchant != null ? transaction.Merchant.LogoUrl : null
@@ -566,6 +567,7 @@ public static class TransactionApi
                          (filter.MerchantId == null || transaction.MerchantId == filter.MerchantId) &&
                          (filter.MinAmount == null || transaction.Amount >= filter.MinAmount) &&
                          (filter.MaxAmount == null || transaction.Amount <= filter.MaxAmount) &&
+                         (filter.TagId == null || transaction.Tags.Any(tag => tag.Id == filter.TagId)) &&
                          (category == null ||
                           (transaction.Category != null && transaction.Category.Name.ToLower() == category)) &&
                          // ToLower().Contains rather than EF.Functions.ILike: the same query has
@@ -578,6 +580,7 @@ public static class TransactionApi
                           (transaction.Category != null &&
                            transaction.Category.Name.ToLower().Contains(search)) ||
                           (transaction.Merchant != null && transaction.Merchant.Name.ToLower().Contains(search)) ||
+                          transaction.Tags.Any(tag => tag.Name.ToLower().Contains(search)) ||
                           (transaction.Group != null && transaction.Group.Name.ToLower().Contains(search)) ||
                           (transaction.User.FirstName != null && transaction.User.FirstName.ToLower().Contains(search)) ||
                           (transaction.User.LastName != null && transaction.User.LastName.ToLower().Contains(search)))
@@ -791,6 +794,7 @@ public static class TransactionApi
                        PaidByYou = expense.UserId == userId,
                        CategoryId = expense.CategoryId,
                        Category = expense.Category != null ? expense.Category.Name : null,
+                       Tags = expense.Tags.OrderBy(tag => tag.Name).Select(tag => new TagResponse(tag.Id, tag.Name)).ToList(),
                        MerchantId = expense.MerchantId,
                        MerchantName = expense.Merchant != null ? expense.Merchant.Name : null,
                        MerchantLogoUrl = expense.Merchant != null ? expense.Merchant.LogoUrl : null

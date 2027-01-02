@@ -7,11 +7,11 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 public sealed class TransactionTools
 {
-    [McpServerTool(Name = "list_group_expenses", ReadOnly = true), Description("List group expenses, 100 per page.")]
-    public static Task<PagedResponseOfTransactionResponse> ListGroupExpenses(GroupsClient client, Guid groupId, int page = 1, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidByUserId = null, string? category = null, string? search = null, string? sortBy = null, bool? sortDescending = null, Guid? merchantId = null, double? minAmount = null, double? maxAmount = null, CancellationToken ct = default) => client.GetGroupTransactionsAsync(groupId, merchantId: merchantId, minAmount: minAmount, maxAmount: maxAmount, from: from, to: to, paidByUserId: paidByUserId, category: category!, search: search!, sortBy: sortBy!, sortDescending: sortDescending, page: Math.Max(1, page), pageSize: 100, cancellationToken: ct);
+    [McpServerTool(Name = "list_group_expenses", ReadOnly = true), Description("List group expenses, 100 per page. tagId narrows to one of the group's tags (list_tags).")]
+    public static Task<PagedResponseOfTransactionResponse> ListGroupExpenses(GroupsClient client, Guid groupId, int page = 1, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidByUserId = null, string? category = null, string? search = null, string? sortBy = null, bool? sortDescending = null, Guid? merchantId = null, double? minAmount = null, double? maxAmount = null, Guid? tagId = null, CancellationToken ct = default) => client.GetGroupTransactionsAsync(groupId, tagId: tagId, merchantId: merchantId, minAmount: minAmount, maxAmount: maxAmount, from: from, to: to, paidByUserId: paidByUserId, category: category!, search: search!, sortBy: sortBy!, sortDescending: sortDescending, page: Math.Max(1, page), pageSize: 100, cancellationToken: ct);
 
     [McpServerTool(Name = "list_expenses", ReadOnly = true), Description("List expenses you paid, 100 per page.")]
-    public static Task<PagedResponseOfTransactionResponse> ListExpenses(TransactionsClient client, int page = 1, Guid? groupId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidByUserId = null, string? category = null, bool? personal = null, string? search = null, string? sortBy = null, bool? sortDescending = null, Guid? merchantId = null, double? minAmount = null, double? maxAmount = null, CancellationToken ct = default) => client.GetTransactionsAsync(merchantId: merchantId, minAmount: minAmount, maxAmount: maxAmount, from: from, to: to, groupId: groupId, paidByUserId: paidByUserId, category: category!, personal: personal, search: search!, sortBy: sortBy!, sortDescending: sortDescending, page: Math.Max(1, page), pageSize: 100, cancellationToken: ct);
+    public static Task<PagedResponseOfTransactionResponse> ListExpenses(TransactionsClient client, int page = 1, Guid? groupId = null, DateTimeOffset? from = null, DateTimeOffset? to = null, Guid? paidByUserId = null, string? category = null, bool? personal = null, string? search = null, string? sortBy = null, bool? sortDescending = null, Guid? merchantId = null, double? minAmount = null, double? maxAmount = null, Guid? tagId = null, CancellationToken ct = default) => client.GetTransactionsAsync(tagId: tagId, merchantId: merchantId, minAmount: minAmount, maxAmount: maxAmount, from: from, to: to, groupId: groupId, paidByUserId: paidByUserId, category: category!, personal: personal, search: search!, sortBy: sortBy!, sortDescending: sortDescending, page: Math.Max(1, page), pageSize: 100, cancellationToken: ct);
 
     [McpServerTool(Name = "get_expense", ReadOnly = true), Description("Get an accessible expense and its splits.")]
     public static Task<TransactionDetailsResponse> GetExpense(TransactionsClient client, Guid expenseId, CancellationToken ct = default) => client.GetTransactionAsync(expenseId, cancellationToken: ct);
@@ -86,6 +86,11 @@ public sealed class TransactionTools
             patch.Replace(x => x.CoversThrough, edit.ClearCoversThrough ? null : edit.CoversThrough);
         }
 
+        if (edit.TagIds is not null)
+        {
+            patch.Replace(x => x.TagIds, edit.TagIds);
+        }
+
         if (edit.SplitRuleId is not null)
         {
             patch.Replace(x => x.SplitRuleId, edit.SplitRuleId);
@@ -145,6 +150,9 @@ public sealed record TransactionEdit
     public bool ClearCategory { get; init; }
     public Guid? MerchantId { get; init; }
     public bool ClearMerchant { get; init; }
+
+    /// <summary>The complete set of the group's tags it should carry; empty removes them all. Tags never change the split.</summary>
+    public IReadOnlyList<Guid>? TagIds { get; init; }
     public Guid? SplitRuleId { get; init; }
     public IReadOnlyList<SplitInput>? Splits { get; init; }
     public bool Redivide { get; init; }

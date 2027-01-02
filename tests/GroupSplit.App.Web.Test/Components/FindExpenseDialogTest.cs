@@ -59,7 +59,7 @@ public class FindExpenseDialogTest : ComponentTest
         _transactions
             .Setup(client => client.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(),
-                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
                 It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
@@ -67,7 +67,7 @@ public class FindExpenseDialogTest : ComponentTest
 
     private void Searched(string? search, Times times) =>
         _transactions.Verify(client => client.GetTransactionsAsync(null, null, null, null, null, null, search,
-            It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
+            It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(),
             "dateTime", true, 1, 20, true, It.IsAny<CancellationToken>()), times);
 
     private async Task<(IRenderedComponent<MudDialogProvider> Provider, IDialogReference Dialog)> OpenAsync(
@@ -226,7 +226,7 @@ public class FindExpenseDialogTest : ComponentTest
         _transactions
             .Setup(client => client.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(),
-                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
                 It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
@@ -255,7 +255,7 @@ public class FindExpenseDialogTest : ComponentTest
         _transactions
             .Setup(client => client.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<string>(),
-                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(),
                 It.IsAny<string>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
                 It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))

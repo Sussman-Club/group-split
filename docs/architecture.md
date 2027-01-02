@@ -17,7 +17,7 @@ below.
 
 | Project | Purpose |
 | --- | --- |
-| `src/GroupSplit.API` | The HTTP API: groups, guests and links, categories, split rules, transactions, receipts, merchants, users, and bank data |
+| `src/GroupSplit.API` | The HTTP API: groups, guests and links, categories, tags, split rules, transactions, receipts, merchants, users, and bank data |
 | `src/GroupSplit.Shared` | DTOs, validation attributes, error codes and the JSON serializer settings shared by the API and every client; also the NSwag templates the clients are generated from |
 
 ### src/Aspire: orchestration
@@ -394,6 +394,13 @@ several categories can share one rule. The default pre-fills the division; it do
 enforce it, so one expense can be divided differently without touching the category. A
 category with expenses under it cannot be deleted, so it is retired with `ArchivedAt`, which
 takes it out of the pickers and leaves it on every expense filed under it.
+
+A `Tag` labels expenses across categories: a trip, a wedding, "tax deductible". An expense
+has one category and any number of its group's tags, through the `TransactionTag` join
+table. A tag names no rule and never changes a division, so adding, renaming or deleting one
+leaves every split as it was; deleting a tag only takes it off its expenses. Names are
+unique within a group regardless of case (a functional index on `lower("Name")`), and an
+expense moved to another group drops its tags, since they belong to the group it left.
 
 A `SplitRule` is a name the group keeps. What it says is a `SplitRuleVersion`, and a version
 is never edited: changing a rule closes the current version (`SupersededAt`) and opens a new

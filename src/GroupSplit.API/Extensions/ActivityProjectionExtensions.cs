@@ -75,6 +75,7 @@ public static class ActivityProjectionExtensions
                        Category = transaction is Expense && ((Expense)transaction).Category != null
                            ? ((Expense)transaction).Category!.Name
                            : null,
+                       Tags = transaction.Tags.OrderBy(tag => tag.Name).Select(tag => new TagResponse(tag.Id, tag.Name)).ToList(),
                        // Through the merchant rather than off the row: the logo is a fact
                        // about the place, stored once, and this join is how an expense gets
                        // to show it at all.
@@ -132,6 +133,7 @@ public static class ActivityProjectionExtensions
                           (transaction is Expense && ((Expense)transaction).CategoryId == filter.CategoryId)) &&
                          (filter.Uncategorized != true ||
                           (transaction is Expense && ((Expense)transaction).CategoryId == null)) &&
+                         (filter.TagId == null || transaction.Tags.Any(tag => tag.Id == filter.TagId)) &&
                          (search == null ||
                           transaction.Name.ToLower().Contains(search) ||
                           (transaction.Description != null &&
@@ -151,7 +153,8 @@ public static class ActivityProjectionExtensions
                           // and being told nothing happened, while four rows on screen
                           // carry the Lidl logo, is the list disagreeing with itself.
                           (transaction.Merchant != null &&
-                           transaction.Merchant.Name.ToLower().Contains(search)))
+                           transaction.Merchant.Name.ToLower().Contains(search)) ||
+                          transaction.Tags.Any(tag => tag.Name.ToLower().Contains(search)))
                    select transaction;
         }
 
@@ -203,6 +206,7 @@ public static class ActivityProjectionExtensions
                        Category = transaction is Expense && ((Expense)transaction).Category != null
                            ? ((Expense)transaction).Category!.Name
                            : null,
+                       Tags = transaction.Tags.OrderBy(tag => tag.Name).Select(tag => new TagResponse(tag.Id, tag.Name)).ToList(),
                        // Through the merchant rather than off the row: the logo is a fact
                        // about the place, stored once, and this join is how an expense gets
                        // to show it at all.
@@ -322,6 +326,7 @@ public static class ActivityProjectionExtensions
                        Category = transaction is Expense && ((Expense)transaction).Category != null
                            ? ((Expense)transaction).Category!.Name
                            : null,
+                       Tags = transaction.Tags.OrderBy(tag => tag.Name).Select(tag => new TagResponse(tag.Id, tag.Name)).ToList(),
                        // Through the merchant rather than off the row: the logo is a fact
                        // about the place, stored once, and this join is how an expense gets
                        // to show it at all.

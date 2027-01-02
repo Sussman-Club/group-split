@@ -88,6 +88,7 @@ public static class ServiceExtensions
             services.AddApiClient<ITransactionsClient, TransactionsClient>();
             services.AddApiClient<IInvitationsClient, InvitationsClient>();
             services.AddApiClient<ICategoriesClient, CategoriesClient>();
+            services.AddApiClient<ITagsClient, TagsClient>();
             services.AddApiClient<ISplitRulesClient, SplitRulesClient>();
             services.AddApiClient<IMerchantsClient, MerchantsClient>();
             services.AddApiClient<IRecurring_expensesClient, Recurring_expensesClient>();

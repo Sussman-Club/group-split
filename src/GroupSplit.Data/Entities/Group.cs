@@ -29,6 +29,9 @@ public class Group : Entity
     /// <summary>What it files its spending under.</summary>
     public virtual ICollection<Category> Categories { get; } = [];
 
+    /// <summary>The labels its expenses can carry beside their category.</summary>
+    public virtual ICollection<Tag> Tags { get; } = [];
+
     /// <summary>The rule used when a new expense names neither a category nor a rule.</summary>
     public virtual SplitRule? DefaultSplitRule { get; set; }
 

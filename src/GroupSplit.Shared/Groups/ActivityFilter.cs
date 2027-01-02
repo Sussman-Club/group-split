@@ -34,4 +34,5 @@ public record ActivityFilter(
     bool? Uncategorized = null,
     Guid? PaidBy = null,
     Guid? EnteredBy = null,
-    TransactionSource? Source = null);
+    TransactionSource? Source = null,
+    Guid? TagId = null);

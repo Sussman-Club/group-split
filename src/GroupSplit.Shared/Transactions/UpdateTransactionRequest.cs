@@ -47,6 +47,12 @@ public record UpdateTransactionRequest
     public Guid? MerchantId { get; set; }
 
     /// <summary>
+    /// The group's tags it carries (#565). They change nothing about how it divides.
+    /// Null leaves them as they are; empty takes them all off.
+    /// </summary>
+    public IReadOnlyList<Guid>? TagIds { get; set; }
+
+    /// <summary>
     /// The rule the expense divides by, whatever its category says, or null to let the
     /// category decide. See <see cref="CreateTransactionRequest.SplitRuleId"/>.
     /// </summary>

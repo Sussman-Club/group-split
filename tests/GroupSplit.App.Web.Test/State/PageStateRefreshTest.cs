@@ -137,11 +137,11 @@ public class PageStateRefreshTest
         _transactionsClient
             .Setup(c => c.GetTransactionsAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(),
-                It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(), It.IsAny<int?>(),
                 It.IsAny<bool?>(),
                 It.IsAny<CancellationToken>()))
             .Returns((DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _, bool? personal,
-                    string? search, Guid? _, double? _, double? _, string? sortBy, bool? sortDescending, int? page, int? pageSize,
+                    string? search, Guid? _, double? _, double? _, Guid? _, string? sortBy, bool? sortDescending, int? page, int? pageSize,
                     bool? _, CancellationToken _) =>
                 Task.FromResult(Page(Scoped(_transactions.Where(t => t.PaidByUserId == Me), personal), from, to, search, sortBy,
                     sortDescending, page, pageSize)));
@@ -149,10 +149,10 @@ public class PageStateRefreshTest
         _transactionsClient
             .Setup(c => c.GetTransactionsSummaryAsync(It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<string?>(),
-                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(),
+                It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _, bool? personal,
-                    string? search, Guid? _, double? _, double? _, CancellationToken _) =>
+                    string? search, Guid? _, double? _, double? _, Guid? _, CancellationToken _) =>
                 SummaryOf(Scoped(_transactions.Where(t => t.PaidByUserId == Me), personal), search, from, to));
 
         _transactionsClient
@@ -223,10 +223,10 @@ public class PageStateRefreshTest
         _groupsClient
             .Setup(c => c.GetGroupTransactionsAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<string?>(),
-                It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(),
+                It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<int?>(),
                 It.IsAny<int?>(), It.IsAny<CancellationToken>()))
             .Returns((Guid id, DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, string? _,
-                    bool? _, string? search, Guid? _, double? _, double? _, string? sortBy, bool? sortDescending, int? page, int? pageSize,
+                    bool? _, string? search, Guid? _, double? _, double? _, Guid? _, string? sortBy, bool? sortDescending, int? page, int? pageSize,
                     CancellationToken _) =>
                 Task.FromResult(Page(_transactions.Where(t => t.GroupId == id), from, to, search, sortBy, sortDescending,
                     page, pageSize)));
@@ -234,9 +234,9 @@ public class PageStateRefreshTest
         _groupsClient
             .Setup(c => c.GetGroupTransactionsSummaryAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<bool?>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid id, DateTimeOffset? from, DateTimeOffset? to, Guid? _, Guid? _, bool? _,
-                    string? search, string? _, Guid? _, double? _, double? _, CancellationToken _) =>
+                    string? search, string? _, Guid? _, double? _, double? _, Guid? _, CancellationToken _) =>
                 SummaryOf(_transactions.Where(t => t.GroupId == id), search, from, to));
 
         _groupsClient
@@ -564,7 +564,7 @@ public class PageStateRefreshTest
 
         _groupsClient.Verify(c => c.GetGroupTransactionsAsync(Trip,
             It.IsAny<DateTimeOffset?>(), It.IsAny<DateTimeOffset?>(), It.IsAny<Guid?>(), It.IsAny<Guid?>(),
-            It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), "dateTime", true,
+            It.IsAny<string?>(), It.IsAny<bool?>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), "dateTime", true,
             1, GroupsPageStateService.RecentPageSize, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
