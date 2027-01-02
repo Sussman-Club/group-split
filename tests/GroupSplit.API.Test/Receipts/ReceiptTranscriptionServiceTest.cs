@@ -156,7 +156,8 @@ public class ReceiptTranscriptionServiceTest
             .ReturnsAsync(new ReceiptAttachmentDownload([1, 2, 3], "image/jpeg", "dinner.jpg"));
         var provider = new StubProvider(new TranscribedReceipt(18m, 1.5m, 22.5m,
             [new TranscribedReceiptItem("Pizza, large", 18m, 1m, 18m, 1.5m)
-                { NormalizedName = "pizza large", Description = "PZA LG" }]) { Charges = [Tip(3m)] });
+                { NormalizedName = "pizza large", Description = "PZA LG" }])
+        { Charges = [Tip(3m)] });
 
         var response = await new ReceiptTranscriptionService(attachments.Object, provider)
             .Transcribe(expenseId, attachmentId, TestContext.Current.CancellationToken);
@@ -231,7 +232,8 @@ public class ReceiptTranscriptionServiceTest
     public async Task It_can_read_a_receipt_before_an_expense_exists()
     {
         var provider = new StubProvider(new TranscribedReceipt(18m, 1.5m, 22.5m,
-            [new TranscribedReceiptItem("Pizza, large", 18m, 1m, 18m, 1.5m)]) { Charges = [Tip(3m)] });
+            [new TranscribedReceiptItem("Pizza, large", 18m, 1m, 18m, 1.5m)])
+        { Charges = [Tip(3m)] });
         await using var content = new MemoryStream(ReceiptFileBytes.Named("dinner.jpg", 1, 2, 3));
         var file = new FormFile(content, 0, content.Length, "receipt", "dinner.jpg")
         {

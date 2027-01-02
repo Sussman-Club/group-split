@@ -155,9 +155,10 @@
                 _selected.Add(sole.UserId);
                 break;
             case SharesSplitRuleDto shares:
-                _mode = Mode.Shares;
                 _shares = shares.Shares.Where(pair => pair.Value > 0).ToDictionary();
                 _selected.UnionWith(_shares.Keys);
+                // One share each is an even split, and reads as one.
+                _mode = _shares.Values.Distinct().Count() > 1 ? Mode.Shares : Mode.Even;
                 break;
             case PercentSplitRuleDto percent:
                 _mode = Mode.Percent;

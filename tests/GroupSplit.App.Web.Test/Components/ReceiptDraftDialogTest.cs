@@ -195,7 +195,9 @@ public class ReceiptDraftDialogTest : ComponentTest
     {
         var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
         {
-            Subtotal = 100m, Tax = 8m, Total = 108m,
+            Subtotal = 100m,
+            Tax = 8m,
+            Total = 108m,
             Items = [new() { Name = "Dinner", UnitPrice = 100m, TotalPrice = 100m, TaxAmount = 8m, IsTaxable = true }]
         });
 
@@ -216,7 +218,9 @@ public class ReceiptDraftDialogTest : ComponentTest
     {
         var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
         {
-            Subtotal = 20m, Tip = 3m, Total = 23m,
+            Subtotal = 20m,
+            Tip = 3m,
+            Total = 23m,
             Items = [new() { Name = "Lunch", UnitPrice = 20m, TotalPrice = 20m }]
         });
 

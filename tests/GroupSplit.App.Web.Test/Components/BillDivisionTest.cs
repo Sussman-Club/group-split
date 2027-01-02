@@ -54,8 +54,11 @@ public class BillDivisionTest : ComponentTest
                 sent.Add(request.Definition);
                 return new SplitRuleDetailsResponse
                 {
-                    Id = Guid.NewGuid(), GroupId = request.GroupId, Name = "Ana, Luis · 0a1b2c",
-                    VersionId = Guid.NewGuid(), Definition = request.Definition
+                    Id = Guid.NewGuid(),
+                    GroupId = request.GroupId,
+                    Name = "Ana, Luis · 0a1b2c",
+                    VersionId = Guid.NewGuid(),
+                    Definition = request.Definition
                 };
             });
         ReceiptResponse? changed = null;
@@ -101,6 +104,21 @@ public class BillDivisionTest : ComponentTest
 
         var shares = Assert.IsType<SharesSplitRuleDto>(split).Shares;
         Assert.Equal((2, 1), (shares[ana.Id], shares[luis.Id]));
+    }
+
+    /// <summary>One share each is an even split: no steppers for a line nobody weighted.</summary>
+    [Fact]
+    public void Equal_shares_on_a_line_read_as_an_even_split()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        var page = Render<LineSplitPicker>(parameters => parameters
+            .Add(component => component.ItemName, "Bread")
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.Definition, new SharesSplitRuleDto { Shares = new() { [ana.Id] = 1, [luis.Id] = 1 } }));
+
+        Assert.Equal("true", page.FindAll("[role=radio]").Single(mode => mode.TextContent == "Equally").GetAttribute("aria-checked"));
+        Assert.Empty(page.FindAll(".gs-line-split-weights"));
     }
 
     private readonly Mock<ISplitRuleCommands> _rules = new();

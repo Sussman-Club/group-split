@@ -66,7 +66,9 @@ public static class BillRetotal
         {
             bill.Charges.Add(new ReceiptCharge
             {
-                Kind = ReceiptChargeKind.Tip, Basis = ReceiptChargeBasis.Items, Amount = tip
+                Kind = ReceiptChargeKind.Tip,
+                Basis = ReceiptChargeBasis.Items,
+                Amount = tip
             });
         }
         else
@@ -127,8 +129,13 @@ public static class BillRetotal
 
     public static ReceiptCharge Copy(ReceiptCharge charge) => new()
     {
-        Name = charge.Name, Kind = charge.Kind, Basis = charge.Basis, Amount = charge.Amount, Rate = charge.Rate,
-        TaxAmount = charge.TaxAmount, TaxRate = charge.TaxRate
+        Name = charge.Name,
+        Kind = charge.Kind,
+        Basis = charge.Basis,
+        Amount = charge.Amount,
+        Rate = charge.Rate,
+        TaxAmount = charge.TaxAmount,
+        TaxRate = charge.TaxRate
     };
 
     /// <summary>
