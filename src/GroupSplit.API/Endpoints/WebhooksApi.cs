@@ -126,9 +126,15 @@ public static class WebhooksApi
                         return Results.Ok();
                     }
 
-                    var files = (email.Attachments ?? [])
-                        .Where(file => !file.IsDecoration)
+                    var readable = (email.Attachments ?? [])
                         .Where(file => ReceiptFileTypes.Resolve(file.FileName ?? "", file.ContentType) is not null)
+                        .ToList();
+                    // A picture the body shows is a logo beside a file that is attached. When it is
+                    // all the email has, it may be a photo pasted into the message, as iOS Mail
+                    // and Gmail send one; the job tells the two apart by size.
+                    var embedded = readable.Count > 0 && readable.All(file => file.IsDecoration);
+                    var files = readable
+                        .Where(file => embedded || !file.IsDecoration)
                         .Select(file => Guid.TryParse(file.Id, out var id) ? id : (Guid?)null)
                         .OfType<Guid>()
                         .Distinct()
@@ -136,10 +142,12 @@ public static class WebhooksApi
                         .ToList();
                     foreach (var owner in owners)
                     {
-                        // No file to read: the receipt is the email itself, as an online order
-                        // confirmation usually is.
-                        IEnumerable<IJob> imports = files.Count == 0
-                            ? [new ImportForwardedEmailBody(owner, emailId)]
+                        // No file attached: the receipt is the email itself, as an online order
+                        // confirmation usually is. Pictures the body shows go with it: the
+                        // confirmation's logos, which the job skips as small, or a photo pasted
+                        // into the message.
+                        IEnumerable<IJob> imports = files.Count == 0 || embedded
+                            ? [new ImportForwardedEmailBody(owner, emailId), .. files.Select(file => new ImportForwardedReceipt(owner, emailId, file, Embedded: true))]
                             : files.Select(file => new ImportForwardedReceipt(owner, emailId, file));
                         foreach (var import in imports)
                         {

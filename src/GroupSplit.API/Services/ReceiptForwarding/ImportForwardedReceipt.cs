@@ -12,10 +12,18 @@ namespace GroupSplit.API.Services.ReceiptForwarding;
 /// <summary>
 /// One file from a forwarded email, to be read into its owner's receipt inbox. Only ids: the
 /// handler fetches the file from Resend, so nothing a stranger wrote is stored here.
+/// <paramref name="Embedded"/> marks a picture the email's body shows, read only if it is
+/// large enough to be a photo rather than a logo.
 /// </summary>
-public sealed record ImportForwardedReceipt(Guid UserId, Guid EmailId, Guid AttachmentId) : IJob
+public sealed record ImportForwardedReceipt(Guid UserId, Guid EmailId, Guid AttachmentId, bool Embedded = false) : IJob
 {
     public const string Name = "import-forwarded-receipt";
+
+    /// <summary>
+    /// Below this a picture in the body is a logo, an icon or a tracking pixel. A phone's photo
+    /// of a receipt, even one the mail app shrank, is several times larger.
+    /// </summary>
+    public const long SmallestEmbeddedPhoto = 50 * 1024;
     public override string ToString() => Name;
 
     /// <summary>
@@ -44,6 +52,12 @@ internal sealed class ImportForwardedReceiptHandler(IServiceScopeFactory scopes,
         if (attachment?.DownloadUrl is null)
         {
             logger.LogWarning("Resend no longer has forwarded attachment {AttachmentId}.", job.AttachmentId);
+            return;
+        }
+
+        if (job.Embedded && attachment.Size < ImportForwardedReceipt.SmallestEmbeddedPhoto)
+        {
+            logger.LogInformation("Skipped forwarded attachment {AttachmentId}: a picture the email shows.", job.AttachmentId);
             return;
         }
 

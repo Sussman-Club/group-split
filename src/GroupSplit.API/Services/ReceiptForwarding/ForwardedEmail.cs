@@ -27,8 +27,9 @@ public sealed record ForwardedEmailAttachment(
     [property: JsonPropertyName("content_id")] string? ContentId)
 {
     /// <summary>
-    /// A picture the body shows, a logo or a tracking pixel. "Inline" on its own does not say
-    /// so: Apple Mail sends an attached PDF or photo that way too.
+    /// A picture the body shows: a logo or a tracking pixel, or a photo pasted into the
+    /// message. "Inline" on its own does not say so: Apple Mail sends an attached PDF or photo
+    /// that way too.
     /// </summary>
     public bool IsDecoration =>
         string.Equals(ContentDisposition, "inline", StringComparison.OrdinalIgnoreCase)
