@@ -693,8 +693,6 @@ charges for review. There is no automatic filing or merchant-wide destination ru
   `CURRENCY_MISMATCH` a typed expense meets. It can be kept personal.
 - More than one API instance, until the sync lock moves into the database; see
   [A sync](#a-sync).
-- Rotating the key-ring certificate. There is nothing to rotate away from yet, and losing the
-  certificate loses the stored tokens and nothing else: everybody links their bank again.
 
 ## MCP and agents
 
