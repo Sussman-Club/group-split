@@ -21,12 +21,13 @@ public class ReceiptFilePickerTest : ComponentTest
             .Add(component => component.Error, "Could not read the receipt."));
         var input = picker.Find("input[type=file]");
         var inputId = input.Id;
-        Assert.Equal(ReceiptFileTypes.Accept, picker.Find(".gs-file-picker-replace input[type=file]").GetAttribute("accept"));
         Assert.Contains("Change file", picker.Find("label.gs-file-picker-replace").TextContent);
+        Assert.Equal(inputId, picker.Find("label.gs-file-picker-replace").GetAttribute("for"));
         picker.Render(parameters => parameters.Add(component => component.IsBusy, true));
         Assert.Equal(inputId, picker.Find("input[type=file]").Id);
         Assert.True(picker.Find("input[type=file]").HasAttribute("disabled"));
-        Assert.True(picker.Find(".gs-file-picker-replace input[type=file]").HasAttribute("disabled"));
+        // A busy button is another element: an input inside it would lose the file just picked.
+        Assert.Empty(picker.FindAll(".gs-file-picker-replace input"));
     }
 
     [Fact]

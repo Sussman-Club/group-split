@@ -1,6 +1,7 @@
 using GroupSplit.API.Services.SplitRuleHandlers;
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
+using GroupSplit.Shared;
 using GroupSplit.Data.Extensions;
 using GroupSplit.Seeder.Seeders.DTOs;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,9 @@ internal static class SeededBill
             ExpenseId = expense.Id,
             Subtotal = dto.Items.Sum(i => i.Price),
             Tax = dto.Tax,
-            Tip = dto.Tip,
+            Charges = dto.Tip == 0m
+                ? []
+                : [new ReceiptCharge { Kind = ReceiptChargeKind.Tip, Basis = ReceiptChargeBasis.Items, Amount = dto.Tip }],
             Total = dto.Items.Sum(i => i.Price) + dto.Tax + dto.Tip
         };
         foreach (var input in dto.Items)

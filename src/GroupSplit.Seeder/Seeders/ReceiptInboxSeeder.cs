@@ -1,5 +1,6 @@
 using GroupSplit.Data;
 using GroupSplit.Data.Entities;
+using GroupSplit.Shared;
 using GroupSplit.Seeder.Abstractions;
 using GroupSplit.Seeder.Seeders.Base;
 using GroupSplit.Seeder.Seeders.DTOs;
@@ -39,7 +40,9 @@ public sealed class ReceiptInboxSeeder(
             PurchaseDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime.AddDays(-dto.DaysAgo)),
             Subtotal = subtotal,
             Tax = dto.Tax,
-            Tip = dto.Tip,
+            Charges = dto.Tip == 0m
+                ? []
+                : [new ReceiptCharge { Kind = ReceiptChargeKind.Tip, Basis = ReceiptChargeBasis.Items, Amount = dto.Tip }],
             Total = subtotal + dto.Tax + dto.Tip,
             IsIgnored = dto.IsIgnored
         };

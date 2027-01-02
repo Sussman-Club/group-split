@@ -31,4 +31,7 @@ public sealed record ReceiptImportResponse(ReceiptImportOutcome Outcome, Guid? R
 
     /// <summary>Why the reading failed, in words a person can act on.</summary>
     public string? ReadFailure { get; init; }
+
+    /// <inheritdoc cref="ReceiptDraftResponse.PurchaseDateFromPhoto"/>
+    public bool PurchaseDateFromPhoto { get; init; }
 }

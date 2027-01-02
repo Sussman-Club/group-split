@@ -89,7 +89,7 @@ public sealed class ReceiptDuplicateDiscriminator(IDecisionClient decisions, Hyb
         receipt.Currency,
         receipt.Subtotal,
         receipt.Tax,
-        receipt.Tip,
+        charges = receipt.ChargesInOrder().Select(charge => new { charge.Name, charge.Kind, charge.Amount }).ToArray(),
         receipt.Total,
         items = receipt.Items.OrderBy(item => item.Position).Take(100).Select(item => new
         {

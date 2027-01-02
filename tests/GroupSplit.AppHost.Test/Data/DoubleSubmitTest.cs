@@ -212,6 +212,31 @@ public class DoubleSubmitTest(AppHostFixture appHost) : IAsyncLifetime
         Assert.True(_beforeInsert.Fired);
     }
 
+    /// <summary>
+    /// An inline rule's name comes from the division alone, so two lines typing the same split
+    /// at once write the same name. The second one answers with the rule the first one wrote
+    /// rather than refusing the split with a name nobody chose.
+    /// </summary>
+    [Fact(Timeout = 120_000)]
+    public async Task Two_lines_typing_one_split_at_once_share_one_inline_rule()
+    {
+        var (owner, _) = await TwoPeople();
+        var groupId = await GroupOf(owner);
+        var request = new InlineSplitRuleRequest { GroupId = groupId, Definition = new SoleSplitRuleDto(owner) };
+
+        using var first = await As(owner);
+        using var second = await As(owner);
+
+        SplitRule? overtaken = null;
+        _beforeInsert.Arm("SplitRule", async () => overtaken = await Service<ISplitRuleService>(second).Inline(request, Ct));
+
+        var answered = await Service<ISplitRuleService>(first).Inline(request, Ct);
+
+        Assert.True(_beforeInsert.Fired);
+        Assert.NotNull(overtaken);
+        Assert.Equal(overtaken.Id, answered.Id);
+    }
+
     [Fact(Timeout = 120_000)]
     public async Task Ignoring_a_bank_row_while_it_is_filed_leaves_it_filed()
     {

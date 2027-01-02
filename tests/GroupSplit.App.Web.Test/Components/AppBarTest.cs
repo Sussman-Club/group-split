@@ -31,6 +31,28 @@ public class AppBarTest : ComponentTest
     }
 
     [Fact]
+    public void The_theme_is_in_the_account_menu_for_the_phones_that_hide_it_from_the_bar()
+    {
+        Services.AddSingleton<ThemePreference>();
+        var bar = Render<AppBar>(parameters => parameters
+            .AddCascadingValue(new UserInfo(Guid.NewGuid(), "Daniel", "Rivero", "daniel@test.com")));
+
+        Assert.NotNull(bar.Find(".gs-topbar-theme.is-in-menu [role=radiogroup]"));
+        var menu = Render(bar.FindComponent<MudMenu>().Instance.ChildContent!);
+        Assert.Equal(3, menu.FindAll(".gs-account-theme [role=radio]").Count);
+    }
+
+    [Fact]
+    public void Signed_out_users_keep_the_theme_in_the_bar()
+    {
+        Services.AddSingleton<ThemePreference>();
+        var bar = Render<AppBar>();
+
+        Assert.NotNull(bar.Find(".gs-topbar-theme [role=radiogroup]"));
+        Assert.Empty(bar.FindAll(".gs-topbar-theme.is-in-menu"));
+    }
+
+    [Fact]
     public void An_open_account_menu_can_finish_rendering_after_sign_out()
     {
         Services.AddSingleton<ThemePreference>();
