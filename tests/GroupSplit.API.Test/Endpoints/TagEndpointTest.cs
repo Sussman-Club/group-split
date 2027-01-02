@@ -191,20 +191,46 @@ public class TagEndpointTest(SharedApiEndpointHost shared) : IClassFixture<Share
         // A week in, so the next one is due today and is created at once.
         (await Client.PostAsJsonAsync($"/recurring-expenses/from-expense/{insurance.Id}",
             new RepeatExpenseRequest(RepeatFrequency.Weekly, today.AddDays(-7)), Json, Ct)).EnsureSuccessStatusCode();
-        // One of its tags was deleted before its day came.
-        (await Client.PostAsJsonAsync("/recurring-expenses", new RecurringExpenseRequest
+        var old = await ATag(group, "Old flat");
+        var rent = await (await Client.PostAsJsonAsync("/recurring-expenses", new RecurringExpenseRequest
         {
             GroupId = group,
             Name = "Rent",
             Amount = 900m,
             Frequency = RepeatFrequency.Monthly,
             StartsOn = today,
-            TagIds = [tag.Id, Guid.NewGuid()]
-        }, Json, Ct)).EnsureSuccessStatusCode();
+            TagIds = [tag.Id, old.Id]
+        }, Json, Ct)).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<RecurringExpenseResponse>(Json, Ct);
 
+        // One of its tags is deleted, and the rent is edited with the tags it already had.
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"/tags/{old.Id}", Ct)).StatusCode);
+        var edited = await (await Client.PutAsJsonAsync($"/recurring-expenses/{rent!.Id}",
+                rent.Details with { Amount = 950m }, Json, Ct))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<RecurringExpenseResponse>(Json, Ct);
+
+        Assert.Equal([tag.Id], edited!.Details.TagIds);
         var tagged = await Client.GetFromJsonAsync<PagedResponse<TransactionResponse>>(
             $"/groups/{group}/transactions?tagId={tag.Id}", Json, Ct);
         Assert.Equal(["Insurance", "Insurance", "Rent"], tagged!.Items.Select(row => row.Name).Order());
+    }
+
+    [Fact]
+    public async Task A_repeated_expense_with_a_tag_the_group_does_not_have_is_refused()
+    {
+        var group = await AGroup();
+
+        var response = await Client.PostAsJsonAsync("/recurring-expenses", new RecurringExpenseRequest
+        {
+            GroupId = group,
+            Name = "Rent",
+            Amount = 900m,
+            Frequency = RepeatFrequency.Monthly,
+            StartsOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1),
+            TagIds = [Guid.NewGuid()]
+        }, Json, Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty((await Client.GetFromJsonAsync<List<RecurringExpenseResponse>>($"/recurring-expenses?groupId={group}", Json, Ct))!);
     }
 
     [Fact]

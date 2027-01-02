@@ -245,7 +245,8 @@ internal sealed class RecurringExpenseService(
         CancellationToken ct = default)
     {
         var recurring = await Existing(id, ct);
-        var template = await Checked(request with { GroupId = recurring.GroupId }, ct);
+        var stored = JsonSerializer.Deserialize<RecurringExpenseRequest>(recurring.Template, Json)!;
+        var template = await Checked(request with { GroupId = recurring.GroupId }, ct, stored.TagIds);
 
         if (template.Frequency != recurring.Frequency || template.StartsOn != recurring.StartsOn)
         {
@@ -322,11 +323,28 @@ internal sealed class RecurringExpenseService(
     /// <summary>
     /// The template with the payer filled in, once a first occurrence of it has been divided
     /// as the caller: what would be refused on its day is refused now, with the same code.
+    /// A tag that is not one of the group's is refused as on an expense, unless the template
+    /// already carried it: a tag deleted since is dropped, so the rent can still be edited.
     /// </summary>
-    private async Task<RecurringExpenseRequest> Checked(RecurringExpenseRequest request, CancellationToken ct)
+    private async Task<RecurringExpenseRequest> Checked(RecurringExpenseRequest request, CancellationToken ct,
+        IReadOnlyList<Guid>? storedTagIds = null)
     {
         var template = request with { PaidByUserId = request.PaidByUserId ?? userContext.User.Id };
         await transactions.Preview(template.On(template.StartsOn), ct);
+
+        if (template.TagIds is { Count: > 0 } tagIds)
+        {
+            var found = (await TagService.ForExpense(dbContext, template.GroupId!.Value, tagIds, ct, skipMissing: true))
+                .Select(tag => tag.Id)
+                .ToList();
+            if (tagIds.Except(found).Except(storedTagIds ?? []).Any())
+            {
+                throw new NotFoundException(ErrorCodes.TagNotFound, "Tag not found.");
+            }
+
+            template = template with { TagIds = found.Count > 0 ? [.. tagIds.Distinct().Where(found.Contains)] : null };
+        }
+
         return template;
     }
 

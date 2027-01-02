@@ -84,7 +84,7 @@
     private async Task CreateAsync()
     {
         var name = _newName.Trim();
-        if (name.Length == 0) return;
+        if (_busy || name.Length == 0) return;
 
         _busy = true;
         try

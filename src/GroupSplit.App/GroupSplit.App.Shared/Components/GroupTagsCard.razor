@@ -114,7 +114,7 @@
     private async Task CreateAsync()
     {
         var name = _newName.Trim();
-        if (name.Length == 0) return;
+        if (_busy || name.Length == 0) return;
 
         await WriteAsync(async () =>
         {
@@ -155,9 +155,19 @@
         };
 
         var dialog = await DialogService.ShowAsync<ConfirmationDialog>(Loc["Delete tag"].Value, parameters);
+        // The handler returns once the dialog is open, and the delete goes on when it closes.
+        _ = DeleteWhenConfirmedAsync(dialog, tag);
+    }
+
+    private async Task DeleteWhenConfirmedAsync(IDialogReference dialog, GroupTagResponse tag)
+    {
         if (!await dialog.ConfirmedAsync()) return;
 
-        await WriteAsync(() => TagsClient.DeleteTagAsync(tag.Id), Loc["Could not delete the tag."]);
+        await InvokeAsync(async () =>
+        {
+            await WriteAsync(() => TagsClient.DeleteTagAsync(tag.Id), Loc["Could not delete the tag."]);
+            StateHasChanged();
+        });
     }
 
     /// <summary>

@@ -135,4 +135,24 @@ public class TagPickerTest : ComponentTest
             It.Is<UpdateTagRequest>(request => request.Name == "Cancún"), It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(1, announced);
     }
+
+    [Fact]
+    public async Task Deleting_a_tag_after_confirming_announces_the_change()
+    {
+        var announced = 0;
+        Changes.TransactionsChanged += () =>
+        {
+            announced++;
+            return Task.CompletedTask;
+        };
+        var dialogs = Render<MudDialogProvider>();
+        var card = Render<GroupTagsCard>(parameters => parameters.Add(c => c.GroupId, GroupId));
+        card.WaitForAssertion(() => Assert.Contains("Mexico trip", card.Markup, StringComparison.Ordinal));
+
+        await card.Find("button[aria-label='Delete Mexico trip']").ClickAsync(new());
+        await dialogs.FindAll("button").Last(button => button.TextContent.Trim() == "Delete").ClickAsync(new());
+
+        card.WaitForAssertion(() => Assert.Equal(1, announced));
+        Tags.Verify(client => client.DeleteTagAsync(Mexico.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
 }
