@@ -71,6 +71,18 @@ public sealed class SplitRuleCommands(
         return done ? created : null;
     }
 
+    public async Task<SplitRuleDetailsResponse?> InlineAsync(InlineSplitRuleRequest request,
+        CancellationToken ct = default)
+    {
+        SplitRuleDetailsResponse? rule = null;
+
+        // Quiet on success: the line shows the split it was given, which is the confirmation.
+        var done = await errors.TryAsync(async () => rule = await rules.InlineSplitRuleAsync(request, ct),
+            UiText.Get("Could not save the split."));
+
+        return done ? rule : null;
+    }
+
     public async Task<SplitRuleDetailsResponse?> UpdateAsync(Guid ruleId, UpdateSplitRuleRequest request,
         CancellationToken ct = default)
     {

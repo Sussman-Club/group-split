@@ -32,11 +32,17 @@ public class Receipt : Entity
     public decimal Tax { get; set; }
 
     /// <summary>
-    /// Belongs to no line, and is spread over them by price when the bill is divided.
+    /// What the bill adds that belongs to no line -- tips, service, delivery, a card
+    /// surcharge -- in printed order, spread over the lines when the bill is divided.
     /// </summary>
-    public decimal Tip { get; set; }
+    /// <remarks>
+    /// Stored with the bill rather than in a table of its own: a charge has no identity
+    /// anything points at, and kept in the same row it cannot be left behind by a query
+    /// that loads the bill without it.
+    /// </remarks>
+    public List<ReceiptCharge> Charges { get; set; } = [];
 
-    /// <summary>Subtotal, tax and tip -- and the expense's amount, or it will not divide.</summary>
+    /// <summary>Subtotal, tax and charges -- and the expense's amount, or it will not divide.</summary>
     public required decimal Total { get; set; }
     public virtual ICollection<ReceiptItem> Items { get; } = [];
 

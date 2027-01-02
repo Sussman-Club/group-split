@@ -890,10 +890,6 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<decimal>("Tip")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -1219,6 +1215,9 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
 
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("Inline")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -2187,6 +2186,48 @@ namespace GroupSplit.Data.PostgreSQL.Migrations.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.OwnsMany("GroupSplit.Data.Entities.ReceiptCharge", "Charges", b1 =>
+                        {
+                            b1.Property<Guid>("ReceiptId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 2);
+
+                            b1.Property<string>("Basis")
+                                .IsRequired();
+
+                            b1.Property<string>("Kind")
+                                .IsRequired();
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(128);
+
+                            b1.Property<decimal?>("Rate")
+                                .HasPrecision(9, 4);
+
+                            b1.Property<decimal>("TaxAmount")
+                                .HasPrecision(18, 2);
+
+                            b1.Property<decimal?>("TaxRate")
+                                .HasPrecision(9, 4);
+
+                            b1.HasKey("ReceiptId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Receipt");
+
+                            b1
+                                .ToJson("Charges")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReceiptId");
+                        });
+
+                    b.Navigation("Charges");
 
                     b.Navigation("Expense");
 

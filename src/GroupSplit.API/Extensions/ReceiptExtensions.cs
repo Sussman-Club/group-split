@@ -1,6 +1,8 @@
+using GroupSplit.API.Errors;
 using GroupSplit.API.Services.SplitRuleHandlers;
 using GroupSplit.Data.Entities;
 using GroupSplit.Shared;
+using GroupSplit.Shared.Errors;
 
 namespace GroupSplit.API.Extensions;
 
@@ -31,7 +33,8 @@ public static class ReceiptExtensions
                 : null;
 
         return new ReceiptResponse(
-            receipt.Id, receipt.ExpenseId ?? throw new InvalidOperationException("Receipt is not filed."), receipt.Subtotal, receipt.Tax, receipt.Tip, receipt.Total,
+            receipt.Id, receipt.ExpenseId ?? throw new InvalidOperationException("Receipt is not filed."), receipt.Subtotal, receipt.Tax,
+            receipt.ChargeTotal(), receipt.Total,
             receipt.Items.Count(i => Shown(i) is null), canDivide, dividesItsExpense,
             [
                 .. receipt.Items.OrderBy(i => i.Position).ThenBy(i => i.Id).Select(i => new ReceiptItemResponse(
@@ -42,12 +45,44 @@ public static class ReceiptExtensions
                     NormalizedName = i.NormalizedName,
                     Description = i.Description,
                     TaxRate = i.TaxRate,
-                    IsTaxable = i.IsTaxable
+                    IsTaxable = i.IsTaxable,
+                    SplitRuleInline = Shown(i)?.SplitRule.Inline == true
                 })
             ])
         {
+            Charges = receipt.ChargeDtos(),
             MerchantName = receipt.MerchantName,
             PurchaseDate = receipt.PurchaseDate,
         };
     }
+
+    /// <summary>Every charge on the bill added up: what older clients read as its tip.</summary>
+    public static decimal ChargeTotal(this Receipt receipt) => receipt.Charges.Sum(charge => charge.Amount);
+
+    public static IReadOnlyList<ReceiptChargeDto> ChargeDtos(this Receipt receipt) =>
+    [
+        .. receipt.Charges.Select(charge => new ReceiptChargeDto
+        {
+            Name = charge.Name, Kind = charge.Kind, Basis = charge.Basis, Amount = charge.Amount, Rate = charge.Rate,
+            TaxAmount = charge.TaxAmount, TaxRate = charge.TaxRate
+        })
+    ];
+
+    /// <summary>The charges a request saves, refused when its tip says otherwise.</summary>
+    /// <seealso cref="ReceiptCharges.Of"/>
+    public static List<ReceiptCharge> ChargesToSave(this SaveReceiptRequest request) =>
+    [
+        .. (ReceiptCharges.Of(request)
+            ?? throw new ValidationException(ErrorCodes.ReceiptInvalid,
+                "The tip must be zero or every charge added up.")).Select(charge => new ReceiptCharge
+        {
+            Name = charge.Name?.Trim() is { Length: > 0 } name ? name : null,
+            Kind = charge.Kind,
+            Basis = charge.Basis,
+            Amount = charge.Amount,
+            Rate = charge.Rate,
+            TaxAmount = charge.TaxAmount,
+            TaxRate = charge.TaxRate
+        })
+    ];
 }

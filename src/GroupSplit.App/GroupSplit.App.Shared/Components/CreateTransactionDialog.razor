@@ -366,8 +366,7 @@
         && (_draftBill is null || _draftBill.Items.Any(item => item.SplitRuleVersionId is null));
 
     private decimal[] ReceiptTaxAmounts(bool allocateUnidentified) => _receipt is not { } receipt ? [] :
-        ReceiptTaxes.Calculate(receipt.Tax, receipt.Items.Select(item =>
-            new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray(), allocateUnidentified);
+        ReceiptTaxes.Calculate(receipt.Tax, ReceiptTaxes.Lines(receipt), allocateUnidentified);
     private bool HasUnassignedReceiptTax => _receipt is { Items.Count: > 0 } receipt
         && ReceiptTaxAmounts(false).Sum() != receipt.Tax;
     private bool CanDistributeReceiptTax => _receipt is { } receipt
@@ -375,29 +374,32 @@
 
     private static SaveReceiptRequest DistributeImportedTax(SaveReceiptRequest receipt)
     {
-        if (receipt.Subtotal + receipt.Tax + receipt.Tip != receipt.Total ||
+        if (receipt.Subtotal + receipt.Tax + receipt.Charges.Sum(charge => charge.Amount) != receipt.Total ||
             receipt.Items.Sum(item => item.TotalPrice) != receipt.Subtotal) return receipt;
-        var taxes = ReceiptTaxes.DistributeUnassigned(receipt.Tax, receipt.Items.Select(item =>
-            new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray());
-        return taxes is null ? receipt : receipt with
-        { Items = receipt.Items.Select((item, index) => item with { TaxAmount = taxes[index] }).ToArray() };
+        var taxes = ReceiptTaxes.DistributeUnassigned(receipt.Tax, ReceiptTaxes.Lines(receipt));
+        return taxes is null ? receipt : ReceiptTaxes.WithTaxes(receipt, taxes);
     }
 
     private async Task DistributeReceiptTaxAsync()
     {
         if (_receipt is not { } receipt || _draftBill is not { } bill || !CanDistributeReceiptTax) return;
         var taxes = ReceiptTaxAmounts(true);
-        _receipt = receipt with { Items = receipt.Items.Select((item, index) => item with { TaxAmount = taxes[index] }).ToArray() };
-        _draftBill = bill with { Items = bill.Items.Select((item, index) => item with { TaxAmount = taxes[index] }).ToArray() };
+        _receipt = ReceiptTaxes.WithTaxes(receipt, taxes);
+        _draftBill = bill with
+        {
+            Items = bill.Items.Select((item, index) => item with { TaxAmount = taxes[index] }).ToArray(),
+            Charges = _receipt.Charges
+        };
         await RefreshPreviewAsync();
     }
 
     private ReceiptResponse DraftBillOf(SaveReceiptRequest receipt) => new(
-        Guid.NewGuid(), Guid.Empty, receipt.Subtotal, receipt.Tax, receipt.Tip, receipt.Total,
+        Guid.NewGuid(), Guid.Empty, receipt.Subtotal, receipt.Tax, receipt.Charges.Sum(charge => charge.Amount), receipt.Total,
         receipt.Items.Count(item => item.SplitRuleVersionId is null), false, false,
         receipt.Items.Select(item => new ReceiptItemResponse(Guid.NewGuid(), item.Name, item.UnitPrice,
             item.Quantity, item.TotalPrice, item.TaxAmount, item.SplitRuleVersionId, null, null)
-        { TaxRate = item.TaxRate, IsTaxable = item.IsTaxable, Description = item.Description }).ToArray());
+        { TaxRate = item.TaxRate, IsTaxable = item.IsTaxable, Description = item.Description }).ToArray())
+        { Charges = receipt.Charges };
 
     private async Task OnDraftBillChangedAsync(ReceiptResponse bill)
     {

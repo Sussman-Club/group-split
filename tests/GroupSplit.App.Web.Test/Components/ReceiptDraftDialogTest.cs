@@ -104,7 +104,7 @@ public class ReceiptDraftDialogTest : ComponentTest
     {
         var (provider, reference) = await ReviewAsync(Refund());
 
-        Assert.Contains("Total refunded", provider.Markup);
+        Assert.Contains("Total received", provider.Markup);
         await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
 
         var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
@@ -178,12 +178,53 @@ public class ReceiptDraftDialogTest : ComponentTest
     }
 
     [Fact]
-    public async Task A_tip_added_to_a_refund_is_named_as_the_problem()
+    public async Task A_tip_on_a_bill_that_paid_money_back_is_named_as_the_problem()
     {
         var (provider, _) = await ReviewAsync(Refund() with { Tip = 1m, Total = -26m });
 
-        Assert.Contains("The tip must be positive on a purchase and negative on a refund.", provider.Markup);
+        Assert.Contains("A tip or fee must go the way the total goes: positive when you paid, negative when money came back.", provider.Markup);
         Assert.True(UseThisReceipt(provider).HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// A card surcharge is printed as a percentage of the bill as it stands. Typing the
+    /// percentage works the amount out on the items and the tax, and the total follows.
+    /// </summary>
+    [Fact]
+    public async Task A_fee_typed_as_a_percentage_of_the_total_so_far_is_worked_out_and_sent()
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = 100m, Tax = 8m, Total = 108m,
+            Items = [new() { Name = "Dinner", UnitPrice = 100m, TotalPrice = 100m, TaxAmount = 8m, IsTaxable = true }]
+        });
+
+        await provider.FindAll("button").Single(button => button.TextContent.Contains("Add fee")).ClickAsync(new MouseEventArgs());
+        var rate = provider.FindComponents<DecimalField<decimal?>>().Single(field => field.Instance.Label == "Percentage");
+        await provider.InvokeAsync(() => rate.Instance.ValueChanged.InvokeAsync(3m));
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        var fee = Assert.Single(result!.Charges);
+        Assert.Equal((ReceiptChargeKind.Fee, ReceiptChargeBasis.RunningTotal, 3.24m, 3m), (fee.Kind, fee.Basis, fee.Amount, fee.Rate));
+        Assert.Equal(111.24m, result.Total);
+    }
+
+    /// <summary>A caller that only knows the tip still has it shown, as a tip on the items.</summary>
+    [Fact]
+    public async Task A_tip_sent_without_charges_is_shown_as_one()
+    {
+        var (provider, reference) = await ReviewAsync(new SaveReceiptRequest
+        {
+            Subtotal = 20m, Tip = 3m, Total = 23m,
+            Items = [new() { Name = "Lunch", UnitPrice = 20m, TotalPrice = 20m }]
+        });
+
+        await UseThisReceipt(provider).ClickAsync(new MouseEventArgs());
+
+        var result = await reference.GetReturnValueAsync<SaveReceiptRequest>();
+        var tip = Assert.Single(result!.Charges);
+        Assert.Equal((ReceiptChargeKind.Tip, 3m), (tip.Kind, tip.Amount));
     }
 
     [Fact]

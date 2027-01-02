@@ -79,7 +79,7 @@ public class ReceiptInboxSeederTest
         // A meal's receipt totals what the card was charged: tax and the tip on top.
         var lunch = receipts.Single(receipt => receipt.MerchantName == "Cafe Central");
         Assert.True(lunch.IsIgnored);
-        Assert.Equal(3.28m, lunch.Tip);
+        Assert.Equal(3.28m, Assert.Single(lunch.Charges).Amount);
         Assert.Equal(20.83m, lunch.Total);
     }
 

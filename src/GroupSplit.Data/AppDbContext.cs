@@ -920,7 +920,17 @@ public partial class AppDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(r => r.MerchantName).HasMaxLength(128);
             entity.HasOne(r => r.Merchant).WithMany().HasForeignKey(r => r.MerchantId).OnDelete(DeleteBehavior.SetNull);
             entity.Property(r => r.Tax).HasPrecision(18, 2);
-            entity.Property(r => r.Tip).HasPrecision(18, 2);
+            entity.OwnsMany(r => r.Charges, charge =>
+            {
+                charge.ToJson();
+                charge.Property(c => c.Name).HasMaxLength(128);
+                charge.Property(c => c.Kind).HasConversion<string>();
+                charge.Property(c => c.Basis).HasConversion<string>();
+                charge.Property(c => c.Amount).HasPrecision(18, 2);
+                charge.Property(c => c.Rate).HasPrecision(9, 4);
+                charge.Property(c => c.TaxAmount).HasPrecision(18, 2);
+                charge.Property(c => c.TaxRate).HasPrecision(9, 4);
+            });
             entity.Property(r => r.Total).HasPrecision(18, 2);
             entity.HasOne(r => r.Expense).WithOne(e => e.Receipt)
                 .HasForeignKey<Receipt>(r => r.ExpenseId).OnDelete(DeleteBehavior.Cascade);

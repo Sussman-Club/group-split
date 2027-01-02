@@ -122,7 +122,7 @@ public class ReceiptService(
             MerchantName = Clean(request.MerchantName, 128),
             PurchaseDate = request.PurchaseDate,
             Tax = request.Tax,
-            Tip = request.Tip,
+            Charges = request.ChargesToSave(),
             Total = request.Total
         };
         // Worked out once, and only if some line needs it.
@@ -223,7 +223,7 @@ public class ReceiptService(
             existing.MerchantName = draft.MerchantName;
             existing.PurchaseDate = draft.PurchaseDate;
             existing.Tax = draft.Tax;
-            existing.Tip = draft.Tip;
+            existing.Charges = draft.Charges;
             existing.Total = draft.Total;
             foreach (var removed in existing.Items.Where(i => draft.Items.All(d => d.Id != i.Id)).ToList())
             {
@@ -347,7 +347,7 @@ public class ReceiptService(
         {
             Subtotal = receipt.Subtotal,
             Tax = receipt.Tax,
-            Tip = receipt.Tip,
+            Charges = receipt.ChargeDtos(),
             Total = receipt.Total,
             MerchantName = receipt.MerchantName,
             PurchaseDate = receipt.PurchaseDate,

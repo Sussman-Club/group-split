@@ -8,8 +8,8 @@ namespace GroupSplit.Shared;
 /// one price means sending the others back with the ids they were saved under.
 /// </summary>
 /// <remarks>
-/// A refund is a bill with a negative total: the returned lines, their tax and the subtotal
-/// are negative as well.
+/// A bill that paid money back has a negative total, and its lines, their tax, the subtotal
+/// and the charges are negative as well.
 /// </remarks>
 public record SaveReceiptRequest
 {
@@ -17,8 +17,15 @@ public record SaveReceiptRequest
     public decimal Subtotal { get; init; }
     [MaxDecimalPlaces(2)]
     public decimal Tax { get; init; }
+    /// <summary>
+    /// Every charge added up. Kept for clients that predate <see cref="Charges"/>: without
+    /// charges, a tip is saved as one tip spread over the item prices. With them, it is zero
+    /// or their sum.
+    /// </summary>
     [MaxDecimalPlaces(2)]
     public decimal Tip { get; init; }
+    /// <summary>What the bill adds that is not an item and not tax, in printed order.</summary>
+    public IReadOnlyList<ReceiptChargeDto> Charges { get; init; } = [];
     [MaxDecimalPlaces(2)]
     public decimal Total { get; init; }
     [MinLength(1)] public IReadOnlyList<ReceiptItemInput> Items { get; init; } = [];

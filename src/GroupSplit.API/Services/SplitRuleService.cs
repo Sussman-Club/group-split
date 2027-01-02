@@ -19,6 +19,9 @@ public interface ISplitRuleService
     Task<SplitRuleHistoryResponse> GetHistory(Guid id, CancellationToken ct = default);
 
     Task<SplitRule> Create(CreateSplitRuleRequest request, CancellationToken ct = default);
+
+    /// <summary>The group's rule for a division typed on a bill's line, written if it has none.</summary>
+    Task<SplitRule> Inline(InlineSplitRuleRequest request, CancellationToken ct = default);
     Task<SplitRule> Update(Guid id, UpdateSplitRuleRequest request, CancellationToken ct = default);
 
     /// <summary>
@@ -144,6 +147,100 @@ public class SplitRuleService(
 
         return rule;
     }
+
+    /// <remarks>
+    /// Found by what it divides, not by name: the name is only what a client that knows
+    /// nothing of inline rules shows, and it follows people's names, which change. A race
+    /// between two lines typing the same split writes two rules that divide alike, which
+    /// costs nothing -- each line still divides by exactly what was typed on it.
+    /// </remarks>
+    public async Task<SplitRule> Inline(InlineSplitRuleRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var group = await GroupOfCaller(request.GroupId, ct);
+        group.RefuseIfPersonalOf(userContext.User.Id);
+
+        if (request.Definition is null or ItemizedSplitRuleDto)
+        {
+            throw new ValidationException(ErrorCodes.SplitRuleInvalid,
+                "A line is split evenly, by shares, by percentages, or to one person.");
+        }
+
+        var version = factory.FromDto(request.Definition);
+        await Validate(version, group, ct);
+        var key = InlineKey(handlers.ToDto(version));
+
+        var inline = await dbContext.Set<SplitRule>()
+            .Include(rule => rule.Group)
+            .Include(rule => rule.Versions)
+            .ThenInclude(candidate => (candidate as WeightedSplitRuleVersion)!.Participants)
+            .Where(rule => rule.Inline && rule.Group.Id == group.Id)
+            .ToListAsync(ct);
+        if (inline.FirstOrDefault(rule => InlineKey(handlers.ToDto(CurrentOf(rule))) == key) is { } found)
+        {
+            return found;
+        }
+
+        var rule = new SplitRule
+        {
+            Group = group,
+            Inline = true,
+            Name = await InlineName(handlers.ToDto(version), key, ct),
+            Versions = { version }
+        };
+
+        dbContext.Add(rule);
+        await SaveNamed(rule.Name, ct);
+        return rule;
+    }
+
+    /// <summary>One division, written the same way whatever order it was typed in.</summary>
+    private static string InlineKey(SplitRuleDto definition) => definition switch
+    {
+        EvenSplitRuleDto even => "even:" + string.Join(",", even.Among.Order()),
+        SharesSplitRuleDto shares => "shares:" + string.Join(",",
+            shares.Shares.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}={pair.Value}")),
+        PercentSplitRuleDto percent => "percent:" + string.Join(",",
+            percent.Percentages.OrderBy(pair => pair.Key)
+                .Select(pair => FormattableString.Invariant($"{pair.Key}={pair.Value:0.####}"))),
+        SoleSplitRuleDto sole => $"sole:{sole.UserId}",
+        _ => throw new InvalidOperationException($"No inline key for {definition.GetType().Name}.")
+    };
+
+    /// <summary>
+    /// What a client that knows nothing of inline rules shows for one -- "Ana ×2, Luis ×1" --
+    /// and a few characters of its key after " · ", so two such rules never share a name.
+    /// </summary>
+    private async Task<string> InlineName(SplitRuleDto definition, string key, CancellationToken ct)
+    {
+        IReadOnlyList<(Guid Id, string Weight)> named = definition switch
+        {
+            EvenSplitRuleDto even => [.. even.Among.Select(id => (id, ""))],
+            SharesSplitRuleDto shares => [.. shares.Shares.Select(pair => (pair.Key, $" ×{pair.Value}"))],
+            PercentSplitRuleDto percent => [.. percent.Percentages.Select(pair =>
+                (pair.Key, FormattableString.Invariant($" {pair.Value:0.##}%")))],
+            SoleSplitRuleDto sole => [(sole.UserId, "")],
+            _ => []
+        };
+        var ids = named.Select(entry => entry.Id).ToList();
+        var people = await dbContext.Set<User>().Where(user => ids.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, ct);
+        var who = named.Count == 0
+            ? "Everyone"
+            : string.Join(", ", named
+                .Select(entry => (Name: people.TryGetValue(entry.Id, out var user) ? People.Display(user) : "?", entry.Weight))
+                .OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(entry => entry.Name + entry.Weight));
+        var suffix = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(key)))[..6];
+        // 64 is the column.
+        var stem = who.Length <= 54 ? who : who[..53].TrimEnd() + "…";
+        return $"{stem}{InlineNameSeparator}{suffix}";
+    }
+
+    /// <summary>Between what an inline rule's name says and the characters that keep it unique.</summary>
+    public const string InlineNameSeparator = " · ";
 
     /// <summary>
     /// Renames the rule, and -- when the definition is a different division from the one it
@@ -461,6 +558,14 @@ public class SplitRuleService(
 
     private static void RefuseIfProvisioned(SplitRule rule, string what)
     {
+        // Other lines may divide by the same one, so it says what it said when it was typed.
+        if (rule.Inline)
+        {
+            throw new ConflictException(ErrorCodes.SplitRuleNotEditable,
+                    $"This division was typed on a bill's line, so it cannot be {what}. Type a different one on the line.")
+                .WithExtension("splitRuleId", rule.Id);
+        }
+
         if (!rule.BuiltIn)
         {
             return;

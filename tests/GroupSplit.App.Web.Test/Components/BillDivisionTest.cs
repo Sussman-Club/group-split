@@ -37,6 +37,72 @@ public class BillDivisionTest : ComponentTest
         _bills.Verify(service => service.SetRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid?>()), Times.Never);
     }
 
+    /// <summary>
+    /// Tapping who had a line is the whole of the common case: no rule to name on another
+    /// page first. Each tap is the division as it stands, so one person is that person's
+    /// line and the second makes it theirs equally.
+    /// </summary>
+    [Fact]
+    public async Task Tapping_who_had_a_line_gives_it_an_inline_split()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        var sent = new List<SplitRuleDto>();
+        _rules.Setup(r => r.InlineAsync(It.IsAny<InlineSplitRuleRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((InlineSplitRuleRequest request, CancellationToken _) =>
+            {
+                sent.Add(request.Definition);
+                return new SplitRuleDetailsResponse
+                {
+                    Id = Guid.NewGuid(), GroupId = request.GroupId, Name = "Ana, Luis · 0a1b2c",
+                    VersionId = Guid.NewGuid(), Definition = request.Definition
+                };
+            });
+        ReceiptResponse? changed = null;
+        var page = Render<BillDivision>(parameters => parameters
+            .Add(component => component.Receipt, Bill(Line("Wine", 20m, null, null)))
+            .Add(component => component.IsDraft, true)
+            .Add(component => component.GroupId, _group)
+            .Add(component => component.Amount, 20m)
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.ReceiptChanged, bill => changed = bill));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".gs-line-split-person").Count));
+
+        await page.FindAll(".gs-line-split-person")[0].ClickAsync(new());
+        await page.FindAll(".gs-line-split-person")[1].ClickAsync(new());
+
+        Assert.Equal(ana.Id, Assert.IsType<SoleSplitRuleDto>(sent[0]).UserId);
+        Assert.Equal([ana.Id, luis.Id], Assert.IsType<EvenSplitRuleDto>(sent[1]).Among);
+        var line = Assert.Single(changed!.Items);
+        Assert.True(line.SplitRuleInline);
+        Assert.Equal(0, changed.MissingRuleItemCount);
+        Assert.All(page.FindAll(".gs-line-split-person"), person => Assert.Equal("true", person.GetAttribute("aria-pressed")));
+    }
+
+    /// <summary>
+    /// Shares wait for Apply: a half-set stepper is not a division anybody meant.
+    /// </summary>
+    [Fact]
+    public async Task Shares_on_a_line_are_sent_when_applied()
+    {
+        var ana = new UserInfo(Guid.NewGuid(), "Ana", null, "ana@example.com");
+        var luis = new UserInfo(Guid.NewGuid(), "Luis", null, "luis@example.com");
+        SplitRuleDto? split = null;
+        var page = Render<LineSplitPicker>(parameters => parameters
+            .Add(component => component.ItemName, "Wine")
+            .Add(component => component.Members, [ana, luis])
+            .Add(component => component.Definition, new EvenSplitRuleDto([ana.Id, luis.Id]))
+            .Add(component => component.OnSplit, (SplitRuleDto? value) => split = value));
+
+        await page.FindAll("[role=radio]").Single(mode => mode.TextContent == "Shares").ClickAsync(new());
+        await page.Find("[aria-label='One share more for Ana']").ClickAsync(new());
+        Assert.Null(split);
+        await page.FindAll("button").Single(button => button.TextContent == "Apply").ClickAsync(new());
+
+        var shares = Assert.IsType<SharesSplitRuleDto>(split).Shares;
+        Assert.Equal((2, 1), (shares[ana.Id], shares[luis.Id]));
+    }
+
     private readonly Mock<ISplitRuleCommands> _rules = new();
     private readonly Mock<IReceiptCommands> _bills = new();
     private readonly Guid _group = Guid.NewGuid();

@@ -35,10 +35,11 @@ public sealed record ReceiptSourceDocument(
 public sealed record TranscribedReceipt(
     decimal Subtotal,
     decimal Tax,
-    decimal Tip,
     decimal Total,
     IReadOnlyList<TranscribedReceiptItem> Items)
 {
+    /// <summary>Tips, service, delivery and other amounts that are not items, in printed order.</summary>
+    public IReadOnlyList<ReceiptChargeDto> Charges { get; init; } = [];
     public string? MerchantName { get; init; }
     public DateOnly? PurchaseDate { get; init; }
     public string? ObservedFingerprint { get; init; }
@@ -113,20 +114,33 @@ public sealed class ReceiptTranscriptionService(
 
     private static SaveReceiptRequest ToRequest(TranscribedReceipt transcription, DateOnly? photographed)
     {
-        var taxes = ReceiptTaxes.Calculate(transcription.Tax, transcription.Items.Select(item =>
-            new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)).ToArray());
+        var taxes = ReceiptTaxes.Calculate(transcription.Tax,
+        [
+            .. transcription.Items.Select(item =>
+                new ReceiptTaxLine(item.TotalPrice, item.TaxAmount, item.TaxRate, item.IsTaxable)),
+            .. transcription.Charges.Select(charge =>
+                ReceiptCharges.TaxLine(charge.Amount, charge.TaxAmount, charge.TaxRate))
+        ]);
         // Lines that come to the total on their own already include the tax. The rate or the
         // tax block printed below them is information, and adding it again would leave a bill
         // nobody could save. An exchange that comes out even adds no tax either, but there the
         // lines' own taxes cancel out.
         var lines = transcription.Items.Sum(item => item.TotalPrice);
-        var taxIncluded = lines + transcription.Tip == transcription.Total
+        var charges = transcription.Charges.Sum(charge => charge.Amount);
+        var taxIncluded = lines + charges == transcription.Total
             && (transcription.Tax != 0m || taxes.Sum() != 0m);
+        var itemCount = transcription.Items.Count;
         return new SaveReceiptRequest
         {
             Subtotal = taxIncluded ? lines : transcription.Subtotal,
             Tax = taxIncluded ? 0m : transcription.Tax,
-            Tip = transcription.Tip,
+            // Older clients read a draft's tip and know nothing of its charges.
+            Tip = charges,
+            Charges = transcription.Charges.Select((charge, index) => charge with
+            {
+                TaxAmount = taxIncluded ? 0m : taxes[itemCount + index],
+                TaxRate = taxIncluded ? null : charge.TaxRate
+            }).ToArray(),
             Total = transcription.Total,
             MerchantName = transcription.MerchantName,
             PurchaseDate = transcription.PurchaseDate ?? photographed,
